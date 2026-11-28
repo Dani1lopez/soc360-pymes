@@ -18,7 +18,7 @@ export function Pagination({ total, limit, offset, onChange }: PaginationProps) 
   const hasNext = offset + limit < total;
   return (
     <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-3">
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="font-mono text-xs tabular-nums text-muted-foreground">
         {`Mostrando ${from}–${to} de ${total}`}
       </p>
       <div className="flex gap-2">

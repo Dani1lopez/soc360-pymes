@@ -19,17 +19,32 @@ export const SEVERITY_LABELS = {
 } satisfies Record<Severity, string>;
 
 const styles = {
-  critical: { tone: "bg-sev-critical-tint text-sev-critical-foreground", icon: OctagonAlert },
-  high: { tone: "bg-sev-high-tint text-sev-high-foreground", icon: TriangleAlert },
-  medium: { tone: "bg-sev-medium-tint text-sev-medium-foreground", icon: CircleAlert },
-  low: { tone: "bg-sev-low-tint text-sev-low-foreground", icon: ArrowDown },
-  info: { tone: "bg-sev-info-tint text-sev-info-foreground", icon: Info },
+  critical: {
+    tone: "border-sev-critical/30 bg-sev-critical-tint text-sev-critical-foreground",
+    icon: OctagonAlert,
+  },
+  high: {
+    tone: "border-sev-high/30 bg-sev-high-tint text-sev-high-foreground",
+    icon: TriangleAlert,
+  },
+  medium: {
+    tone: "border-sev-medium/30 bg-sev-medium-tint text-sev-medium-foreground",
+    icon: CircleAlert,
+  },
+  low: {
+    tone: "border-sev-low/30 bg-sev-low-tint text-sev-low-foreground",
+    icon: ArrowDown,
+  },
+  info: {
+    tone: "border-sev-info/30 bg-sev-info-tint text-sev-info-foreground",
+    icon: Info,
+  },
 };
 
 // API data is only typed at compile time: a value outside the enum must not
 // break the page, so it renders a neutral, explicitly unknown badge.
 const unknownSeverity = {
-  tone: "bg-muted text-muted-foreground",
+  tone: "border-border bg-muted text-muted-foreground",
   icon: CircleHelp,
   label: "Desconocida",
 };
@@ -48,9 +63,9 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
     : unknownSeverity;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tracking-wide uppercase ${tone}`}
     >
-      <Icon aria-hidden="true" className="size-3.5" />
+      <Icon aria-hidden="true" className="size-3 shrink-0" />
       {label}
     </span>
   );

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Activity, CheckCircle2, RefreshCw, Server, ShieldAlert } from "lucide-react";
+import { Activity, CheckCircle2, RefreshCw, Server } from "lucide-react";
 import { AsyncSection } from "@/components/async-section";
 import { MetricCard } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { useCurrentUser, useEffectiveTenantId } from "@/features/auth";
 import { formatDateTime, formatRatio } from "@/lib/format";
 import {
-  criticalOpen,
   hasAnyData,
   severitySeries,
   totalOpen,
@@ -15,6 +14,7 @@ import {
   trendTotals,
 } from "../lib/dashboard-metrics";
 import { useDashboardSummary } from "../hooks/use-dashboard";
+import { PostureBand } from "./posture-band";
 
 // Recharts pesa más que el resto de la página: entra en su propio trozo, solo
 // cuando alguien abre el panel.
@@ -65,31 +65,30 @@ export function DashboardPage() {
       >
         {summary !== undefined && (
           <div className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <MetricCard
-                label="Activos vigilados"
-                value={summary.assets_monitored}
-                hint={`${summary.coverage_24h.covered} escaneados en las últimas 24 h`}
-                icon={<Server aria-hidden="true" className="size-4" />}
-              />
-              <MetricCard
-                label="Hallazgos abiertos"
-                value={totalOpen(summary.open_by_severity)}
-                hint={`${criticalOpen(summary.open_by_severity)} críticos`}
-                icon={<ShieldAlert aria-hidden="true" className="size-4" />}
-              />
-              <MetricCard
-                label="Cobertura 24 h"
-                value={formatRatio(summary.coverage_24h.ratio)}
-                hint={`${summary.coverage_24h.covered} de ${summary.coverage_24h.total} activos`}
-                icon={<Activity aria-hidden="true" className="size-4" />}
-              />
-              <MetricCard
-                label="Éxito de escaneos 30 d"
-                value={formatRatio(summary.scan_success_30d.ratio)}
-                hint={`${summary.scan_success_30d.completed} correctos · ${summary.scan_success_30d.failed} fallidos`}
-                icon={<CheckCircle2 aria-hidden="true" className="size-4" />}
-              />
+            <div className="grid gap-4 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <PostureBand summary={summary} />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+                <MetricCard
+                  label="Activos vigilados"
+                  value={summary.assets_monitored}
+                  hint={`${summary.coverage_24h.covered} escaneados en las últimas 24 h`}
+                  icon={<Server aria-hidden="true" className="size-4" />}
+                />
+                <MetricCard
+                  label="Cobertura 24 h"
+                  value={formatRatio(summary.coverage_24h.ratio)}
+                  hint={`${summary.coverage_24h.covered} de ${summary.coverage_24h.total} activos`}
+                  icon={<Activity aria-hidden="true" className="size-4" />}
+                />
+                <MetricCard
+                  label="Éxito de escaneos 30 d"
+                  value={formatRatio(summary.scan_success_30d.ratio)}
+                  hint={`${summary.scan_success_30d.completed} correctos · ${summary.scan_success_30d.failed} fallidos`}
+                  icon={<CheckCircle2 aria-hidden="true" className="size-4" />}
+                />
+              </div>
             </div>
 
             {!hasAnyData(summary) && (

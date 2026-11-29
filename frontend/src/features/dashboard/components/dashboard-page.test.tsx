@@ -82,6 +82,20 @@ describe("DashboardPage", () => {
     expect(screen.getByText("5 correctos · 1 fallidos")).toBeInTheDocument();
   });
 
+  it("leads with the security posture and a way to act on it", async () => {
+    setup();
+
+    const posture = await screen.findByRole("region", { name: "Riesgo crítico" });
+    expect(posture).toHaveTextContent("2 hallazgos críticos abiertos requieren acción inmediata.");
+    expect(screen.getByRole("link", { name: /Revisar vulnerabilidades/ })).toHaveAttribute(
+      "href",
+      "/vulnerabilities",
+    );
+    expect(
+      screen.getByRole("img", { name: /Distribución de hallazgos abiertos: Crítica 2/ }),
+    ).toBeInTheDocument();
+  });
+
   it("greets the signed-in user", async () => {
     setup();
     expect(await screen.findByRole("heading", { name: /Hola, Ana/ })).toBeInTheDocument();

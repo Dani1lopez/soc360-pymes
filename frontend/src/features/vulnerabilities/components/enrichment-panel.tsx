@@ -3,7 +3,12 @@ import { AsyncSection } from "@/components/async-section";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
-import { enrichmentStatusLabel, enrichmentStatusTone } from "../lib/vulnerability-labels";
+import {
+  enrichmentFunctionLabel,
+  enrichmentLevelLabel,
+  enrichmentStatusLabel,
+  enrichmentStatusTone,
+} from "../lib/vulnerability-labels";
 import {
   useRelaunchScanEnrichment,
   useRelaunchVulnerabilityEnrichment,
@@ -16,6 +21,22 @@ type EnrichmentPanelProps = {
   /** admin, analyst o superadmin: el viewer solo lee. */
   canRelaunch: boolean;
 };
+
+type ItemMeta = {
+  model?: string | null;
+  prompt_version?: string | null;
+  attempts: number;
+  updated_at?: string | null;
+};
+
+/** Datos técnicos de una función; sin modelo ni intentos no hay nada que mostrar. */
+function itemMeta({ model, prompt_version, attempts, updated_at }: ItemMeta): string {
+  const parts: string[] = [];
+  if (model) parts.push(prompt_version ? `Modelo ${model} (${prompt_version})` : `Modelo ${model}`);
+  if (attempts > 0) parts.push(`${attempts} ${attempts === 1 ? "intento" : "intentos"}`);
+  if (updated_at) parts.push(formatDateTime(updated_at));
+  return parts.join(" · ");
+}
 
 /** Un ítem por función del nivel de enriquecimiento del tenant. */
 export function EnrichmentPanel({ vulnerabilityId, scanId, canRelaunch }: EnrichmentPanelProps) {
@@ -41,7 +62,7 @@ export function EnrichmentPanel({ vulnerabilityId, scanId, canRelaunch }: Enrich
           </h2>
           {query.data !== undefined && (
             <p className="mt-1 text-sm text-muted-foreground">
-              Nivel de la organización: {query.data.level}
+              Nivel de análisis de la organización: {enrichmentLevelLabel(query.data.level)}
             </p>
           )}
         </div>
@@ -100,19 +121,16 @@ export function EnrichmentPanel({ vulnerabilityId, scanId, canRelaunch }: Enrich
           {items.map((item) => (
             <li key={item.function} className="rounded-lg border border-border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{item.function}</span>
+                <span className="font-medium">{enrichmentFunctionLabel(item.function)}</span>
                 <span
                   className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${enrichmentStatusTone(item.status)}`}
                 >
                   {enrichmentStatusLabel(item.status)}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {item.model ?? "Sin modelo"}
-                {item.prompt_version !== null ? ` · prompt ${item.prompt_version}` : ""}
-                {` · intentos ${item.attempts}`}
-                {item.updated_at !== null ? ` · ${formatDateTime(item.updated_at)}` : ""}
-              </p>
+              {itemMeta(item) !== "" && (
+                <p className="mt-1 text-xs text-muted-foreground">{itemMeta(item)}</p>
+              )}
               {item.content !== null && (
                 <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap text-sm">
                   {item.content}

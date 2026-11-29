@@ -10,12 +10,14 @@ import { errorMessage, fieldError } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
 import {
   formFromTenant,
+  PLAN_LABELS,
   PLANS,
   toTenantUpdateInput,
   validateTenantForm,
   type TenantFormErrors,
   type TenantFormState,
 } from "../lib/tenant-form";
+import { describeCron } from "../lib/cron";
 import { SectionCard } from "@/components/section-card";
 
 type Props = {
@@ -62,6 +64,11 @@ export function TenantForm({ tenant, canEdit, isPending, error, saved, onSave }:
     };
   }
   const plan = fieldProps("plan");
+  const schedule = describeCron(state.scan_schedule);
+  const scheduleHint =
+    schedule === null
+      ? "Formato cron: minuto, hora, día del mes, mes y día de la semana."
+      : `${schedule} (${state.timezone.trim() || "zona horaria de la organización"})`;
   const severity = fieldProps("severity_threshold", "settings.severity_threshold");
   return (
     <SectionCard
@@ -85,7 +92,13 @@ export function TenantForm({ tenant, canEdit, isPending, error, saved, onSave }:
                 : field;
           const props = fieldProps(field, serverField);
           return (
-            <FormField key={field} id={props.id} label={label} error={props.message}>
+            <FormField
+              key={field}
+              id={props.id}
+              label={label}
+              error={props.message}
+              hint={field === "scan_schedule" ? scheduleHint : undefined}
+            >
               <Input
                 id={props.id}
                 type={type}
@@ -115,7 +128,7 @@ export function TenantForm({ tenant, canEdit, isPending, error, saved, onSave }:
             )}
             {PLANS.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {PLAN_LABELS[item]}
               </option>
             ))}
           </Select>

@@ -55,7 +55,7 @@ def extract_findings(report: NmapReport) -> list[FindingDraft]:
             suffix = f":{port}/{protocol}" if port is not None else ""
             findings.append(
                 FindingDraft(
-                    title=f"{script.script_id} on {address}{suffix}"[:255],
+                    title=f"{script.script_id} en {address}{suffix}"[:255],
                     description=output[:8000],
                     severity=severity_from_cvss(score),
                     cve_id=cve[0][:50] if cve else None,

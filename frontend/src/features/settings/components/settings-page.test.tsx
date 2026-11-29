@@ -52,6 +52,8 @@ describe("SettingsPage", () => {
     expect(await screen.findByLabelText("Nombre")).toHaveValue("Acme Corp");
     expect(screen.getByLabelText("Nombre")).toHaveAttribute("readonly");
     expect(screen.getByLabelText("Plan")).toBeDisabled();
+    expect(screen.getByRole("option", { name: "Inicial", selected: true })).toHaveValue("starter");
+    expect(screen.getByText("Cada día a las 02:00 (Europe/Madrid)")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Solo un superadministrador puede modificar la configuración de la organización",

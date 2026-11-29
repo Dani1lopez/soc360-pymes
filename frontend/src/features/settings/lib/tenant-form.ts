@@ -1,6 +1,13 @@
 import type { TenantResponse, TenantSettings, TenantUpdateInput } from "@/api/schema";
 
 export const PLANS = ["free", "starter", "pro", "enterprise"] as const;
+
+export const PLAN_LABELS: Record<(typeof PLANS)[number], string> = {
+  free: "Gratuito",
+  starter: "Inicial",
+  pro: "Profesional",
+  enterprise: "Empresa",
+};
 export type TenantFormState = {
   name: string;
   plan: string;

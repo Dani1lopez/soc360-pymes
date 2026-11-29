@@ -9,15 +9,21 @@ type MetricCardProps = {
 
 export function MetricCard({ label, value, hint, icon }: MetricCardProps) {
   return (
-    <div className="rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm">
+    <div className="rounded-lg border border-border bg-card p-5 text-card-foreground transition-colors hover:border-foreground/20">
       <dl>
-        <dt className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+        <dt className="flex items-center justify-between gap-3 font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
           {label}
-          {icon && <span aria-hidden="true">{icon}</span>}
+          {icon && (
+            <span aria-hidden="true" className="text-muted-foreground/80">
+              {icon}
+            </span>
+          )}
         </dt>
-        <dd className="my-3 text-3xl font-semibold tracking-tight">{value}</dd>
+        <dd className="mt-2.5 font-mono text-3xl font-semibold tracking-tight tabular-nums">
+          {value}
+        </dd>
       </dl>
-      {hint !== undefined && <p className="text-sm text-muted-foreground">{hint}</p>}
+      {hint !== undefined && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

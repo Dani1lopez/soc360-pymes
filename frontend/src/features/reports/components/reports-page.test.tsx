@@ -39,15 +39,20 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Nuevo informe/ })).not.toBeInTheDocument();
   });
-  it("lists type, status, asset and dates with download actions", async () => {
+  it("lists type, asset and update date with download actions, without a status", async () => {
     const report = makeReport({ generated_at: "2026-10-03T12:00:00Z" });
     setup([report]);
     await screen.findByText(report.name);
+    expect(
+      screen.getByText(/Cada descarga se genera en el momento con los datos actuales/),
+    ).toBeInTheDocument();
     const table = within(screen.getByRole("table"));
     expect(await table.findByText(asset.value)).toBeInTheDocument();
     expect(table.getByText("Vulnerabilidades")).toBeInTheDocument();
-    expect(table.getByText("Pendiente")).toBeInTheDocument();
-    expect(table.getByText(formatDateTime(report.generated_at))).toBeInTheDocument();
+    expect(table.queryByRole("columnheader", { name: "Estado" })).not.toBeInTheDocument();
+    expect(table.queryByRole("columnheader", { name: "Generado" })).not.toBeInTheDocument();
+    expect(table.queryByText("Pendiente")).not.toBeInTheDocument();
+    expect(table.queryByText(formatDateTime(report.generated_at))).not.toBeInTheDocument();
     expect(table.getByText(formatDateTime(report.updated_at))).toBeInTheDocument();
     expect(table.getByRole("button", { name: "MD" })).toBeInTheDocument();
     expect(table.getByRole("button", { name: "JSON" })).toBeInTheDocument();
@@ -124,27 +129,32 @@ describe("ReportsPage", () => {
       );
     },
   );
-  it.each([
-    ["Estado", "completed", "status"],
-    ["Tipo", "technical", "report_type"],
-  ])("filters %s on the server", async (label, value, key) => {
+  it("offers no status filter", async () => {
     setup();
-    const seen = vi.fn();
-    server.use(
-      http.get("*/api/v1/reports/", ({ request }) => {
-        const params = Object.fromEntries(new URL(request.url).searchParams);
-        seen(params);
-        return HttpResponse.json(
-          reportList(params[key] ? [makeReport({ name: "Filtrado" })] : [makeReport()]),
-        );
-      }),
-    );
     await screen.findByText(makeReport().name);
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    expect(await screen.findByText("Filtrado")).toBeInTheDocument();
-    expect(seen).toHaveBeenCalledWith({ offset: "0", limit: "20", [key]: value });
+    expect(screen.queryByLabelText("Estado")).not.toBeInTheDocument();
   });
-  it("edits without sending immutable fields", async () => {
+  it.each([["Tipo", "technical", "report_type"]])(
+    "filters %s on the server",
+    async (label, value, key) => {
+      setup();
+      const seen = vi.fn();
+      server.use(
+        http.get("*/api/v1/reports/", ({ request }) => {
+          const params = Object.fromEntries(new URL(request.url).searchParams);
+          seen(params);
+          return HttpResponse.json(
+            reportList(params[key] ? [makeReport({ name: "Filtrado" })] : [makeReport()]),
+          );
+        }),
+      );
+      await screen.findByText(makeReport().name);
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      expect(await screen.findByText("Filtrado")).toBeInTheDocument();
+      expect(seen).toHaveBeenCalledWith({ offset: "0", limit: "20", [key]: value });
+    },
+  );
+  it("edits name and summary only, without a status field", async () => {
     setup();
     const patched = vi.fn();
     server.use(
@@ -159,12 +169,11 @@ describe("ReportsPage", () => {
     expect(form.queryByLabelText("Activo")).not.toBeInTheDocument();
     expect(form.queryByLabelText("Tipo")).not.toBeInTheDocument();
     fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Editado" } });
-    fireEvent.change(form.getByLabelText("Estado"), { target: { value: "completed" } });
+    expect(form.queryByLabelText("Estado")).not.toBeInTheDocument();
     fireEvent.click(form.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() =>
       expect(patched).toHaveBeenCalledWith(makeReport().id, {
         name: "Editado",
-        status: "completed",
         summary: null,
       }),
     );

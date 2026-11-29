@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { ReportResponse, ReportStatus, ReportType } from "@/api/schema";
+import type { ReportResponse, ReportType } from "@/api/schema";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,12 +7,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAssetOptions } from "@/features/assets";
 import { errorMessage, fieldError } from "@/lib/errors";
-import {
-  REPORT_STATUSES,
-  REPORT_TYPES,
-  reportStatusLabel,
-  reportTypeLabel,
-} from "../lib/report-labels";
+import { REPORT_TYPES, reportTypeLabel } from "../lib/report-labels";
 import {
   type ReportFormErrors,
   type ReportFormState,
@@ -126,22 +121,6 @@ export function ReportForm({
               </Select>
             </FormField>
           </>
-        )}
-
-        {isEdit && (
-          <FormField id="report-status" label="Estado">
-            <Select
-              id="report-status"
-              value={state.status}
-              onChange={(event) => updateField("status", event.target.value as ReportStatus)}
-            >
-              {REPORT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {reportStatusLabel(status)}
-                </option>
-              ))}
-            </Select>
-          </FormField>
         )}
 
         <FormField

@@ -40,12 +40,10 @@ describe("report form", () => {
         ...emptyReportForm("changed"),
         name: " Editado ",
         reportType: "technical",
-        status: "completed",
         summary: " texto ",
       }),
     ).toEqual({
       name: "Editado",
-      status: "completed",
       summary: "texto",
     });
     expect(
@@ -58,7 +56,6 @@ describe("report form", () => {
       name: report.name,
       assetId: report.asset_id,
       reportType: report.report_type,
-      status: report.status,
       summary: "",
     });
     expect(formFromReport(makeReport({ summary: "Resumen" })).summary).toBe("Resumen");

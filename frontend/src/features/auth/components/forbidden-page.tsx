@@ -1,11 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { StatusPage } from "@/components/status-page";
 
 export function ForbiddenPage() {
   return (
-    <main>
-      <h1>Acceso denegado</h1>
-      <p>No tienes permisos para acceder a esta página.</p>
-      <Link to="/">Volver al inicio</Link>
-    </main>
+    <StatusPage
+      code="Error 403"
+      title="Acceso denegado"
+      message="No tienes permisos para acceder a esta página."
+    />
   );
 }

@@ -22,16 +22,10 @@ import { downloadBlobFile } from "@/lib/download";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime, orDash } from "@/lib/format";
 import { REPORTS_PAGE_SIZE, type ReportDownloadFormat } from "../api/reports-api";
-import {
-  REPORT_STATUSES,
-  REPORT_TYPES,
-  reportStatusLabel,
-  reportTypeLabel,
-} from "../lib/report-labels";
+import { REPORT_TYPES, reportTypeLabel } from "../lib/report-labels";
 import { useReports } from "../hooks/use-reports";
 import { useDeleteReport, useDownloadReport } from "../hooks/use-report-mutations";
 import { ReportForm } from "./report-form";
-import { ReportStatusBadge } from "./report-status-badge";
 
 type Editor = { report: ReportResponse | null } | null;
 
@@ -47,7 +41,6 @@ export function ReportsPage() {
   const [offset, setOffset] = useState(0);
   const [assetFilter, setAssetFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
   const [editor, setEditor] = useState<Editor>(null);
   const { data: user } = useCurrentUser();
   const assets = useAssetOptions();
@@ -55,7 +48,6 @@ export function ReportsPage() {
     offset,
     assetId: assetFilter === "" ? null : assetFilter,
     reportType: typeFilter === "" ? null : typeFilter,
-    status: statusFilter === "" ? null : statusFilter,
   });
   const remove = useDeleteReport();
   const download = useDownloadReport();
@@ -86,7 +78,7 @@ export function ReportsPage() {
     <section className="space-y-6">
       <PageHeader
         title="Informes"
-        description="Gestiona y descarga los informes de tus activos en Markdown, JSON o PDF."
+        description="Descarga los informes de tus activos en Markdown, JSON o PDF. Cada descarga se genera en el momento con los datos actuales."
         actions={
           canCreate && (
             <Button onClick={() => setEditor({ report: null })}>
@@ -139,26 +131,6 @@ export function ReportsPage() {
             ))}
           </Select>
         </div>
-        <div className="space-y-2">
-          <label htmlFor="report-filter-status" className="text-sm font-medium">
-            Estado
-          </label>
-          <Select
-            id="report-filter-status"
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">Todos los estados</option>
-            {REPORT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {reportStatusLabel(status)}
-              </option>
-            ))}
-          </Select>
-        </div>
       </div>
 
       {canWrite && !canCreate && (
@@ -197,7 +169,7 @@ export function ReportsPage() {
         error={query.error}
         isEmpty={items.length === 0}
         emptyTitle="No hay informes"
-        emptyMessage="Crea el registro de un informe para seguir su estado."
+        emptyMessage="Crea un informe para descargarlo en Markdown, JSON o PDF."
         onRetry={() => void query.refetch()}
       >
         <Table>
@@ -206,8 +178,6 @@ export function ReportsPage() {
               <TableHead>Nombre</TableHead>
               <TableHead>Activo</TableHead>
               <TableHead>Tipo</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Generado</TableHead>
               <TableHead>Actualizado</TableHead>
               <TableHead>Acciones</TableHead>
             </TableRow>
@@ -222,12 +192,6 @@ export function ReportsPage() {
                     {orDash(assetNames[report.asset_id])}
                   </TableCell>
                   <TableCell>{reportTypeLabel(report.report_type)}</TableCell>
-                  <TableCell>
-                    <ReportStatusBadge status={report.status} />
-                  </TableCell>
-                  <TableCell data className="text-muted-foreground">
-                    {formatDateTime(report.generated_at)}
-                  </TableCell>
                   <TableCell data className="text-muted-foreground">
                     {formatDateTime(report.updated_at)}
                   </TableCell>

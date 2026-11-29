@@ -1170,7 +1170,9 @@ export interface components {
          * ScanResponse
          * @description The public Scans response.
          *
-         *     Exactly eleven fields. ``from_orm_instance`` performs the explicit
+         *     Exactly twelve fields. ``failure_reason`` is the bounded failure code the
+         *     executor stores when a scan ends in ``failed`` (``None`` otherwise); the
+         *     frontend maps it to a readable message. ``from_orm_instance`` performs the explicit
          *     ``scan_type`` -> ``type`` mapping so the column name never reaches the wire
          *     and no other ORM attribute is serialised implicitly.
          */
@@ -1189,6 +1191,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Failure Reason */
+            failure_reason: string | null;
             /**
              * Id
              * Format: uuid

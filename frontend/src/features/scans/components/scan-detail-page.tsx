@@ -9,7 +9,13 @@ import { ADMIN_ROLES, hasAnyRole, useCurrentUser, useEffectiveTenantId } from "@
 import { assetValuesById, useAssetOptions } from "@/features/assets";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime, orDash } from "@/lib/format";
-import { canCancelScan, canRunScan, scanConfigSummary, scanTypeLabel } from "../lib/scan-labels";
+import {
+  canCancelScan,
+  canRunScan,
+  scanConfigSummary,
+  scanFailureMessage,
+  scanTypeLabel,
+} from "../lib/scan-labels";
 import { useScan } from "../hooks/use-scans";
 import { useCancelScan, useDeleteScan, useRunScan } from "../hooks/use-scan-mutations";
 import { ScanForm } from "./scan-form";
@@ -101,6 +107,18 @@ export function ScanDetailPage({ scanId }: { scanId: string }) {
                 </>
               }
             />
+
+            {scan.status === "failed" && (
+              <div className="rounded-lg border border-border bg-sev-critical-tint px-4 py-3 sm:px-5">
+                <p className="text-sm font-medium text-sev-critical-foreground">Motivo del fallo</p>
+                <p className="mt-1 text-sm">{scanFailureMessage(scan.failure_reason)}</p>
+                {scan.failure_reason !== null && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    Código técnico: <code className="font-mono">{scan.failure_reason}</code>
+                  </p>
+                )}
+              </div>
+            )}
 
             {actionError !== null && (
               <p role="alert" className="text-sm text-destructive">

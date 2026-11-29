@@ -1055,7 +1055,7 @@
       },
       "ScanResponse": {
         "additionalProperties": false,
-        "description": "The public Scans response.\n\nExactly eleven fields. ``from_orm_instance`` performs the explicit\n``scan_type`` -> ``type`` mapping so the column name never reaches the wire\nand no other ORM attribute is serialised implicitly.",
+        "description": "The public Scans response.\n\nExactly twelve fields. ``failure_reason`` is the bounded failure code the\nexecutor stores when a scan ends in ``failed`` (``None`` otherwise); the\nfrontend maps it to a readable message. ``from_orm_instance`` performs the explicit\n``scan_type`` -> ``type`` mapping so the column name never reaches the wire\nand no other ORM attribute is serialised implicitly.",
         "properties": {
           "asset_id": {
             "format": "uuid",
@@ -1089,6 +1089,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
           },
           "id": {
             "format": "uuid",
@@ -1153,6 +1164,7 @@
           "config",
           "started_at",
           "completed_at",
+          "failure_reason",
           "created_at",
           "updated_at"
         ],

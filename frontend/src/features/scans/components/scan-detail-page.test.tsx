@@ -36,6 +36,23 @@ describe("ScanDetailPage", () => {
     expect(screen.getByText("Completado")).toBeInTheDocument();
   });
 
+  it("explains why a failed scan failed, with the technical code for support", async () => {
+    setup(makeScan({ status: "failed", failure_reason: "target_not_allowed" }));
+
+    expect(await screen.findByText("Motivo del fallo")).toBeInTheDocument();
+    expect(
+      screen.getByText("El objetivo está fuera de los rangos que se permite escanear."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("target_not_allowed")).toBeInTheDocument();
+  });
+
+  it("shows no failure reason for a scan that did not fail", async () => {
+    setup();
+
+    await screen.findByRole("heading", { name: makeScan().name });
+    expect(screen.queryByText("Motivo del fallo")).not.toBeInTheDocument();
+  });
+
   it("runs a pending scan and refreshes it", async () => {
     setup(makeScan({ status: "pending" }));
     const run = vi.fn();

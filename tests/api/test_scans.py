@@ -171,7 +171,7 @@ _MISSING_KEY_NAME: dict[str, str] = {
     "full": "paths",
 }
 
-# The exact eleven-field public whitelist (ScanResponse).
+# The exact twelve-field public whitelist (ScanResponse).
 _SCAN_RESPONSE_FIELDS = {
     "id",
     "tenant_id",
@@ -182,6 +182,7 @@ _SCAN_RESPONSE_FIELDS = {
     "config",
     "started_at",
     "completed_at",
+    "failure_reason",
     "created_at",
     "updated_at",
 }
@@ -1211,12 +1212,12 @@ class TestPaginationAndOrdering:
 # Response whitelist
 # ---------------------------------------------------------------------------
 class TestResponseWhitelist:
-    """Every scan representation exposes EXACTLY the eleven whitelisted
+    """Every scan representation exposes EXACTLY the twelve whitelisted
     fields; the ORM column name ``scan_type`` never appears on the wire.
     """
 
     @pytest.mark.asyncio
-    async def test_create_get_and_patch_expose_exactly_the_eleven_whitelisted_fields(
+    async def test_create_get_and_patch_expose_exactly_the_twelve_whitelisted_fields(
         self,
         tenant_client: AsyncClient,
         admin_a_headers: dict,
@@ -1245,7 +1246,7 @@ class TestResponseWhitelist:
             ("patch", patched.json()),
         ):
             assert set(body.keys()) == _SCAN_RESPONSE_FIELDS, (
-                f"{label} response MUST expose exactly the eleven whitelisted "
+                f"{label} response MUST expose exactly the twelve whitelisted "
                 f"fields; got {sorted(body.keys())!r}"
             )
             assert (

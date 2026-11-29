@@ -65,6 +65,17 @@ test.each(["//evil.com", "/a/..//evil.com"])(
     expect(router.state.location.href).not.toContain("evil.com");
   },
 );
+test("renders a designed not-found page with a way back for unknown routes", async () => {
+  mount("/esto-no-existe", true);
+  expect(await screen.findByRole("heading", { name: "Página no encontrada" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Volver al panel/ })).toHaveAttribute("href", "/");
+  expect(screen.queryByText("Not Found")).not.toBeInTheDocument();
+});
+test("offers the same way back on the forbidden page as on the not-found page", async () => {
+  mount("/forbidden", true);
+  expect(await screen.findByRole("heading", { name: "Acceso denegado" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Volver al panel/ })).toHaveAttribute("href", "/");
+});
 test("clears cached users and navigates on session loss", async () => {
   const { router, queryClient } = mount("/", true);
   await screen.findByRole("heading", { name: /Hola, Ana/ });

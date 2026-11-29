@@ -7,7 +7,7 @@ This module is the single source of truth for the public Scans API contract:
 * A discriminated-union create schema, one branch per scan type, each with its
   own strict ``config`` model.
 * :class:`ScanUpdate` for partial PATCH.
-* :class:`ScanResponse` - the response whitelist of exactly eleven fields.
+* :class:`ScanResponse` - the response whitelist of exactly twelve fields.
 * :class:`ScanListResponse` - the paginated envelope.
 
 Pydantic enforces shape, the discriminator and the required config keys.
@@ -153,7 +153,9 @@ class ScanUpdate(BaseModel):
 class ScanResponse(BaseModel):
     """The public Scans response.
 
-    Exactly eleven fields. ``from_orm_instance`` performs the explicit
+    Exactly twelve fields. ``failure_reason`` is the bounded failure code the
+    executor stores when a scan ends in ``failed`` (``None`` otherwise); the
+    frontend maps it to a readable message. ``from_orm_instance`` performs the explicit
     ``scan_type`` -> ``type`` mapping so the column name never reaches the wire
     and no other ORM attribute is serialised implicitly.
     """
@@ -173,6 +175,7 @@ class ScanResponse(BaseModel):
     config: dict | None
     started_at: datetime | None
     completed_at: datetime | None
+    failure_reason: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -189,6 +192,7 @@ class ScanResponse(BaseModel):
             "config": scan.config,
             "started_at": scan.started_at,
             "completed_at": scan.completed_at,
+            "failure_reason": scan.failure_reason,
             "created_at": scan.created_at,
             "updated_at": scan.updated_at,
         }

@@ -1,7 +1,6 @@
 import type {
   ReportCreateInput,
   ReportResponse,
-  ReportStatus,
   ReportType,
   ReportUpdateInput,
 } from "@/api/schema";
@@ -11,14 +10,13 @@ export type ReportFormState = {
   name: string;
   assetId: string;
   reportType: ReportType;
-  status: ReportStatus;
   summary: string;
 };
 
 export type ReportFormErrors = Partial<Record<"name" | "assetId" | "summary", string>>;
 
 export function emptyReportForm(assetId = ""): ReportFormState {
-  return { name: "", assetId, reportType: "vulnerability", status: "pending", summary: "" };
+  return { name: "", assetId, reportType: "vulnerability", summary: "" };
 }
 
 export function formFromReport(report: ReportResponse): ReportFormState {
@@ -26,7 +24,6 @@ export function formFromReport(report: ReportResponse): ReportFormState {
     name: report.name,
     assetId: report.asset_id,
     reportType: report.report_type,
-    status: report.status,
     summary: report.summary ?? "",
   };
 }
@@ -57,12 +54,15 @@ export function toReportCreateInput(state: ReportFormState, tenantId: string): R
   };
 }
 
-/** PATCH acepta nombre, estado, resumen, metadatos y fecha de generación. */
+/**
+ * PATCH acepta también estado y fecha de generación, pero la interfaz no los
+ * usa: cada descarga se genera en el momento, así que un estado manual
+ * confundiría (auditoría de diseño D7, A3).
+ */
 export function toReportUpdateInput(state: ReportFormState): ReportUpdateInput {
   const summary = state.summary.trim();
   return {
     name: state.name.trim(),
-    status: state.status,
     summary: summary === "" ? null : summary,
   };
 }

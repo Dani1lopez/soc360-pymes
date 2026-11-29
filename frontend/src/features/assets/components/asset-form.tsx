@@ -14,6 +14,7 @@ import {
 } from "../lib/asset-types";
 import { validateAssetValue } from "../lib/asset-validation";
 import { useCreateAsset, useUpdateAsset } from "../hooks/use-asset-mutations";
+import { SectionCard } from "@/components/section-card";
 
 type AssetFormProps = {
   /** null al crear; el activo editado en caso contrario. */
@@ -56,13 +57,7 @@ export function AssetForm({ asset, tenantId, onSaved, onCancel }: AssetFormProps
   }
 
   return (
-    <section
-      aria-labelledby="asset-form-heading"
-      className="space-y-4 rounded-lg border border-border bg-card p-6"
-    >
-      <h2 id="asset-form-heading" className="text-lg font-semibold">
-        {isEdit ? "Editar activo" : "Nuevo activo"}
-      </h2>
+    <SectionCard titleId="asset-form-heading" title={isEdit ? "Editar activo" : "Nuevo activo"}>
       {/* noValidate: los mensajes en español los pone la validación propia. */}
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormField id="asset-type" label="Tipo">
@@ -109,6 +104,6 @@ export function AssetForm({ asset, tenantId, onSaved, onCancel }: AssetFormProps
           </Button>
         </div>
       </form>
-    </section>
+    </SectionCard>
   );
 }

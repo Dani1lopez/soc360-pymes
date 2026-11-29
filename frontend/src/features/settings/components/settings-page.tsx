@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AsyncSection } from "@/components/async-section";
 import { FormField } from "@/components/form-field";
+import { Notice } from "@/components/notice";
 import { PageHeader } from "@/components/page-header";
 import { Select } from "@/components/ui/select";
 import { useCurrentUser } from "@/features/auth";
@@ -48,6 +49,7 @@ function OrganizationSelector() {
       <FormField id="settings-tenant" label="Organización">
         <Select
           id="settings-tenant"
+          className="sm:w-80"
           value={id ?? ""}
           onChange={(event) => setSelected(event.target.value)}
         >
@@ -69,22 +71,22 @@ export function SettingsPage() {
   return (
     <section className="space-y-6">
       <PageHeader title="Configuración" description="Organización y seguridad de tu cuenta." />
-      <AsyncSection
-        isPending={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      >
-        {user?.is_superadmin ? (
-          <OrganizationSelector />
-        ) : user?.tenant_id ? (
-          <Organization key={user.tenant_id} id={user.tenant_id} canEdit={false} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Tu cuenta no tiene una organización asociada.
-          </p>
-        )}
-      </AsyncSection>
-      <PasswordForm />
+      <div className="max-w-4xl space-y-6">
+        <AsyncSection
+          isPending={query.isPending}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        >
+          {user?.is_superadmin ? (
+            <OrganizationSelector />
+          ) : user?.tenant_id ? (
+            <Organization key={user.tenant_id} id={user.tenant_id} canEdit={false} />
+          ) : (
+            <Notice>Tu cuenta no tiene una organización asociada.</Notice>
+          )}
+        </AsyncSection>
+        <PasswordForm />
+      </div>
     </section>
   );
 }

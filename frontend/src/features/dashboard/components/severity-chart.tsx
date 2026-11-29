@@ -31,7 +31,8 @@ export function SeverityChart({ data, total }: SeverityChartProps) {
           <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
             <XAxis
-              dataKey="label"
+              dataKey="axisLabel"
+              interval={0}
               tick={{
                 fontSize: 11,
                 fill: "var(--muted-foreground)",
@@ -52,6 +53,7 @@ export function SeverityChart({ data, total }: SeverityChartProps) {
               tickLine={false}
             />
             <Tooltip
+              labelFormatter={(_, payload) => payload[0]?.payload.label ?? ""}
               cursor={{ fill: "var(--accent)" }}
               contentStyle={{
                 backgroundColor: "var(--card)",

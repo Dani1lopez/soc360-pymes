@@ -3,6 +3,7 @@ import { Activity, CheckCircle2, RefreshCw, Server } from "lucide-react";
 import { AsyncSection } from "@/components/async-section";
 import { MetricCard } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser, useEffectiveTenantId } from "@/features/auth";
 import { formatDateTime, formatRatio } from "@/lib/format";
@@ -35,7 +36,7 @@ export function DashboardPage() {
     return (
       <section className="space-y-6">
         <PageHeader title="Panel" description="Resumen de la exposición de tu organización." />
-        <p>Selecciona una organización en la cabecera para ver el panel.</p>
+        <Notice>Selecciona una organización en la cabecera para ver el panel.</Notice>
       </section>
     );
   }
@@ -92,9 +93,9 @@ export function DashboardPage() {
             </div>
 
             {!hasAnyData(summary) && (
-              <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+              <Notice>
                 Todavía no hay datos: añade un activo, lanza un escaneo y vuelve a mirar aquí.
-              </p>
+              </Notice>
             )}
 
             <Suspense

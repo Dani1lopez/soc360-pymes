@@ -28,12 +28,15 @@ export function EnrichmentPanel({ vulnerabilityId, scanId, canRelaunch }: Enrich
   return (
     <section
       aria-labelledby="enrichment-heading"
-      className="space-y-4 rounded-lg border border-border bg-card p-6"
+      className="space-y-4 rounded-lg border border-border bg-card p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="enrichment-heading" className="flex items-center gap-2 text-lg font-semibold">
-            <Sparkles aria-hidden="true" className="size-5 text-primary" />
+          <h2
+            id="enrichment-heading"
+            className="flex items-center gap-2 text-base font-semibold tracking-tight"
+          >
+            <Sparkles aria-hidden="true" className="size-4 text-primary" />
             Análisis enriquecido
           </h2>
           {query.data !== undefined && (

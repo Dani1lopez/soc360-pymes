@@ -72,6 +72,7 @@ export function ScanDetailPage({ scanId }: { scanId: string }) {
                   {canWrite && canCancelScan(scan) && (
                     <Button
                       variant="outline"
+                      size="sm"
                       disabled={cancel.isPending}
                       onClick={() => cancel.mutate(scan.id)}
                     >
@@ -81,7 +82,7 @@ export function ScanDetailPage({ scanId }: { scanId: string }) {
                   )}
                   {canWrite && (
                     <>
-                      <Button variant="outline" onClick={() => setEditing(true)}>
+                      <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                         Editar
                       </Button>
                       <ConfirmButton
@@ -116,7 +117,7 @@ export function ScanDetailPage({ scanId }: { scanId: string }) {
               />
             )}
 
-            <dl className="grid gap-4 rounded-lg border border-border bg-card p-6 sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="grid gap-4 rounded-lg border border-border bg-card p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
               <Field label="Activo" value={orDash(assetNames[scan.asset_id])} />
               <Field label="Tipo" value={scanTypeLabel(scan.type)} />
               <Field label="Configuración" value={scanConfigSummary(scan.config)} />

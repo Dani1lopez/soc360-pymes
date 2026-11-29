@@ -44,6 +44,20 @@ export function TableHead({ className, ...props }: ComponentProps<"th">) {
   );
 }
 
-export function TableCell({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cn("px-3.5 py-2.5 align-middle text-[13px]", className)} {...props} />;
+type TableCellProps = ComponentProps<"td"> & {
+  /** Dato técnico (IP, CVE, CVSS, fecha): mono, cifras tabulares y sin cortes. */
+  data?: boolean;
+};
+
+export function TableCell({ className, data = false, ...props }: TableCellProps) {
+  return (
+    <td
+      className={cn(
+        "px-3.5 py-2.5 align-middle text-[13px]",
+        data && "font-mono text-xs whitespace-nowrap",
+        className,
+      )}
+      {...props}
+    />
+  );
 }

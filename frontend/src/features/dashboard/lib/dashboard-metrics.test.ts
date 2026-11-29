@@ -19,6 +19,17 @@ describe("severitySeries", () => {
     expect(series[0]).toMatchObject({ label: "Crítica", count: 2, fill: "var(--sev-critical)" });
     expect(series[4]).toMatchObject({ label: "Informativa", count: 3, fill: "var(--sev-info)" });
   });
+
+  it("adds short axis labels that fit five bars on a phone", () => {
+    const series = severitySeries({ critical: 0, high: 0, medium: 0, low: 0, info: 0 });
+    expect(series.map((datum) => datum.axisLabel)).toEqual([
+      "Crít.",
+      "Alta",
+      "Media",
+      "Baja",
+      "Info.",
+    ]);
+  });
 });
 
 describe("totalOpen / criticalOpen", () => {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetResponse } from "@/api/schema";
@@ -279,5 +279,45 @@ describe("AssetsPage", () => {
 
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the asset drawer from its value with details and ownership", async () => {
+    useUser("viewer");
+    useList([makeAsset()]);
+    server.use(
+      http.get("*/api/v1/assets/:id/ownership", () =>
+        HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 }),
+      ),
+    );
+
+    renderWithQueryClient(<AssetsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "acme-corp.example" }));
+
+    const drawer = screen.getByRole("dialog", { name: "acme-corp.example" });
+    expect(within(drawer).getByText("Dominio")).toBeInTheDocument();
+    expect(within(drawer).getByRole("heading", { name: "Propiedad" })).toBeInTheDocument();
+    expect(await within(drawer).findByText("Sin declarar")).toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(drawer, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("jumps from the asset drawer to the edit form as admin", async () => {
+    useUser("admin");
+    useList([makeAsset()]);
+    server.use(
+      http.get("*/api/v1/assets/:id/ownership", () =>
+        HttpResponse.json({ items: [], total: 0, limit: 20, offset: 0 }),
+      ),
+    );
+
+    renderWithQueryClient(<AssetsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "acme-corp.example" }));
+    const drawer = screen.getByRole("dialog", { name: "acme-corp.example" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Editar activo" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByDisplayValue("acme-corp.example")).toBeInTheDocument();
   });
 });

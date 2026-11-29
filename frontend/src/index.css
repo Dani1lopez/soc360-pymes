@@ -45,6 +45,14 @@
   --color-sev-ok: var(--sev-ok);
   --color-sev-ok-tint: var(--sev-ok-tint);
   --color-sev-ok-foreground: var(--sev-ok-foreground);
+
+  --animate-sheet-in: sheet-in 160ms ease-out;
+  @keyframes sheet-in {
+    from {
+      transform: translateX(2rem);
+      opacity: 0;
+    }
+  }
 }
 
 /*

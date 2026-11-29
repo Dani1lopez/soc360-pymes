@@ -24,12 +24,15 @@ import { useAssets } from "../hooks/use-assets";
 import { useDeleteAsset, useExportAssets } from "../hooks/use-asset-mutations";
 import { AssetForm } from "./asset-form";
 import { AssetOwnership } from "./asset-ownership";
+import { AssetSheet } from "./asset-sheet";
 
 type Editor = { asset: AssetResponse | null } | null;
 
 export function AssetsPage() {
   const [offset, setOffset] = useState(0);
   const [editor, setEditor] = useState<Editor>(null);
+  // El panel se abre encima del inventario: la página sigue montada.
+  const [selected, setSelected] = useState<AssetResponse | null>(null);
   const { data: user } = useCurrentUser();
   const query = useAssets(offset);
   const remove = useDeleteAsset();
@@ -133,7 +136,16 @@ export function AssetsPage() {
             {items.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell>{assetTypeLabel(asset.type)}</TableCell>
-                <TableCell className="font-medium break-all">{asset.value}</TableCell>
+                <TableCell className="font-medium break-all">
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    className="cursor-pointer rounded-sm text-left text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                    onClick={() => setSelected(asset)}
+                  >
+                    {asset.value}
+                  </button>
+                </TableCell>
                 <TableCell>
                   <AssetOwnership asset={asset} canWrite={canWrite} />
                 </TableCell>
@@ -165,6 +177,18 @@ export function AssetsPage() {
         </Table>
         <Pagination total={total} limit={ASSETS_PAGE_SIZE} offset={offset} onChange={setOffset} />
       </AsyncSection>
+
+      {selected !== null && (
+        <AssetSheet
+          asset={selected}
+          canWrite={canWrite}
+          onClose={() => setSelected(null)}
+          onEdit={(asset) => {
+            setSelected(null);
+            setEditor({ asset });
+          }}
+        />
+      )}
     </section>
   );
 }

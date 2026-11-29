@@ -16,15 +16,41 @@ type NavigationItem = {
   to: "/" | "/assets" | "/scans" | "/vulnerabilities" | "/reports" | "/users" | "/settings";
   allowed: readonly Role[];
   icon: LucideIcon;
+  /** Sinónimos para la paleta de comandos. */
+  keywords: readonly string[];
 };
 export const NAV_ITEMS: readonly NavigationItem[] = [
-  { label: "Panel", to: "/", allowed: READ_ROLES, icon: LayoutDashboard },
-  { label: "Activos", to: "/assets", allowed: READ_ROLES, icon: Server },
-  { label: "Escaneos", to: "/scans", allowed: READ_ROLES, icon: Radar },
-  { label: "Vulnerabilidades", to: "/vulnerabilities", allowed: READ_ROLES, icon: ShieldAlert },
-  { label: "Informes", to: "/reports", allowed: READ_ROLES, icon: FileText },
-  { label: "Usuarios", to: "/users", allowed: ADMIN_ROLES, icon: Users },
-  { label: "Configuración", to: "/settings", allowed: READ_ROLES, icon: Settings },
+  {
+    label: "Panel",
+    to: "/",
+    allowed: READ_ROLES,
+    icon: LayoutDashboard,
+    keywords: ["inicio", "dashboard", "postura"],
+  },
+  {
+    label: "Activos",
+    to: "/assets",
+    allowed: READ_ROLES,
+    icon: Server,
+    keywords: ["inventario", "dominios", "ip"],
+  },
+  { label: "Escaneos", to: "/scans", allowed: READ_ROLES, icon: Radar, keywords: ["nmap", "scan"] },
+  {
+    label: "Vulnerabilidades",
+    to: "/vulnerabilities",
+    allowed: READ_ROLES,
+    icon: ShieldAlert,
+    keywords: ["hallazgos", "cve", "triage"],
+  },
+  { label: "Informes", to: "/reports", allowed: READ_ROLES, icon: FileText, keywords: ["pdf"] },
+  { label: "Usuarios", to: "/users", allowed: ADMIN_ROLES, icon: Users, keywords: ["equipo"] },
+  {
+    label: "Configuración",
+    to: "/settings",
+    allowed: READ_ROLES,
+    icon: Settings,
+    keywords: ["ajustes", "contraseña", "perfil"],
+  },
 ];
 
 export function navigationFor(user: Pick<UserResponse, "role">) {

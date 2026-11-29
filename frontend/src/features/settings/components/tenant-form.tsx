@@ -16,6 +16,7 @@ import {
   type TenantFormErrors,
   type TenantFormState,
 } from "../lib/tenant-form";
+import { SectionCard } from "@/components/section-card";
 
 type Props = {
   tenant: TenantResponse;
@@ -63,23 +64,18 @@ export function TenantForm({ tenant, canEdit, isPending, error, saved, onSave }:
   const plan = fieldProps("plan");
   const severity = fieldProps("severity_threshold", "settings.severity_threshold");
   return (
-    <section
-      aria-labelledby="settings-organization"
-      className="space-y-4 rounded-lg border border-border bg-card p-6"
+    <SectionCard
+      titleId="settings-organization"
+      title="Configuración de la organización"
+      description={`Actualizada: ${formatDateTime(tenant.updated_at)}`}
     >
-      <h2 id="settings-organization" className="text-lg font-semibold">
-        Configuración de la organización
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Actualizada: {formatDateTime(tenant.updated_at)}
-      </p>
       {!canEdit && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <LockKeyhole aria-hidden="true" className="size-4" />
           Solo un superadministrador puede modificar la configuración de la organización
         </p>
       )}
-      <form noValidate onSubmit={submit} className="space-y-4">
+      <form noValidate onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         {textFields.map(([field, label, type]) => {
           const serverField =
             field === "daily_max" || field === "concurrent_max"
@@ -94,6 +90,7 @@ export function TenantForm({ tenant, canEdit, isPending, error, saved, onSave }:
                 id={props.id}
                 type={type}
                 min={type === "number" ? 1 : undefined}
+                className={field === "scan_schedule" ? "font-mono" : undefined}
                 readOnly={!canEdit}
                 disabled={isPending}
                 value={state[field]}
@@ -144,33 +141,38 @@ export function TenantForm({ tenant, canEdit, isPending, error, saved, onSave }:
             ))}
           </Select>
         </FormField>
-        <FormField id="tenant-is_active" label="Organización activa">
-          <Input
+        <div className="flex items-center gap-2.5 sm:col-span-2">
+          <input
             id="tenant-is_active"
             type="checkbox"
-            className="size-4"
+            className="size-4 cursor-pointer rounded border-border accent-primary disabled:cursor-not-allowed"
             checked={state.is_active}
             disabled={!canEdit || isPending}
             onChange={(event) => update("is_active", event.target.checked)}
           />
-        </FormField>
-        {error !== null && error !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(error)}
-          </p>
-        )}
-        {saved && (
-          <p role="status" className="flex items-center gap-2 text-sm">
-            <CheckCircle2 aria-hidden="true" className="size-4" />
-            Configuración guardada.
-          </p>
-        )}
-        {canEdit && (
-          <Button type="submit" disabled={isPending}>
-            {isPending ? "Guardando…" : "Guardar configuración"}
-          </Button>
-        )}
+          <label htmlFor="tenant-is_active" className="text-sm font-medium">
+            Organización activa
+          </label>
+        </div>
+        <div className="space-y-3 sm:col-span-2">
+          {error !== null && error !== undefined && (
+            <p role="alert" className="text-sm text-destructive">
+              {errorMessage(error)}
+            </p>
+          )}
+          {saved && (
+            <p role="status" className="flex items-center gap-2 text-sm">
+              <CheckCircle2 aria-hidden="true" className="size-4" />
+              Configuración guardada.
+            </p>
+          )}
+          {canEdit && (
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Guardando…" : "Guardar configuración"}
+            </Button>
+          )}
+        </div>
       </form>
-    </section>
+    </SectionCard>
   );
 }

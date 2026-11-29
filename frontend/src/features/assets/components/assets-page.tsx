@@ -4,7 +4,9 @@ import type { AssetResponse } from "@/api/schema";
 import { AsyncSection } from "@/components/async-section";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/notice";
 import { Pagination } from "@/components/pagination";
+import { RowTrigger } from "@/components/row-trigger";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -91,11 +93,11 @@ export function AssetsPage() {
       />
 
       {canWrite && !canCreate && (
-        <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        <Notice>
           {user?.is_superadmin || user?.role === "superadmin"
             ? "Selecciona una organización en la cabecera para crear registros."
             : "Para crear activos necesitas una cuenta asociada a una organización."}
-        </p>
+        </Notice>
       )}
       {exportCsv.error !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -136,23 +138,16 @@ export function AssetsPage() {
             {items.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell>{assetTypeLabel(asset.type)}</TableCell>
-                <TableCell className="font-medium break-all">
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    className="cursor-pointer rounded-sm text-left text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                    onClick={() => setSelected(asset)}
-                  >
-                    {asset.value}
-                  </button>
+                <TableCell data className="font-medium">
+                  <RowTrigger onClick={() => setSelected(asset)}>{asset.value}</RowTrigger>
                 </TableCell>
                 <TableCell>
                   <AssetOwnership asset={asset} canWrite={canWrite} />
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell data className="text-muted-foreground">
                   {formatDateTime(asset.created_at)}
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell data className="text-muted-foreground">
                   {formatDateTime(asset.updated_at)}
                 </TableCell>
                 {canWrite && (

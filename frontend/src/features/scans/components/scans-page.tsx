@@ -5,6 +5,7 @@ import type { ScanResponse } from "@/api/schema";
 import { AsyncSection } from "@/components/async-section";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/notice";
 import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -101,11 +102,11 @@ export function ScansPage() {
       </div>
 
       {canWrite && !canCreate && (
-        <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        <Notice>
           {user?.is_superadmin || user?.role === "superadmin"
             ? "Selecciona una organización en la cabecera para crear registros."
             : "Para crear escaneos necesitas una cuenta asociada a una organización."}
-        </p>
+        </Notice>
       )}
 
       {actionError !== null && (
@@ -156,14 +157,14 @@ export function ScansPage() {
                     {scan.name}
                   </Link>
                 </TableCell>
-                <TableCell className="break-all text-muted-foreground">
+                <TableCell data className="text-muted-foreground">
                   {orDash(assetNames[scan.asset_id])}
                 </TableCell>
                 <TableCell>{scanTypeLabel(scan.type)}</TableCell>
                 <TableCell>
                   <ScanStatusBadge status={scan.status} />
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell data className="text-muted-foreground">
                   {formatDateTime(scan.created_at)}
                 </TableCell>
                 {canWrite && (

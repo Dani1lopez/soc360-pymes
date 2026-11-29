@@ -5,7 +5,9 @@ import type { Severity, VulnerabilityResponse } from "@/api/schema";
 import { AsyncSection } from "@/components/async-section";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/notice";
 import { Pagination } from "@/components/pagination";
+import { RowTrigger } from "@/components/row-trigger";
 import { SEVERITY_LABELS, SeverityBadge } from "@/components/severity-badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -145,11 +147,11 @@ export function VulnerabilitiesPage() {
       </div>
 
       {canWrite && !canCreate && (
-        <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        <Notice>
           {user?.is_superadmin || user?.role === "superadmin"
             ? "Selecciona una organización en la cabecera para crear registros."
             : "Para registrar hallazgos necesitas una cuenta asociada a una organización."}
-        </p>
+        </Notice>
       )}
 
       {remove.error !== null && (
@@ -193,16 +195,11 @@ export function VulnerabilitiesPage() {
             {items.map((vulnerability) => (
               <TableRow key={vulnerability.id}>
                 <TableCell className="font-medium">
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    className="cursor-pointer rounded-sm text-left text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                    onClick={() => setSelected(vulnerability)}
-                  >
+                  <RowTrigger onClick={() => setSelected(vulnerability)}>
                     {vulnerability.title}
-                  </button>
+                  </RowTrigger>
                 </TableCell>
-                <TableCell className="break-all text-muted-foreground">
+                <TableCell data className="text-muted-foreground">
                   {assetLabelForScan(vulnerability.scan_id, scanAssets, assetValues)}
                 </TableCell>
                 <TableCell>
@@ -211,11 +208,11 @@ export function VulnerabilitiesPage() {
                 <TableCell>
                   <VulnerabilityStatusBadge status={vulnerability.status} />
                 </TableCell>
-                <TableCell>{formatCvss(vulnerability.cvss_score)}</TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell data>{formatCvss(vulnerability.cvss_score)}</TableCell>
+                <TableCell data className="text-muted-foreground">
                   {vulnerability.cve_id ?? "—"}
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell data className="text-muted-foreground">
                   {formatDateTime(vulnerability.created_at)}
                 </TableCell>
                 {canWrite && (

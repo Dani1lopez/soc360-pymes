@@ -12,6 +12,7 @@ import {
   type PasswordFormErrors,
   type PasswordFormState,
 } from "../lib/password-form";
+import { SectionCard } from "@/components/section-card";
 
 export function PasswordForm() {
   const [state, setState] = useState<PasswordFormState>({ current: "", next: "", repeat: "" });
@@ -31,17 +32,12 @@ export function PasswordForm() {
     ["repeat", "Repetir nueva contraseña", ""],
   ] as const;
   return (
-    <section
-      aria-labelledby="settings-security"
-      className="space-y-4 rounded-lg border border-border bg-card p-6"
+    <SectionCard
+      titleId="settings-security"
+      title="Cambiar contraseña"
+      description="Al cambiarla, tendrás que iniciar sesión de nuevo."
     >
-      <h2 id="settings-security" className="text-lg font-semibold">
-        Cambiar contraseña
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Al cambiarla, tendrás que iniciar sesión de nuevo.
-      </p>
-      <form noValidate onSubmit={submit} className="space-y-4">
+      <form noValidate onSubmit={submit} className="max-w-md space-y-4">
         {fields.map(([field, label, serverField]) => {
           const id = `settings-${field}`;
           const error = errors[field] ?? fieldError(mutation.error, serverField);
@@ -70,6 +66,6 @@ export function PasswordForm() {
           {mutation.isPending ? "Cambiando…" : "Cambiar contraseña"}
         </Button>
       </form>
-    </section>
+    </SectionCard>
   );
 }

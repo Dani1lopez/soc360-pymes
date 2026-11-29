@@ -4,6 +4,7 @@ import type { ReportResponse } from "@/api/schema";
 import { AsyncSection } from "@/components/async-section";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/notice";
 import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -161,11 +162,11 @@ export function ReportsPage() {
       </div>
 
       {canWrite && !canCreate && (
-        <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        <Notice>
           {user?.is_superadmin || user?.role === "superadmin"
             ? "Selecciona una organización en la cabecera para crear registros."
             : "Para gestionar informes necesitas una cuenta asociada a una organización."}
-        </p>
+        </Notice>
       )}
 
       {remove.error !== null && (
@@ -217,17 +218,17 @@ export function ReportsPage() {
               return (
                 <TableRow key={report.id}>
                   <TableCell className="font-medium">{report.name}</TableCell>
-                  <TableCell className="break-all text-muted-foreground">
+                  <TableCell data className="text-muted-foreground">
                     {orDash(assetNames[report.asset_id])}
                   </TableCell>
                   <TableCell>{reportTypeLabel(report.report_type)}</TableCell>
                   <TableCell>
                     <ReportStatusBadge status={report.status} />
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell data className="text-muted-foreground">
                     {formatDateTime(report.generated_at)}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell data className="text-muted-foreground">
                     {formatDateTime(report.updated_at)}
                   </TableCell>
                   <TableCell>

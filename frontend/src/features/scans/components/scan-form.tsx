@@ -21,6 +21,7 @@ import {
   validateScanForm,
 } from "../lib/scan-form";
 import { useCreateScan, useUpdateScan } from "../hooks/use-scan-mutations";
+import { SectionCard } from "@/components/section-card";
 
 type ScanFormProps = {
   /** null al crear; el escaneo editado en caso contrario. */
@@ -66,13 +67,7 @@ export function ScanForm({ scan, initialAssetId, tenantId, onSaved, onCancel }: 
   }
 
   return (
-    <section
-      aria-labelledby="scan-form-heading"
-      className="space-y-4 rounded-lg border border-border bg-card p-6"
-    >
-      <h2 id="scan-form-heading" className="text-lg font-semibold">
-        {isEdit ? "Editar escaneo" : "Nuevo escaneo"}
-      </h2>
+    <SectionCard titleId="scan-form-heading" title={isEdit ? "Editar escaneo" : "Nuevo escaneo"}>
       {/* noValidate: los mensajes en español los pone la validación propia. */}
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormField id="scan-name" label="Nombre" error={nameError}>
@@ -188,6 +183,6 @@ export function ScanForm({ scan, initialAssetId, tenantId, onSaved, onCancel }: 
           </Button>
         </div>
       </form>
-    </section>
+    </SectionCard>
   );
 }

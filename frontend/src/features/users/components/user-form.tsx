@@ -18,6 +18,7 @@ import {
 } from "../lib/user-form";
 import { assignableUserRoles } from "../lib/user-roles";
 import { useCreateUser, useUpdateUser } from "../hooks/use-user-mutations";
+import { SectionCard } from "@/components/section-card";
 
 type UserFormProps = {
   /** null al crear; el usuario editado en caso contrario. */
@@ -65,13 +66,7 @@ export function UserForm({ user, caller, onSaved, onCancel }: UserFormProps) {
   }
 
   return (
-    <section
-      aria-labelledby="user-form-heading"
-      className="space-y-4 rounded-lg border border-border bg-card p-6"
-    >
-      <h2 id="user-form-heading" className="text-lg font-semibold">
-        {isEdit ? "Editar usuario" : "Nuevo usuario"}
-      </h2>
+    <SectionCard titleId="user-form-heading" title={isEdit ? "Editar usuario" : "Nuevo usuario"}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormField id="user-email" label="Correo electrónico" error={emailError}>
           <Input
@@ -183,6 +178,6 @@ export function UserForm({ user, caller, onSaved, onCancel }: UserFormProps) {
           </Button>
         </div>
       </form>
-    </section>
+    </SectionCard>
   );
 }

@@ -24,6 +24,7 @@ import {
   validateReportForm,
 } from "../lib/report-form";
 import { useCreateReport, useUpdateReport } from "../hooks/use-report-mutations";
+import { SectionCard } from "@/components/section-card";
 
 type ReportFormProps = {
   /** null al crear; el informe editado en caso contrario. */
@@ -79,13 +80,7 @@ export function ReportForm({
   }
 
   return (
-    <section
-      aria-labelledby="report-form-heading"
-      className="space-y-4 rounded-lg border border-border bg-card p-6"
-    >
-      <h2 id="report-form-heading" className="text-lg font-semibold">
-        {isEdit ? "Editar informe" : "Nuevo informe"}
-      </h2>
+    <SectionCard titleId="report-form-heading" title={isEdit ? "Editar informe" : "Nuevo informe"}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormField id="report-name" label="Nombre" error={nameError}>
           <Input
@@ -176,6 +171,6 @@ export function ReportForm({
           </Button>
         </div>
       </form>
-    </section>
+    </SectionCard>
   );
 }

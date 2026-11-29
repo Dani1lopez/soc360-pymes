@@ -4,6 +4,7 @@ import type { UserResponse } from "@/api/schema";
 import { AsyncSection } from "@/components/async-section";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
@@ -101,9 +102,9 @@ export function UsersPage() {
       </p>
 
       {caller !== undefined && caller.is_superadmin && caller.tenant_id === null && (
-        <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        <Notice>
           Filtra por organización y crea la cuenta desde ahí: tu cuenta no pertenece a ninguna.
-        </p>
+        </Notice>
       )}
 
       {actionError !== null && (
@@ -143,7 +144,7 @@ export function UsersPage() {
                 <TableCell className="break-all text-muted-foreground">{user.email}</TableCell>
                 <TableCell>{roleLabel(user.role)}</TableCell>
                 <TableCell>{user.is_active ? "Activo" : "Inactivo"}</TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell data className="text-muted-foreground">
                   {formatDateTime(user.created_at)}
                 </TableCell>
                 {canWrite && (

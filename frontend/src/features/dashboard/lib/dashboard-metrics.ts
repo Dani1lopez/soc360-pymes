@@ -19,9 +19,19 @@ const SEVERITY_FILLS: Record<Severity, string> = {
   info: "var(--sev-info)",
 };
 
+/** Etiquetas cortas del eje X: cinco barras caben a 390 px sin solaparse. */
+const SEVERITY_AXIS_LABELS: Record<Severity, string> = {
+  critical: "Crít.",
+  high: "Alta",
+  medium: "Media",
+  low: "Baja",
+  info: "Info.",
+};
+
 export type SeverityDatum = {
   severity: Severity;
   label: string;
+  axisLabel: string;
   count: number;
   fill: string;
 };
@@ -31,6 +41,7 @@ export function severitySeries(counts: SeverityCounts): SeverityDatum[] {
   return SEVERITY_ORDER.map((severity) => ({
     severity,
     label: SEVERITY_LABELS[severity],
+    axisLabel: SEVERITY_AXIS_LABELS[severity],
     count: counts[severity],
     fill: SEVERITY_FILLS[severity],
   }));

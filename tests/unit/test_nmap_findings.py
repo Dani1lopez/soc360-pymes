@@ -102,3 +102,17 @@ def test_multiple_hosts_ports_and_empty():
 )
 def test_cvss_vector_version_is_not_a_score(output, score):
     assert extract_findings(report(output))[0].cvss_score == score
+
+
+@pytest.mark.parametrize(
+    "host_script,title",
+    [
+        (False, "ssl-heartbleed en 93.184.216.34:443/tcp"),
+        (True, "ssl-heartbleed en 93.184.216.34"),
+    ],
+)
+def test_title_reads_in_spanish(host_script, title):
+    finding = extract_findings(
+        report("VULNERABLE", host_script=host_script, script_id="ssl-heartbleed")
+    )[0]
+    assert finding.title == title

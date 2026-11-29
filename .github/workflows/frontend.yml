@@ -70,3 +70,6 @@ jobs:
 
       - name: Validate nginx config
         run: docker run --rm --add-host api:127.0.0.1 soc360-frontend:ci nginx -t
+
+      - name: Check SPA routes load directly
+        run: frontend/scripts/check-spa-routes.sh soc360-frontend:ci

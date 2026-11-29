@@ -104,9 +104,11 @@ describe("DashboardPage", () => {
   it("describes both charts for screen readers and in text", async () => {
     setup();
 
-    const trend = await screen.findByRole("img", { name: /Tendencia de los últimos 30 días/ });
-    expect(trend).toHaveAccessibleName(/12 hallazgos abiertos y 4 cerrados/);
-    expect(screen.getByText("Abiertos: 12 · Cerrados: 4")).toBeInTheDocument();
+    const trend = await screen.findByRole("img", { name: /Últimos 30 días/ });
+    expect(trend).toHaveAccessibleName(/12 hallazgos detectados y 4 cerrados/);
+    expect(screen.getByText("Hallazgos detectados y cerrados por día")).toBeInTheDocument();
+    expect(screen.getByText("Detectados: 12 · Cerrados: 4")).toBeInTheDocument();
+    expect(screen.queryByText(/^Abiertos: /)).not.toBeInTheDocument();
 
     const severity = screen.getByRole("img", { name: /Hallazgos abiertos por severidad/ });
     expect(severity).toHaveAccessibleName(/Crítica 2/);
@@ -138,6 +140,11 @@ describe("DashboardPage", () => {
 
     expect(await screen.findByText(/Todavía no hay datos/)).toBeInTheDocument();
     expect(screen.getAllByText("Sin datos")).toHaveLength(2);
+    expect(
+      await screen.findByText("Ningún hallazgo detectado ni cerrado en los últimos 30 días."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No hay hallazgos abiertos.")).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("shows the API error with a working retry", async () => {

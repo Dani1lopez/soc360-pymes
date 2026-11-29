@@ -35,6 +35,11 @@ test.each([
   }
   expect(within(nav).getByRole("link", { name: "Panel" })).toHaveAttribute("aria-current", "page");
 });
+test("shows the data freshness in the top bar", async () => {
+  renderShell(<AppShell />, currentUserQueryKey, makeUser());
+  const status = await within(await screen.findByRole("banner")).findByRole("status");
+  expect(status).toHaveTextContent(/^(Actualizado \d{2}:\d{2}|Sincronizando…)$/);
+});
 test("posts logout and toggles the mobile menu", async () => {
   const logout = vi.fn(() => new HttpResponse(null, { status: 204 }));
   server.use(http.post("*/api/v1/auth/logout", logout));

@@ -14,6 +14,7 @@ export function TenantSwitcher() {
   return (
     <Select
       aria-label="Organización"
+      className="h-8 min-w-0 flex-1 text-xs sm:w-56 sm:flex-none"
       value={tenantId ?? ""}
       onChange={(event) => setActiveTenantId(event.target.value || null)}
     >

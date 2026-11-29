@@ -245,4 +245,59 @@ describe("VulnerabilitiesPage", () => {
 
     await waitFor(() => expect(deleted).toHaveBeenCalledWith(makeVulnerability().id));
   });
+
+  it("opens the triage drawer from a finding and keeps the filters when it closes", async () => {
+    const vulnerability = makeVulnerability();
+    setup([vulnerability], { role: "viewer" });
+    server.use(http.get("*/api/v1/vulnerabilities/:id", () => HttpResponse.json(vulnerability)));
+
+    await screen.findByText(vulnerability.title);
+    fireEvent.change(screen.getByLabelText("Filtrar por severidad"), {
+      target: { value: "critical" },
+    });
+    await screen.findByText("Mostrando 1–1 de 1");
+    fireEvent.click(screen.getByRole("button", { name: vulnerability.title }));
+
+    const drawer = await screen.findByRole("dialog", { name: vulnerability.title });
+    expect(await within(drawer).findByText("CVE-2026-12345")).toBeInTheDocument();
+    expect(within(drawer).getByText("9.8")).toBeInTheDocument();
+    expect(within(drawer).getByText(asset.value)).toBeInTheDocument();
+    expect(within(drawer).getByText(vulnerability.description ?? "")).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: /Abrir ficha completa/ })).toHaveAttribute(
+      "href",
+      `/vulnerabilities/${vulnerability.id}`,
+    );
+    expect(
+      within(drawer).queryByRole("button", { name: "Guardar estado" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Cerrar panel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Filtrar por severidad")).toHaveValue("critical");
+    expect(screen.getByText("Mostrando 1–1 de 1")).toBeInTheDocument();
+  });
+
+  it("changes the status from the triage drawer as admin", async () => {
+    const vulnerability = makeVulnerability();
+    setup([vulnerability]);
+    const patched = vi.fn();
+    server.use(
+      http.get("*/api/v1/vulnerabilities/:id", () => HttpResponse.json(vulnerability)),
+      http.patch("*/api/v1/vulnerabilities/:id", async ({ request }) => {
+        const body = await request.json();
+        patched(body);
+        return HttpResponse.json({ ...vulnerability, status: "fixed" });
+      }),
+    );
+
+    await screen.findByText(vulnerability.title);
+    fireEvent.click(screen.getByRole("button", { name: vulnerability.title }));
+    const drawer = await screen.findByRole("dialog", { name: vulnerability.title });
+    fireEvent.change(await within(drawer).findByLabelText("Estado"), {
+      target: { value: "fixed" },
+    });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Guardar estado" }));
+
+    await waitFor(() => expect(patched).toHaveBeenCalledWith({ status: "fixed" }));
+  });
 });

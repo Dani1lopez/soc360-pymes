@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { navigationFor } from "../lib/navigation";
 import { BrandMark } from "./brand-mark";
+import { CommandPalette } from "./command-palette";
 import { DataFreshness } from "./data-freshness";
 import { TenantSwitcher } from "./tenant-switcher";
 
@@ -76,6 +77,7 @@ export function AppShell() {
             <DataFreshness />
           </div>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <CommandPalette />
             <Button
               variant="outline"
               size="sm"

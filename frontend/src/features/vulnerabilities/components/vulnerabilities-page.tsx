@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import type { Severity } from "@/api/schema";
+import type { Severity, VulnerabilityResponse } from "@/api/schema";
 import { AsyncSection } from "@/components/async-section";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/table";
 import { ADMIN_ROLES, hasAnyRole, useCurrentUser, useEffectiveTenantId } from "@/features/auth";
 import { assetValuesById, useAssetOptions } from "@/features/assets";
-import { scanAssetIds, useScanOptions } from "@/features/scans";
+import { scanAssetIds, scanNamesById, useScanOptions } from "@/features/scans";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
 import { VULNERABILITIES_PAGE_SIZE } from "../api/vulnerabilities-api";
@@ -28,6 +28,7 @@ import { useVulnerabilities } from "../hooks/use-vulnerabilities";
 import { useDeleteVulnerability } from "../hooks/use-vulnerability-mutations";
 import { VulnerabilityForm } from "./vulnerability-form";
 import { VulnerabilityStatusBadge } from "./vulnerability-status-badge";
+import { VulnerabilityTriageSheet } from "./vulnerability-triage-sheet";
 
 export function VulnerabilitiesPage() {
   const [offset, setOffset] = useState(0);
@@ -35,6 +36,8 @@ export function VulnerabilitiesPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | "open">("all");
   const [severityFilter, setSeverityFilter] = useState<Severity | "all">("all");
   const [creating, setCreating] = useState(false);
+  // El panel se abre encima del listado: filtros y página siguen montados.
+  const [selected, setSelected] = useState<VulnerabilityResponse | null>(null);
   const { data: user } = useCurrentUser();
   const scans = useScanOptions();
   const assets = useAssetOptions();
@@ -51,6 +54,7 @@ export function VulnerabilitiesPage() {
   const canCreate = canWrite && tenantId !== null;
 
   const scanAssets = scanAssetIds(scans.data?.items);
+  const scanNames = scanNamesById(scans.data?.items);
   const assetValues = assetValuesById(assets.data?.items);
   const items = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
@@ -189,13 +193,14 @@ export function VulnerabilitiesPage() {
             {items.map((vulnerability) => (
               <TableRow key={vulnerability.id}>
                 <TableCell className="font-medium">
-                  <Link
-                    to="/vulnerabilities/$id"
-                    params={{ id: vulnerability.id }}
-                    className="text-primary hover:underline"
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    className="cursor-pointer rounded-sm text-left text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                    onClick={() => setSelected(vulnerability)}
                   >
                     {vulnerability.title}
-                  </Link>
+                  </button>
                 </TableCell>
                 <TableCell className="break-all text-muted-foreground">
                   {assetLabelForScan(vulnerability.scan_id, scanAssets, assetValues)}
@@ -242,6 +247,16 @@ export function VulnerabilitiesPage() {
           onChange={setOffset}
         />
       </AsyncSection>
+
+      {selected !== null && (
+        <VulnerabilityTriageSheet
+          vulnerability={selected}
+          assetLabel={assetLabelForScan(selected.scan_id, scanAssets, assetValues)}
+          scanName={scanNames[selected.scan_id] ?? ""}
+          canWrite={canWrite}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </section>
   );
 }

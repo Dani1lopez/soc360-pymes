@@ -246,6 +246,24 @@ describe("VulnerabilitiesPage", () => {
     await waitFor(() => expect(deleted).toHaveBeenCalledWith(makeVulnerability().id));
   });
 
+  it("links the reference URLs of the description in the triage drawer", async () => {
+    const vulnerability = makeVulnerability({
+      description:
+        "Detalle del fallo.\nReferencia: https://nvd.nist.gov/vuln/detail/CVE-2026-12345",
+    });
+    setup([vulnerability], { role: "viewer" });
+    server.use(http.get("*/api/v1/vulnerabilities/:id", () => HttpResponse.json(vulnerability)));
+
+    fireEvent.click(await screen.findByRole("button", { name: vulnerability.title }));
+
+    const drawer = await screen.findByRole("dialog", { name: vulnerability.title });
+    expect(
+      await within(drawer).findByRole("link", {
+        name: "https://nvd.nist.gov/vuln/detail/CVE-2026-12345",
+      }),
+    ).toHaveAttribute("href", "https://nvd.nist.gov/vuln/detail/CVE-2026-12345");
+  });
+
   it("opens the triage drawer from a finding and keeps the filters when it closes", async () => {
     const vulnerability = makeVulnerability();
     setup([vulnerability], { role: "viewer" });

@@ -4,12 +4,39 @@ import {
   canCancelScan,
   canRunScan,
   joinList,
+  scanFailureMessage,
   scanConfigSummary,
   scanStatusLabel,
   scanStatusTone,
   scanTypeLabel,
   splitList,
 } from "./scan-labels";
+
+describe("scanFailureMessage", () => {
+  it("explains known failure codes in plain language", () => {
+    expect(scanFailureMessage("target_not_allowed")).toBe(
+      "El objetivo está fuera de los rangos que se permite escanear.",
+    );
+    expect(scanFailureMessage("timeout")).toBe("El escaneo superó el tiempo máximo permitido.");
+    expect(scanFailureMessage("worker_lost")).toBe(
+      "El proceso del escaneo se interrumpió antes de terminar.",
+    );
+    // Persisted verbatim by app/modules/assets/ownership/gate.py (NOT_VERIFIED_REASON).
+    expect(scanFailureMessage("asset ownership is not verified")).toBe(
+      "La propiedad del activo no está verificada. Declárala en Activos y vuelve a lanzar el escaneo.",
+    );
+    expect(scanFailureMessage("malformed_xml")).toBe(
+      "El escáner devolvió un resultado que no se pudo interpretar.",
+    );
+  });
+
+  it("falls back to a generic message for unknown or missing codes", () => {
+    expect(scanFailureMessage("quantum_flux")).toBe(
+      "El escaneo falló por un motivo no identificado.",
+    );
+    expect(scanFailureMessage(null)).toBe("El escaneo falló por un motivo no identificado.");
+  });
+});
 
 describe("scanTypeLabel", () => {
   it("labels every type", () => {

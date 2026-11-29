@@ -11,6 +11,7 @@ export function makeScan(overrides: Partial<ScanResponse> = {}): ScanResponse {
     config: { host_discovery: true },
     started_at: "2026-10-09T07:00:00Z",
     completed_at: "2026-10-09T07:01:00Z",
+    failure_reason: null,
     created_at: "2026-10-09T06:59:00Z",
     updated_at: "2026-10-09T07:01:00Z",
     ...overrides,

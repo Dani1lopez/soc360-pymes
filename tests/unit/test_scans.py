@@ -343,7 +343,7 @@ class TestScanSchemas:
             "for scan_type 'vulnerability'"
         )
 
-    def test_scan_response_exposes_exactly_the_eleven_public_fields(self) -> None:
+    def test_scan_response_exposes_exactly_the_twelve_public_fields(self) -> None:
         from app.modules.scans.schemas import ScanResponse
 
         assert set(ScanResponse.model_fields) == {
@@ -356,9 +356,28 @@ class TestScanSchemas:
             "config",
             "started_at",
             "completed_at",
+            "failure_reason",
             "created_at",
             "updated_at",
         }
+
+    def test_scan_response_exposes_the_failure_reason_of_a_failed_scan(self) -> None:
+        from app.modules.scans.schemas import ScanResponse
+
+        orm = Scan(
+            id=uuid.uuid4(),
+            tenant_id=uuid.uuid4(),
+            asset_id=uuid.uuid4(),
+            name="nightly",
+            scan_type="vulnerability",
+            status="failed",
+            config={"checks": ["ftp-vsftpd-backdoor"]},
+            failure_reason="target_not_allowed",
+        )
+        orm.created_at = datetime.now(UTC)
+        orm.updated_at = datetime.now(UTC)
+
+        assert ScanResponse.from_orm_instance(orm).failure_reason == "target_not_allowed"
 
     def test_scan_response_renames_orm_scan_type_to_public_type(self) -> None:
         from app.modules.scans.schemas import ScanResponse

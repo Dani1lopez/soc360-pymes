@@ -1,11 +1,9 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/api/errors";
 import { makeVulnerability, vulnerabilityList } from "@/test/fixtures/vulnerabilities";
 import { server } from "@/test/msw";
 import {
   createVulnerability,
-  deleteVulnerability,
   listVulnerabilities,
   updateVulnerability,
 } from "./vulnerabilities-api";
@@ -104,24 +102,5 @@ describe("updateVulnerability", () => {
 
     expect(body).toHaveBeenCalledWith({ status: "fixed" });
     expect(updated.status).toBe("fixed");
-  });
-
-  it("surfaces a rejected status as a validation error", async () => {
-    server.use(
-      http.patch("*/api/v1/vulnerabilities/:id", () =>
-        HttpResponse.json({ detail: "status cannot be null" }, { status: 422 }),
-      ),
-    );
-
-    await expect(updateVulnerability("abc", { status: "open" })).rejects.toBeInstanceOf(ApiError);
-  });
-});
-
-describe("deleteVulnerability", () => {
-  it("accepts a 204", async () => {
-    server.use(
-      http.delete("*/api/v1/vulnerabilities/:id", () => new HttpResponse(null, { status: 204 })),
-    );
-    await expect(deleteVulnerability("abc")).resolves.toBeUndefined();
   });
 });

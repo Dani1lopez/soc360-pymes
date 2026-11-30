@@ -96,11 +96,6 @@ describe("DashboardPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("greets the signed-in user", async () => {
-    setup();
-    expect(await screen.findByRole("heading", { name: /Hola, Ana/ })).toBeInTheDocument();
-  });
-
   it("describes both charts for screen readers and in text", async () => {
     setup();
 

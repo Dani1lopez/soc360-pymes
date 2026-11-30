@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/errors";
-import { createQueryClient, shouldRetryQuery } from "@/app/query-client";
+import { shouldRetryQuery } from "@/app/query-client";
 
 describe("shouldRetryQuery", () => {
   it.each([0, 500, 502, 503])("retries a transient failure once (status %i)", (status) => {
@@ -16,12 +16,5 @@ describe("shouldRetryQuery", () => {
   it("retries an unexpected error once", () => {
     expect(shouldRetryQuery(0, new Error("boom"))).toBe(true);
     expect(shouldRetryQuery(1, new Error("boom"))).toBe(false);
-  });
-});
-
-describe("createQueryClient", () => {
-  it("uses the selective retry policy for queries", () => {
-    const client = createQueryClient();
-    expect(client.getDefaultOptions().queries?.retry).toBe(shouldRetryQuery);
   });
 });

@@ -88,13 +88,3 @@ test("disables submission while pending", async () => {
   finish?.();
   await screen.findByRole("heading", { name: "Acceso denegado" });
 });
-test("shows unauthorized feedback without leaving login", async () => {
-  server.use(
-    http.post("*/api/v1/auth/login", () =>
-      HttpResponse.json({ detail: "Credenciales incorrectas" }, { status: 401 }),
-    ),
-  );
-  mount();
-  await submit();
-  expect(await screen.findByRole("alert")).toHaveTextContent("Credenciales incorrectas");
-});

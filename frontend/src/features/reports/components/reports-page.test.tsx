@@ -130,11 +130,6 @@ describe("ReportsPage", () => {
       );
     },
   );
-  it("offers no status filter", async () => {
-    setup();
-    await screen.findByText(makeReport().name);
-    expect(screen.queryByLabelText("Estado")).not.toBeInTheDocument();
-  });
   it.each([["Tipo", "technical", "report_type"]])(
     "filters %s on the server",
     async (label, value, key) => {

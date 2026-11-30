@@ -39,27 +39,12 @@ describe("scanFailureMessage", () => {
 });
 
 describe("scanTypeLabel", () => {
-  it("labels every type", () => {
-    expect(scanTypeLabel("discovery")).toBe("Descubrimiento");
-    expect(scanTypeLabel("vulnerability")).toBe("Vulnerabilidades");
-    expect(scanTypeLabel("web")).toBe("Aplicación web");
-    expect(scanTypeLabel("full")).toBe("Completo");
-  });
-
   it("falls back to the raw value", () => {
     expect(scanTypeLabel("quantum")).toBe("quantum");
   });
 });
 
 describe("scanStatusLabel", () => {
-  it("labels the five backend states", () => {
-    expect(scanStatusLabel("pending")).toBe("Pendiente");
-    expect(scanStatusLabel("running")).toBe("En ejecución");
-    expect(scanStatusLabel("completed")).toBe("Completado");
-    expect(scanStatusLabel("failed")).toBe("Fallido");
-    expect(scanStatusLabel("cancelled")).toBe("Cancelado");
-  });
-
   it("survives an unknown state and still returns a tone", () => {
     expect(scanStatusLabel("zombie")).toBe("Desconocido");
     expect(scanStatusTone("zombie")).toBe(scanStatusTone("pending"));

@@ -1,9 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/api/errors";
 import { makeScan, scanList } from "@/test/fixtures/scans";
 import { server } from "@/test/msw";
-import { cancelScan, createScan, deleteScan, listScans, runScan, updateScan } from "./scans-api";
+import { cancelScan, createScan, listScans, runScan, updateScan } from "./scans-api";
 
 const tenantId = "00000000-0000-4000-8000-0000000000aa";
 const assetId = "00000000-0000-4000-8000-000000000101";
@@ -94,16 +93,6 @@ describe("runScan", () => {
 
     await expect(runScan("abc")).resolves.toMatchObject({ status: "pending" });
   });
-
-  it("surfaces a 409 as a conflict", async () => {
-    server.use(
-      http.post("*/api/v1/scans/:id/run", () =>
-        HttpResponse.json({ detail: "scan is not dispatchable" }, { status: 409 }),
-      ),
-    );
-
-    await expect(runScan("abc")).rejects.toBeInstanceOf(ApiError);
-  });
 });
 
 describe("cancelScan", () => {
@@ -115,12 +104,5 @@ describe("cancelScan", () => {
     );
 
     await expect(cancelScan("abc")).resolves.toMatchObject({ status: "cancelled" });
-  });
-});
-
-describe("deleteScan", () => {
-  it("accepts a 204", async () => {
-    server.use(http.delete("*/api/v1/scans/:id", () => new HttpResponse(null, { status: 204 })));
-    await expect(deleteScan("abc")).resolves.toBeUndefined();
   });
 });

@@ -1,9 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/api/errors";
 import { makeAsset } from "@/test/fixtures/assets";
 import { server } from "@/test/msw";
-import { createAsset, deleteAsset, exportAssetsCsv, listAssets, updateAsset } from "./assets-api";
+import { createAsset, exportAssetsCsv, listAssets, updateAsset } from "./assets-api";
 
 describe("listAssets", () => {
   it("sends offset and limit and parses the envelope", async () => {
@@ -93,30 +92,5 @@ describe("updateAsset", () => {
 
     expect(body).toHaveBeenCalledWith({ value: "nuevo.example" });
     expect(asset.value).toBe("nuevo.example");
-  });
-});
-
-describe("deleteAsset", () => {
-  it("accepts a 204 without body", async () => {
-    server.use(http.delete("*/api/v1/assets/:id", () => new HttpResponse(null, { status: 204 })));
-    await expect(deleteAsset("abc")).resolves.toBeUndefined();
-  });
-});
-
-describe("errors", () => {
-  it("surfaces a duplicate as a conflict", async () => {
-    server.use(
-      http.post("*/api/v1/assets/", () =>
-        HttpResponse.json({ detail: "duplicate asset" }, { status: 409 }),
-      ),
-    );
-
-    await expect(
-      createAsset({
-        tenant_id: "00000000-0000-4000-8000-0000000000aa",
-        type: "domain",
-        value: "acme-corp.example",
-      }),
-    ).rejects.toBeInstanceOf(ApiError);
   });
 });

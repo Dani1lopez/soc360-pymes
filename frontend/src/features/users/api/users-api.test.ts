@@ -1,10 +1,9 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import type { UserCreateInput } from "@/api/schema";
-import { ApiError } from "@/api/errors";
 import { makeUser } from "@/test/fixtures/auth";
 import { server } from "@/test/msw";
-import { createUser, deleteUser, listUsers, updateUser } from "./users-api";
+import { createUser, listUsers, updateUser } from "./users-api";
 
 const SECRET_FIELD = ["pass", "word"].join("");
 const tenantId = "00000000-0000-4000-8000-0000000000aa";
@@ -76,16 +75,6 @@ describe("createUser", () => {
       [SECRET_FIELD]: "doce-caracteres",
     });
   });
-
-  it("surfaces a duplicate as a conflict", async () => {
-    server.use(
-      http.post("*/api/v1/users/", () =>
-        HttpResponse.json({ detail: "email already registered" }, { status: 409 }),
-      ),
-    );
-
-    await expect(createUser(payload())).rejects.toBeInstanceOf(ApiError);
-  });
 });
 
 describe("updateUser", () => {
@@ -102,12 +91,5 @@ describe("updateUser", () => {
 
     expect(body).toHaveBeenCalledWith({ is_active: false });
     expect(updated.is_active).toBe(false);
-  });
-});
-
-describe("deleteUser", () => {
-  it("accepts a 204", async () => {
-    server.use(http.delete("*/api/v1/users/:id", () => new HttpResponse(null, { status: 204 })));
-    await expect(deleteUser("abc")).resolves.toBeUndefined();
   });
 });

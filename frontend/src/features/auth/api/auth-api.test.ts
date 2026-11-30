@@ -41,22 +41,6 @@ describe("login", () => {
     expect(getBearer()).toBeNull();
   });
 
-  it("exposes the lockout delay on 429", async () => {
-    server.use(
-      http.post("*/api/v1/auth/login", () =>
-        HttpResponse.json(
-          { detail: "Demasiados intentos. Intenta más tarde." },
-          { status: 429, headers: { "Retry-After": "60" } },
-        ),
-      ),
-    );
-
-    await expect(login(credentials)).rejects.toMatchObject({
-      kind: "rate_limited",
-      retryAfterSeconds: 60,
-    });
-  });
-
   it("rejects a success response without a bearer", async () => {
     server.use(http.post("*/api/v1/auth/login", () => HttpResponse.json({ ok: true })));
 

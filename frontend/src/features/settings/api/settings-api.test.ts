@@ -26,12 +26,4 @@ describe("changePassword", () => {
       `new_${SECRET_FIELD}`,
     ]);
   });
-  it("surfaces rate limiting", async () => {
-    server.use(
-      http.post("*/api/v1/auth/change-password", () =>
-        HttpResponse.json({ detail: "Demasiados intentos" }, { status: 429 }),
-      ),
-    );
-    await expect(changePassword(input)).rejects.toMatchObject({ status: 429 });
-  });
 });

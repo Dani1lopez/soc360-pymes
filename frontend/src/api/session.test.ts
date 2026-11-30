@@ -131,6 +131,19 @@ describe("acceptTokenResponse", () => {
   );
 });
 
+describe("token storage", () => {
+  it("never persists the bearer in web storage", () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    setBearer("aaa");
+    acceptTokenResponse(issued("login"));
+
+    expect(getBearer()).toBe("login");
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+  });
+});
+
 describe("restoreSession", () => {
   it("reuses the in-memory bearer without calling the backend", async () => {
     const fetchMock = vi.fn();

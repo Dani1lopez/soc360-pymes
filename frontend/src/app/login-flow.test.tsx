@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -61,7 +61,10 @@ test("leaves login without re-authenticating when the user lookup fails", async 
   const { router, queryClient } = mount();
   queryClient.setQueryDefaults(currentUserQueryKey, { retry: false });
   await submit();
-  await waitFor(() => expect(router.state.location.pathname).not.toBe("/login"));
+  expect(
+    await screen.findByRole("heading", { name: "No se pudo cargar tu sesión" }, { timeout: 5000 }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/forbidden");
   expect(loginHandler).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

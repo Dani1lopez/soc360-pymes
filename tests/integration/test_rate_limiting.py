@@ -357,10 +357,10 @@ class TestRateLimitingE2E:
             )
             assert resp.status_code == 401
 
-        # 7th attempt: rate-limited, returns 401 (not 429)
+        # 7th attempt with CORRECT password: rate-limited, returns 401 (not 429)
         resp = await client.post(
             "/api/v1/auth/login",
-            json={"email": "admin@alpha.test", "password": "WrongFinal!"},
+            json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
         )
         assert resp.status_code == 401
         # Message should be generic, not revealing rate limit
@@ -379,29 +379,42 @@ class TestRateLimitingE2E:
             )
             assert resp.status_code == 401
 
-        # Successful login
+        # Successful login resets counter
         resp = await client.post(
             "/api/v1/auth/login",
             json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
         )
         assert resp.status_code == 200
 
-        # Should be able to fail 5 more times before lockout
-        for i in range(5):
+        # 4 more failures + correct password must still succeed (proves reset)
+        for i in range(4):
             resp = await client.post(
                 "/api/v1/auth/login",
-                json={"email": "admin@alpha.test", "password": f"Wrong{i}!"},
+                json={"email": "admin@alpha.test", "password": f"WrongAfterReset{i}!"},
             )
             assert resp.status_code == 401
 
-        # 6th failure: now locked
         resp = await client.post(
             "/api/v1/auth/login",
-            json={"email": "admin@alpha.test", "password": "WrongFinal!"},
+            json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
         )
-        assert resp.status_code == 401  # locked
+        assert resp.status_code == 200
 
-    async def test_different_emails_independent_rate_limits(
+        # Now exceed threshold (6 failures) -> correct password is locked (401)
+        for i in range(6):
+            resp = await client.post(
+                "/api/v1/auth/login",
+                json={"email": "admin@alpha.test", "password": f"WrongLock{i}!"},
+            )
+            assert resp.status_code == 401
+
+        resp = await client.post(
+            "/api/v1/auth/login",
+            json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
+        )
+        assert resp.status_code == 401  # locked even with valid password
+
+    async def test_same_ip_lockout_blocks_other_emails(
         self, client: AsyncClient, seed_data
     ):
         """Rate limits are per-email AND per-IP (dual key).
@@ -503,10 +516,10 @@ class TestRateLimitingE2E:
                 json={"email": "viewer@alpha.test", "password": f"Wrong{i}!"},
             )
 
-        # Rate-limited
+        # Rate-limited (using CORRECT password to prove lockout is active)
         resp_limited = await client.post(
             "/api/v1/auth/login",
-            json={"email": "viewer@alpha.test", "password": "WrongFinal!"},
+            json={"email": "viewer@alpha.test", "password": "ViewerAlpha123!"},
         )
         assert resp_limited.status_code == 401
 

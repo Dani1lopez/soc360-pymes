@@ -78,7 +78,9 @@ class TestJWTApproval:
         assert payload["role"] == "superadmin"
 
     def test_token_expiry_is_honored(self):
-        """Expired tokens MUST raise an error on decode."""
+        """Expired tokens MUST raise ExpiredSignatureError on decode."""
+        import jwt
+
         user_id = str(uuid.uuid4())
         tenant_id = str(uuid.uuid4())
 
@@ -90,11 +92,8 @@ class TestJWTApproval:
             expires_delta=timedelta(seconds=-1),  # already expired
         )
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(jwt.ExpiredSignatureError):
             decode_access_token(token)
-
-        error_msg = str(exc_info.value).lower()
-        assert "expire" in error_msg or "signature" in error_msg or "exp" in error_msg
 
     def test_token_with_custom_expiry(self):
         """A token with a custom expiry delta must have the right exp claim."""
@@ -118,7 +117,11 @@ class TestJWTApproval:
         assert payload["exp"] - now_ts < 3700  # at most ~62 min
 
     def test_tampered_token_raises(self):
-        """A tampered (invalid signature) token MUST raise an error."""
+        """A single-byte flip in the JWT signature MUST raise InvalidSignatureError."""
+        import base64
+
+        import jwt
+
         user_id = str(uuid.uuid4())
 
         token, _ = create_access_token(
@@ -128,14 +131,14 @@ class TestJWTApproval:
             is_superadmin=False,
         )
 
-        # Tamper with the payload by changing multiple characters in the signature
-        # (changing only the last char may not invalidate Base64url padding)
         parts = token.split(".")
-        sig = parts[2]
-        tampered_sig = sig[:len(sig)//2] + "X" * (len(sig) - len(sig)//2)
+        sig_padded = parts[2] + "=" * (-len(parts[2]) % 4)
+        sig_bytes = bytearray(base64.urlsafe_b64decode(sig_padded))
+        sig_bytes[0] ^= 0x01
+        tampered_sig = base64.urlsafe_b64encode(bytes(sig_bytes)).rstrip(b"=").decode()
         tampered = f"{parts[0]}.{parts[1]}.{tampered_sig}"
 
-        with pytest.raises(Exception):
+        with pytest.raises(jwt.InvalidSignatureError):
             decode_access_token(tampered)
 
     def test_token_with_different_roles(self):
@@ -156,18 +159,24 @@ class TestJWTApproval:
             assert payload["role"] == role
 
     def test_decode_invalid_token_raises(self):
-        """A completely invalid string MUST raise an error."""
-        with pytest.raises(Exception):
+        """A completely invalid string MUST raise InvalidTokenError."""
+        import jwt
+
+        with pytest.raises(jwt.InvalidTokenError):
             decode_access_token("not.a.valid.jwt")
 
     def test_decode_empty_token_raises(self):
-        """An empty string MUST raise an error."""
-        with pytest.raises(Exception):
+        """An empty string MUST raise InvalidTokenError."""
+        import jwt
+
+        with pytest.raises(jwt.InvalidTokenError):
             decode_access_token("")
 
     def test_decode_malformed_token_raises(self):
-        """Malformed JWT MUST raise an error."""
-        with pytest.raises(Exception):
+        """Malformed JWT MUST raise InvalidTokenError."""
+        import jwt
+
+        with pytest.raises(jwt.InvalidTokenError):
             decode_access_token("abc.def")
 
     def test_various_algorithms_work(self):

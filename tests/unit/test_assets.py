@@ -1907,9 +1907,11 @@ class TestAssetUniquenessAtSQLAlchemyLayer:
     ) -> None:
         from sqlalchemy.exc import IntegrityError
 
+        from app.core.database import set_tenant_context
         from app.modules.assets.models import Asset
 
         tenant_a = seed_data["tenant_a"]
+        await set_tenant_context(db_session, tenant_a.id, is_superadmin=False)
         # Two rows: identical (tenant_id, asset_type, value).
         first = Asset(
             tenant_id=tenant_a.id,
@@ -2030,10 +2032,12 @@ class TestAssetServiceFullContract:
         from sqlalchemy import select
         from sqlalchemy.sql import compiler
 
+        from app.core.database import set_tenant_context
         from app.modules.assets import service
         from app.modules.assets.models import Asset
 
         tenant_a = seed_data["tenant_a"]
+        await set_tenant_context(db_session, tenant_a.id, is_superadmin=False)
 
         # Insert three assets with explicit, distinct timestamps.
         base_ts = datetime.now(timezone.utc)
@@ -2148,11 +2152,13 @@ class TestAssetServiceFullContract:
         but ``uq_assets_tenant_type_value`` compares raw strings, so the
         uniqueness guarantee leaked.
         """
+        from app.core.database import set_tenant_context
         from app.modules.assets import service
         from app.modules.assets.models import Asset
         from app.modules.assets.schemas import AssetUpdate
 
         tenant_a = seed_data["tenant_a"]
+        await set_tenant_context(db_session, tenant_a.id, is_superadmin=False)
         asset = Asset(
             tenant_id=tenant_a.id,
             asset_type="ip",
@@ -2192,11 +2198,13 @@ class TestAssetServiceFullContract:
         Companion of JD-002: canonicalizing BEFORE the comparison keeps
         ``changed_fields`` truthful for logically identical values.
         """
+        from app.core.database import set_tenant_context
         from app.modules.assets import service
         from app.modules.assets.models import Asset
         from app.modules.assets.schemas import AssetUpdate
 
         tenant_a = seed_data["tenant_a"]
+        await set_tenant_context(db_session, tenant_a.id, is_superadmin=False)
         asset = Asset(
             tenant_id=tenant_a.id,
             asset_type="ip",

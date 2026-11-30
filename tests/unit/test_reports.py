@@ -409,6 +409,24 @@ class TestReportExport:
         assert pdf_export.filename.endswith(".pdf")
         assert isinstance(pdf_export.content, bytes)
         assert pdf_export.content.startswith(b"%PDF-")
+
+        # Decompress FlateDecode streams so we actually inspect rendered PDF text
+        import re
+        import zlib
+
+        decompressed_parts: list[bytes] = []
+        for match in re.finditer(rb"stream\r?\n(.*?)endstream", pdf_export.content, re.DOTALL):
+            raw_stream = match.group(1).strip(b"\r\n")
+            try:
+                decompressed_parts.append(zlib.decompress(raw_stream))
+            except zlib.error:
+                decompressed_parts.append(raw_stream)
+        extracted_text = b"\n".join(decompressed_parts)
+
+        # Positive control: rendered report title/domain must be visible in extracted PDF streams
+        assert b"Resumen" in extracted_text or b"api.acme.example" in extracted_text, (
+            "Positive control failed: expected visible report text in decompressed PDF streams"
+        )
         for secret in (
             b"SECRET_RAW_XML",
             b"SECRET_SCAN_CONFIG",
@@ -417,3 +435,4 @@ class TestReportExport:
             b"SECRET_VULN_META",
         ):
             assert secret not in pdf_export.content
+            assert secret not in extracted_text

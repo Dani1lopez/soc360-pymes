@@ -21,27 +21,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 async def test_app_role_not_superuser(
     db_session: AsyncSession,
 ):
-    """Spec #11: soc360_app must NOT be a superuser."""
+    """Spec #11: active connection role must be soc360_app and NOT a superuser."""
     result = await db_session.execute(
-        text("SELECT rolsuper FROM pg_roles WHERE rolname = 'soc360_app'")
+        text(
+            "SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user"
+        )
     )
     row = result.fetchone()
-    assert row is not None, "soc360_app role not found in pg_roles"
-    assert row[0] is False, "soc360_app has rolsuper=true — RLS is completely bypassed"
+    assert row is not None, "current_user role not found in pg_roles"
+    assert row[0] == "soc360_app", f"Expected current_user='soc360_app', got {row[0]!r}"
+    assert row[1] is False, "soc360_app has rolsuper=true — RLS is completely bypassed"
 
 
 @pytest.mark.asyncio
 async def test_app_role_not_bypassrls(
     db_session: AsyncSession,
 ):
-    """Spec #12: soc360_app must NOT have BYPASSRLS."""
+    """Spec #12: active connection role must be soc360_app and NOT have BYPASSRLS."""
     result = await db_session.execute(
-        text("SELECT rolbypassrls FROM pg_roles WHERE rolname = 'soc360_app'")
+        text(
+            "SELECT current_user, rolbypassrls FROM pg_roles WHERE rolname = current_user"
+        )
     )
     row = result.fetchone()
-    assert row is not None, "soc360_app role not found in pg_roles"
+    assert row is not None, "current_user role not found in pg_roles"
+    assert row[0] == "soc360_app", f"Expected current_user='soc360_app', got {row[0]!r}"
     assert (
-        row[0] is False
+        row[1] is False
     ), "soc360_app has rolbypassrls=true — RLS policies are circumvented"
 
 

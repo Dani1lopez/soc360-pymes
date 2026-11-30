@@ -193,6 +193,9 @@ async def _reset_credential_version(db: AsyncSession) -> None:
     Other tests in the suite (e.g. the concurrent race) commit a version
     bump; these tests must not depend on execution order.
     """
+    from app.core.database import set_tenant_context
+
+    await set_tenant_context(db, None, is_superadmin=True)
     await db.execute(
         update(User).where(User.id == UUID(ADMIN_A_ID)).values(credential_version=0)
     )

@@ -35,10 +35,10 @@ async def test_superadmin_can_create_any_role(
         assert resp.json()["role"] == role
 
 
-async def test_superadmin_can_create_another_superadmin(
+async def test_post_users_rejects_superadmin_role_at_schema_level(
     client: AsyncClient, superadmin_headers, seed_data
 ):
-    """Superadmin no puede crear otro superadmin via POST público."""
+    """POST /api/v1/users/ rechaza role='superadmin' en validación de schema (422)."""
     resp = await client.post(
         "/api/v1/users/",
         json={
@@ -485,21 +485,6 @@ async def test_cross_tenant_user_creation_prevention(
         headers=admin_a_headers,
     )
     assert resp.status_code == 403
-    
-    # Admin A intenta crear usuario sin tenant_id (como superadmin)
-    resp = await client.post(
-        "/api/v1/users/",
-        json={
-            "email": "fake-super@nowhere.test",
-            "password": "Password123!",
-            "full_name": "Fake Super",
-            "role": "superadmin",
-            "tenant_id": None,
-            "is_superadmin": True,
-        },
-        headers=admin_a_headers,
-    )
-    assert resp.status_code == 422
 
 
 # ---------------------------------------------------------------------------

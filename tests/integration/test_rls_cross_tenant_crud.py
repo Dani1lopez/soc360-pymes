@@ -27,21 +27,31 @@ from tests.integration.conftest import PROTECTED_TABLES
 # ---------------------------------------------------------------------------
 
 
-def _select_b_tenant_rows(table: str) -> str:
-    """Return SELECT that would match Tenant B rows."""
+def _select_tenant_rows(table: str, tenant_id: str) -> str:
+    """Return SELECT that would match rows for the given tenant_id."""
     if table == "tenants":
-        return f"SELECT id FROM {table} WHERE id = '{TENANT_B_ID}'"
+        return f"SELECT id FROM {table} WHERE id = '{tenant_id}'"
     elif table == "users":
-        return f"SELECT id FROM {table} WHERE tenant_id = '{TENANT_B_ID}'"
+        return f"SELECT id FROM {table} WHERE tenant_id = '{tenant_id}'"
     elif table == "refresh_tokens":
         # refresh_tokens has no tenant_id; filter via users subquery
         return (
             f"SELECT rt.id FROM {table} rt "
             f"JOIN users u ON u.id = rt.user_id "
-            f"WHERE u.tenant_id = '{TENANT_B_ID}'"
+            f"WHERE u.tenant_id = '{tenant_id}'"
         )
     else:
-        return f"SELECT id FROM {table} WHERE tenant_id = '{TENANT_B_ID}'"
+        return f"SELECT id FROM {table} WHERE tenant_id = '{tenant_id}'"
+
+
+def _select_b_tenant_rows(table: str) -> str:
+    """Return SELECT that would match Tenant B rows."""
+    return _select_tenant_rows(table, TENANT_B_ID)
+
+
+def _select_a_tenant_rows(table: str) -> str:
+    """Return SELECT that would match Tenant A rows."""
+    return _select_tenant_rows(table, TENANT_A_ID)
 
 
 def _insert_b_row(table: str, seed: dict) -> str | None:
@@ -176,8 +186,15 @@ async def test_cross_tenant_select_returns_zero(
     db_session: AsyncSession,
     seed_two_tenants: dict,
 ):
-    """Tenant A SELECT on Tenant B rows returns zero rows."""
+    """Tenant A SELECT sees its own row and returns zero rows for Tenant B."""
     await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
+
+    # Positive control: Tenant A MUST see its own seeded row
+    own_rows = (await db_session.execute(text(_select_a_tenant_rows(table_name)))).fetchall()
+    assert len(own_rows) >= 1, (
+        f"Positive control failed: Tenant A saw 0 own rows in {table_name}"
+    )
+
     stmt = text(_select_b_tenant_rows(table_name))
     result = await db_session.execute(stmt)
     rows = result.fetchall()
@@ -196,38 +213,38 @@ async def test_cross_tenant_write_blocked(
 ):
     """Tenant A cannot INSERT/UPDATE/DELETE Tenant B rows.
 
-    Tests INSERT, UPDATE, and DELETE for each table. For INSERT we are
-    strict: an RLS rejection MUST surface as SQLSTATE 42501
-    (insufficient_privilege). Generic IntegrityError (unique/unrelated FK) or
-    broken SQL would otherwise be silently accepted as "RLS enforcement",
-    which masks real regressions.
+    Uses SAVEPOINT (`begin_nested`) around INSERT so the RLS rejection does NOT
+    roll back `seed_two_tenants`, ensuring UPDATE and DELETE actually execute
+    against live Tenant B rows. Also verifies Tenant B row counts as superadmin
+    before and after to prevent silent empty-table passes.
     """
+    from sqlalchemy.exc import DBAPIError
+
+    # Pre-check as superadmin: Tenant B rows MUST exist before testing writes
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    b_rows_before = (
+        await db_session.execute(text(_select_b_tenant_rows(table_name)))
+    ).fetchall()
+    assert len(b_rows_before) >= 1, (
+        f"Precondition failed: Tenant B has 0 rows in {table_name} before write tests"
+    )
+
     await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
 
-    # --- INSERT ---
+    # --- INSERT (isolated in SAVEPOINT so seed_two_tenants survives) ---
     insert_sql = _insert_b_row(table_name, seed_two_tenants)
     if insert_sql is not None:
-        from sqlalchemy.exc import DBAPIError
-
-        try:
-            result = await db_session.execute(text(insert_sql))
-            await db_session.flush()
-        except DBAPIError as exc:
-            await db_session.rollback()
-            await set_tenant_context(
-                db_session, UUID(TENANT_A_ID), is_superadmin=False
-            )
-            sqlstate = getattr(exc.orig, "sqlstate", None)
-            assert sqlstate == "42501", (
-                f"INSERT on {table_name} was rejected with SQLSTATE "
-                f"{sqlstate!r}, expected '42501' (RLS insufficient_privilege). "
-                f"A generic constraint error does not prove RLS enforcement."
-            )
-        else:
-            assert result.rowcount == 0, (
-                f"INSERT on {table_name} affected {result.rowcount} rows "
-                f"for Tenant B when scoped to Tenant A (RLS bypassed?)"
-            )
+        with pytest.raises(DBAPIError) as exc_info:
+            async with db_session.begin_nested():
+                await db_session.execute(text(insert_sql))
+                await db_session.flush()
+        sqlstate = getattr(exc_info.value.orig, "sqlstate", None)
+        assert sqlstate == "42501", (
+            f"INSERT on {table_name} was rejected with SQLSTATE "
+            f"{sqlstate!r}, expected '42501' (RLS insufficient_privilege). "
+            f"A generic constraint error does not prove RLS enforcement."
+        )
+        await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
 
     # --- UPDATE ---
     update_sql = _update_b_rows(table_name)
@@ -248,3 +265,13 @@ async def test_cross_tenant_write_blocked(
             f"DELETE on {table_name} affected {result.rowcount} rows "
             f"for Tenant B when scoped to Tenant A"
         )
+
+    # Post-check as superadmin: Tenant B rows MUST still exist untouched
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    b_rows_after = (
+        await db_session.execute(text(_select_b_tenant_rows(table_name)))
+    ).fetchall()
+    assert len(b_rows_after) == len(b_rows_before), (
+        f"Tenant B row count in {table_name} changed from {len(b_rows_before)} "
+        f"to {len(b_rows_after)} after cross-tenant write attempts"
+    )

@@ -453,7 +453,15 @@ class TestUserService:
         await service.list_users(db=mock_db, tenant_id=tenant_id)
 
         called_stmt = mock_db.execute.call_args[0][0]
-        assert "tenant_id" in str(called_stmt.compile())
+        compiled = " ".join(
+            str(called_stmt.compile(compile_kwargs={"literal_binds": True})).lower().split()
+        )
+        assert " where " in compiled, f"Expected WHERE clause in SQL: {compiled}"
+        where_clause = compiled.split(" where ", 1)[1]
+        assert "tenant_id" in where_clause
+        assert (
+            str(tenant_id) in where_clause or tenant_id.hex in where_clause
+        ), f"Expected tenant_id {tenant_id} in WHERE clause: {where_clause}"
 
     @pytest.mark.asyncio
     async def test_get_active_tenant_not_found(self):

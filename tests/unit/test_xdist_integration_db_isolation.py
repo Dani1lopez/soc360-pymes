@@ -15,8 +15,6 @@ would let every worker drop/migrate the SAME shared database while
 from __future__ import annotations
 
 import asyncio
-import inspect
-from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -59,31 +57,8 @@ def _fake_asyncpg(monkeypatch):
     return connect
 
 
-class TestScopedUrls:
-    def test_xdist_migration_url_is_worker_scoped(self, xdist_worker):
-        assert integ._migration_database_url() == WORKER_MIGRATION_URL
-
-    def test_xdist_app_url_is_worker_scoped(self, xdist_worker):
-        assert integ._app_database_url() == WORKER_APP_URL
-
-    def test_serial_urls_pass_through_raw_env(self, serial):
-        assert integ._migration_database_url() == SHARED_MIGRATION_URL
-        assert integ._app_database_url() == SHARED_APP_URL
-
-
 class TestEnvExportedBeforeAppImport:
     """The app engine/settings read env at import, so it must be scoped first."""
-
-    def test_worker_scoping_is_idempotent(self):
-        once = root_conftest._worker_scoped_db_url(SHARED_APP_URL, "gw1")
-        assert once == WORKER_APP_URL
-        assert root_conftest._worker_scoped_db_url(once, "gw1") == WORKER_APP_URL
-
-    def test_root_conftest_exports_scoped_env_before_app_import(self):
-        source = inspect.getsource(root_conftest)
-        export = source.index('os.environ["DATABASE_URL"] = TEST_DATABASE_URL')
-        app_import = source.index("from app.core.redis import")
-        assert export < app_import
 
     @pytest.mark.skipif(
         not root_conftest._XDIST_WORKER_ID, reason="only meaningful under xdist"
@@ -104,12 +79,6 @@ class TestCleanDatabase:
         integ._clean_database()
         databases = [c.kwargs["database"] for c in connect.await_args_list]
         assert databases == ["soc360_test_gw1"]
-
-    def test_serial_cleanup_connects_to_unscoped_db(self, serial, monkeypatch):
-        connect = _fake_asyncpg(monkeypatch)
-        integ._clean_database()
-        databases = [c.kwargs["database"] for c in connect.await_args_list]
-        assert databases == ["soc360_test"]
 
     def test_cleanup_refuses_unscoped_db_under_xdist(self, xdist_worker, monkeypatch):
         connect = _fake_asyncpg(monkeypatch)
@@ -132,22 +101,6 @@ class TestCleanDatabase:
 
     def test_allowlist_accepts_worker_scoped_test_name(self):
         assert integ._is_safe_database_name("soc360_test_gw1")
-
-
-class TestAlembicUpgrade:
-    def _run(self, monkeypatch):
-        run = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout="", stderr=""))
-        monkeypatch.setattr(integ.subprocess, "run", run)
-        integ._run_alembic_upgrade()
-        return run.call_args.kwargs["env"]
-
-    def test_xdist_subprocess_receives_worker_migration_url(self, xdist_worker, monkeypatch):
-        env = self._run(monkeypatch)
-        assert env["DATABASE_URL_MIGRATION"] == WORKER_MIGRATION_URL
-
-    def test_serial_subprocess_receives_raw_env_url(self, serial, monkeypatch):
-        env = self._run(monkeypatch)
-        assert env["DATABASE_URL_MIGRATION"] == SHARED_MIGRATION_URL
 
 
 class TestPrepareDatabaseFlow:

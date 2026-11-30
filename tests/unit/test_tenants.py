@@ -521,12 +521,17 @@ class TestTenantService:
         assert len(tenants) == 2
 
         called_stmt = mock_db.execute.call_args[0][0]
-        compiled = str(called_stmt.compile(compile_kwargs={"literal_binds": True})).lower()
-        assert "is_active" in compiled
+        compiled = " ".join(
+            str(called_stmt.compile(compile_kwargs={"literal_binds": True})).lower().split()
+        )
+        assert " where " in compiled, f"Expected WHERE clause in SQL: {compiled}"
+        where_clause = compiled.split(" where ", 1)[1]
+        assert "is_active" in where_clause
+        assert "true" in where_clause
 
     @pytest.mark.asyncio
     async def test_list_tenants_pagination(self):
-        """Test listing tenants applies pagination."""
+        """Test listing tenants applies pagination and caps limit at 200."""
         from app.modules.tenants import service
 
         mock_db = MagicMock(spec=AsyncSession)
@@ -540,6 +545,11 @@ class TestTenantService:
         called_stmt = mock_db.execute.call_args[0][0]
         assert called_stmt._offset_clause.value == 0
         assert called_stmt._limit_clause.value == 2
+
+        # Limit above 200 MUST be capped at 200
+        await service.list_tenants(db=mock_db, offset=0, limit=10_000)
+        capped_stmt = mock_db.execute.call_args[0][0]
+        assert capped_stmt._limit_clause.value == 200
 
 
 class TestTenantResponseSchema:
@@ -718,20 +728,17 @@ class TestUpdateTenantTokenRevocation:
 
         await service.update_tenant(tenant_id=tenant_id, data=data, db=mock_db, redis=mock_redis)
 
-        # Verify that db.execute was called for tenant update but NOT for bulk user activation
-        # The old code would call db.execute with update(User).where(...).values(is_active=True)
-        # We need to verify that no such call was made
-        
-        # Count how many times db.execute was called
+        # Verify that db.execute ran (fetching tenant) and NEVER compiled an UPDATE users
         execute_calls = mock_db.execute.call_args_list
-        
-        # Should have at most 1 call (for tenant update), not 2 (tenant + bulk user activation)
-        # The old buggy code would make 2 calls: one for tenant, one for bulk user activation
-        assert len(execute_calls) <= 1, (
-            f"Expected at most 1 db.execute call (tenant update only), "
-            f"but got {len(execute_calls)} calls. "
-            f"This suggests bulk user activation is still happening on tenant reactivation."
-        )
+        assert len(execute_calls) >= 1, "Expected at least 1 db.execute call to load tenant"
+        compiled_sqls = [
+            str(call.args[0].compile()).lower()
+            for call in execute_calls
+            if call.args and hasattr(call.args[0], "compile")
+        ]
+        assert not any(
+            sql.lstrip().startswith("update users") for sql in compiled_sqls
+        ), f"Bulk UPDATE users must not run on tenant reactivation; got: {compiled_sqls}"
 
     @pytest.mark.asyncio
     async def test_update_tenant_patch_without_is_active_no_revocation(self):

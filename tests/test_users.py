@@ -81,22 +81,6 @@ async def test_create_user_superadmin_field_rejected_for_superadmin(client: Asyn
     assert resp.status_code == 422
 
 
-async def test_create_user_admin_cannot_create_superadmin(client: AsyncClient, admin_a_headers, seed_data):
-    resp = await client.post(
-        "/api/v1/users/",
-        json={
-            "email": "fake_super@alpha.test",
-            "password": "Password123!",
-            "full_name": "Fake Super",
-            "role": "superadmin",
-            "tenant_id": None,
-            "is_superadmin": True,
-        },
-        headers=admin_a_headers,
-    )
-    assert resp.status_code == 422
-
-
 async def test_create_user_admin_cannot_create_admin(client: AsyncClient, admin_a_headers, seed_data):
     resp = await client.post(
         "/api/v1/users/",

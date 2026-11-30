@@ -136,11 +136,24 @@ async def test_list_tenants_exclude_inactive(client: AsyncClient, superadmin_hea
 
 
 async def test_list_tenants_include_inactive(client: AsyncClient, superadmin_headers, seed_data):
-    await client.delete(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
-    resp = await client.get("/api/v1/tenants/?include_inactive=true", headers=superadmin_headers)
-    assert resp.status_code == 200
-    ids = [t["id"] for t in resp.json()]
-    assert TENANT_B_ID in ids
+    del_resp = await client.delete(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
+    assert del_resp.status_code == 204
+
+    resp_active = await client.get(
+        "/api/v1/tenants/?include_inactive=false", headers=superadmin_headers
+    )
+    assert resp_active.status_code == 200
+    assert TENANT_B_ID not in [t["id"] for t in resp_active.json()]
+
+    resp_all = await client.get(
+        "/api/v1/tenants/?include_inactive=true", headers=superadmin_headers
+    )
+    assert resp_all.status_code == 200
+    by_id = {t["id"]: t for t in resp_all.json()}
+    assert TENANT_B_ID in by_id
+    assert by_id[TENANT_B_ID]["is_active"] is False
 
 
 # ---------------------------------------------------------------------------

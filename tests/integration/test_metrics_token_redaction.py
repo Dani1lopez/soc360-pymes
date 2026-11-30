@@ -87,53 +87,51 @@ def _install_token(monkeypatch: pytest.MonkeyPatch):
     metrics_auth._previous_bytes.cache_clear()
 
 
+@pytest.mark.parametrize(
+    ("headers", "expected_status", "sent_token"),
+    [
+        ({"x-metrics-token": "test-token-correct"}, 200, "test-token-correct"),
+        ({"x-metrics-token": "wrong-secret-token"}, 401, "wrong-secret-token"),
+        ({}, 401, None),
+    ],
+    ids=["valid_token", "wrong_token", "missing_token"],
+)
 @pytest.mark.asyncio
-async def test_100_concurrent_no_credential_leak(
+async def test_100_concurrent_metrics_auth_no_credential_leak(
+    headers: dict[str, str],
+    expected_status: int,
+    sent_token: str | None,
     caplog: pytest.LogCaptureFixture,
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Spec #6: 100 concurrent ``/metrics`` requests with valid token, no leak."""
+    """Spec #6: 100 concurrent /metrics requests enforce auth and never leak tokens in body or logs."""
     monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
     app = create_app()
-    token = "test-token-correct"
+    configured_token = "test-token-correct"
 
-    async def _hit(client: AsyncClient) -> int:
-        response = await client.get("/metrics", headers={"x-metrics-token": token})
-        return response.status_code
+    async def _hit(client: AsyncClient) -> tuple[int, str, str]:
+        response = await client.get("/metrics", headers=headers)
+        return response.status_code, response.headers.get("content-type", ""), response.text
 
     with caplog.at_level("DEBUG"):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            statuses = await asyncio.gather(*[_hit(client) for _ in range(100)])
+            results = await asyncio.gather(*[_hit(client) for _ in range(100)])
 
-    assert all(s == 200 for s in statuses), f"Expected all 200, got {set(statuses)}"
-    # No token material in logs.
+    statuses = [r[0] for r in results]
+    assert all(s == expected_status for s in statuses), (
+        f"Expected all {expected_status}, got {set(statuses)}"
+    )
+    if expected_status == 200:
+        assert all(
+            ct.startswith("text/plain; version=0.0.4") for _, ct, _ in results
+        ), f"Unexpected content-type: {results[0][1]!r}"
+
     full_log = caplog.text
-    assert token not in full_log, f"Token leaked in logs: {full_log!r}"
-
-
-@pytest.mark.asyncio
-async def test_100_concurrent_unauthorized_no_token_leak(
-    caplog: pytest.LogCaptureFixture,
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Spec #6 (negative): 100 concurrent ``/metrics`` requests with no token, no 500, no leak."""
-    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
-    app = create_app()
-
-    async def _hit(client: AsyncClient) -> int:
-        response = await client.get("/metrics")
-        return response.status_code
-
-    with caplog.at_level("DEBUG"):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            statuses = await asyncio.gather(*[_hit(client) for _ in range(100)])
-
-    assert all(s == 401 for s in statuses), f"Expected all 401, got {set(statuses)}"
-    full_log = caplog.text
-    assert "test-token-correct" not in full_log, f"Token leaked in logs: {full_log!r}"
+    for secret in {t for t in (configured_token, sent_token) if t}:
+        assert secret not in full_log, f"Token {secret!r} leaked in logs"
+        assert all(secret not in body for _, _, body in results), (
+            f"Token {secret!r} leaked in /metrics response body"
+        )

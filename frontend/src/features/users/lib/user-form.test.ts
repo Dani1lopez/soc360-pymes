@@ -81,27 +81,29 @@ describe("toUserCreateInput", () => {
 });
 
 describe("formFromUser and toUserUpdateInput", () => {
-  it("sends only the changed name for an admin", () => {
-    const user = makeUser({ role: "admin" });
-    expect(
-      toUserUpdateInput({ ...formFromUser(user), fullName: "  Nuevo nombre  " }, user),
-    ).toEqual({
-      full_name: "Nuevo nombre",
-    });
-  });
-
-  it("omits the unchanged superadmin role when editing the name", () => {
-    const user = makeUser({ role: "superadmin", tenant_id: null });
-    expect(toUserUpdateInput({ ...formFromUser(user), fullName: "Nuevo nombre" }, user)).toEqual({
-      full_name: "Nuevo nombre",
-    });
-  });
-
-  it("includes a changed role", () => {
-    const user = makeUser({ role: "viewer" });
-    expect(toUserUpdateInput({ ...formFromUser(user), role: "analyst" }, user)).toEqual({
-      role: "analyst",
-    });
+  it.each([
+    [
+      "sends only the changed name for an admin",
+      { role: "admin" },
+      { fullName: "  Nuevo nombre  " },
+      { full_name: "Nuevo nombre" },
+    ],
+    [
+      "omits the unchanged superadmin role when editing the name",
+      { role: "superadmin", tenant_id: null },
+      { fullName: "Nuevo nombre" },
+      { full_name: "Nuevo nombre" },
+    ],
+    ["includes a changed role", { role: "viewer" }, { role: "analyst" }, { role: "analyst" }],
+    [
+      "includes changed email and active state",
+      { is_active: true },
+      { email: " nuevo@example.com ", isActive: false },
+      { email: "nuevo@example.com", is_active: false },
+    ],
+  ] as const)("%s", (_case, userOverrides, formPatch, expected) => {
+    const user = makeUser(userOverrides);
+    expect(toUserUpdateInput({ ...formFromUser(user), ...formPatch }, user)).toEqual(expected);
   });
 
   it("returns an empty object for unchanged values after trimming", () => {
@@ -111,18 +113,6 @@ describe("formFromUser and toUserUpdateInput", () => {
     );
   });
 
-  it("includes changed email and active state", () => {
-    const user = makeUser({ is_active: true });
-    expect(
-      toUserUpdateInput(
-        { ...formFromUser(user), email: " nuevo@example.com ", isActive: false },
-        user,
-      ),
-    ).toEqual({
-      email: "nuevo@example.com",
-      is_active: false,
-    });
-  });
   it("never sends the secret on update", () => {
     const user = makeUser({ role: "analyst", is_active: false });
     const state = formFromUser(user);

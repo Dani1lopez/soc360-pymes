@@ -1,10 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AppProviders } from "@/app/providers";
-import { createAppRouter } from "@/app/router";
-import { createQueryClient } from "@/app/query-client";
+import { renderApp } from "./render-app";
 import { __resetSession } from "@/api/session";
 import { makeUser, sampleCredentials, tokenBody } from "@/test/fixtures/auth";
 import { currentUserQueryKey } from "@/features/auth";
@@ -23,17 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 function mount() {
-  const queryClient = createQueryClient();
-  const router = createAppRouter({
-    queryClient,
-    history: createMemoryHistory({ initialEntries: ["/login?redirect=/forbidden"] }),
-  });
-  render(
-    <AppProviders queryClient={queryClient}>
-      <RouterProvider router={router} />
-    </AppProviders>,
-  );
-  return { router, queryClient };
+  return renderApp("/login?redirect=/forbidden");
 }
 async function submit() {
   const creds = sampleCredentials();
@@ -61,7 +48,10 @@ test("leaves login without re-authenticating when the user lookup fails", async 
   const { router, queryClient } = mount();
   queryClient.setQueryDefaults(currentUserQueryKey, { retry: false });
   await submit();
-  await waitFor(() => expect(router.state.location.pathname).not.toBe("/login"));
+  expect(
+    await screen.findByRole("heading", { name: "No se pudo cargar tu sesión" }, { timeout: 5000 }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/forbidden");
   expect(loginHandler).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

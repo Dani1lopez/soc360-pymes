@@ -70,9 +70,7 @@ describe("UsersPage", () => {
     expect(requests[0]?.include_inactive).toBe("false");
 
     fireEvent.click(screen.getByLabelText("Mostrar inactivos"));
-    await waitFor(() =>
-      expect(requests.some((params) => params.include_inactive === "true")).toBe(true),
-    );
+    await waitFor(() => expect(requests.at(-1)?.include_inactive).toBe("true"));
   });
 
   it("creates an account with the caller tenant and an initial secret", async () => {

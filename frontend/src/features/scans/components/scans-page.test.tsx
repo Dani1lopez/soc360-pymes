@@ -201,16 +201,15 @@ describe("ScansPage", () => {
 
   it("filters by asset and resets the page", async () => {
     const requests: Record<string, string>[] = [];
-    setup([makeScan()], { onList: (params) => requests.push(params) });
+    const scans = Array.from({ length: 21 }, (_, index) => makeScan({ id: `scan-${index}` }));
+    setup(scans, { onList: (params) => requests.push(params) });
 
-    await screen.findByText("Descubrimiento de la red interna");
+    await screen.findAllByText("Descubrimiento de la red interna");
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await waitFor(() => expect(requests.at(-1)?.offset).toBe("20"));
     fireEvent.change(screen.getByLabelText("Filtrar por activo"), { target: { value: asset.id } });
 
-    await waitFor(() =>
-      expect(requests.some((params) => params.asset_id === asset.id && params.offset === "0")).toBe(
-        true,
-      ),
-    );
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ asset_id: asset.id, offset: "0" }));
   });
 
   it("deletes a scan after confirming", async () => {

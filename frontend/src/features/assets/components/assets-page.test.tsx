@@ -6,7 +6,9 @@ import type { Role } from "@/api/schema";
 import { makeUser } from "@/test/fixtures/auth";
 import { assetList, makeAsset } from "@/test/fixtures/assets";
 import { server } from "@/test/msw";
-import { renderWithQueryClient } from "@/test/render";
+import { captureDownloads } from "@/test/downloads";
+import { createTestQueryClient, renderWithQueryClient } from "@/test/render";
+import { currentUserQueryKey } from "@/features/auth";
 import { setActiveTenantId } from "@/lib/active-tenant";
 import { AssetsPage } from "./assets-page";
 
@@ -35,7 +37,6 @@ function useUser(role: Role = "admin") {
 
 beforeEach(() => {
   setActiveTenantId(null);
-  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -83,10 +84,12 @@ describe("AssetsPage", () => {
   });
 
   it("hides write actions from a viewer", async () => {
-    useUser("viewer");
     useList([makeAsset()]);
+    // Seed the user so the negative assertions cannot run before the role loads.
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(currentUserQueryKey, makeUser({ role: "viewer" }));
 
-    renderWithQueryClient(<AssetsPage />);
+    renderWithQueryClient(<AssetsPage />, queryClient);
 
     await screen.findByText("acme-corp.example");
     expect(screen.queryByRole("button", { name: /Nuevo activo/ })).not.toBeInTheDocument();
@@ -267,18 +270,18 @@ describe("AssetsPage", () => {
         return HttpResponse.json(assetList([makeAsset()]));
       }),
     );
-    const createObjectURL = vi.fn(() => "blob:activos");
-    const revokeObjectURL = vi.fn();
-    Object.defineProperty(URL, "createObjectURL", { writable: true, value: createObjectURL });
-    Object.defineProperty(URL, "revokeObjectURL", { writable: true, value: revokeObjectURL });
+    const downloads = captureDownloads("blob:activos");
 
     renderWithQueryClient(<AssetsPage />);
     await screen.findByText("acme-corp.example");
 
     fireEvent.click(screen.getByRole("button", { name: /Exportar CSV/ }));
 
-    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
-    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(downloads.filenames).toEqual(["activos.csv"]));
+    expect(downloads.blobs).toHaveLength(1);
+    expect(await downloads.blobs[0]?.text()).toBe("id,type\n1,domain");
+    expect(downloads.blobs[0]?.type).toBe("text/csv;charset=utf-8");
+    expect(downloads.revoked).toEqual(["blob:activos"]);
   });
 
   it("opens the asset drawer from its value with details and ownership", async () => {

@@ -215,18 +215,19 @@ describe("VulnerabilitiesPage", () => {
 
   it("filters by scan on the server and resets the page", async () => {
     const requests: Record<string, string>[] = [];
-    setup([makeVulnerability()], { onList: (params) => requests.push(params) });
+    const items = Array.from({ length: 21 }, (_, index) =>
+      makeVulnerability({ id: `vuln-${index}` }),
+    );
+    setup(items, { onList: (params) => requests.push(params) });
 
-    await screen.findByText("Inyección SQL en el buscador");
+    await screen.findAllByText("Inyección SQL en el buscador");
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await waitFor(() => expect(requests.at(-1)?.offset).toBe("20"));
     fireEvent.change(screen.getByLabelText("Filtrar por escaneo"), {
       target: { value: scan.id },
     });
 
-    await waitFor(() =>
-      expect(requests.some((params) => params.scan_id === scan.id && params.offset === "0")).toBe(
-        true,
-      ),
-    );
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ scan_id: scan.id, offset: "0" }));
   });
 
   it("deletes a finding after confirming", async () => {

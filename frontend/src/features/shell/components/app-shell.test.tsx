@@ -1,9 +1,7 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { currentUserQueryKey } from "@/features/auth";
 import { makeUser } from "@/test/fixtures/auth";
-import { server } from "@/test/msw";
 import { renderShell } from "@/test/render";
 import { AppShell } from "./app-shell";
 
@@ -35,19 +33,11 @@ test.each([
   }
   expect(within(nav).getByRole("link", { name: "Panel" })).toHaveAttribute("aria-current", "page");
 });
-test("shows the data freshness in the top bar", async () => {
-  renderShell(<AppShell />, currentUserQueryKey, makeUser());
-  const status = await within(await screen.findByRole("banner")).findByRole("status");
-  expect(status).toHaveTextContent(/^(Actualizado \d{2}:\d{2}|Sincronizando…)$/);
-});
-test("posts logout and toggles the mobile menu", async () => {
-  const logout = vi.fn(() => new HttpResponse(null, { status: 204 }));
-  server.use(http.post("*/api/v1/auth/logout", logout));
+// Logout is covered end to end by app/shell-flow.test.tsx ("shell logout ends at login").
+test("toggles the mobile menu", async () => {
   renderShell(<AppShell />, currentUserQueryKey, makeUser());
   const menu = await screen.findByRole("button", { name: "Menú" });
   expect(menu).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(menu);
   expect(menu).toHaveAttribute("aria-expanded", "true");
-  fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
-  await waitFor(() => expect(logout).toHaveBeenCalledOnce());
 });

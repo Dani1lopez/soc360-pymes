@@ -5,7 +5,8 @@ import type { OwnershipDeclaration, Role } from "@/api/schema";
 import { makeUser } from "@/test/fixtures/auth";
 import { makeAsset, makeOwnership } from "@/test/fixtures/assets";
 import { server } from "@/test/msw";
-import { renderWithQueryClient } from "@/test/render";
+import { createTestQueryClient, renderWithQueryClient } from "@/test/render";
+import { currentUserQueryKey } from "@/features/auth";
 import { AssetOwnership } from "./asset-ownership";
 
 const ASSET = makeAsset();
@@ -75,7 +76,6 @@ function pendingDeclaration(): OwnershipDeclaration {
 beforeEach(() => {
   // Rol por defecto: un admin de tenant, que nunca aprueba.
   useUser();
-  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -124,8 +124,11 @@ describe("AssetOwnership", () => {
 
   it("does not offer approval to a tenant admin", async () => {
     useOwnership([pendingDeclaration()]);
+    // Seed the user so the negative assertion cannot run before the role loads.
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(currentUserQueryKey, makeUser({ role: "admin" }));
 
-    renderWithQueryClient(<AssetOwnership asset={ASSET} canWrite />);
+    renderWithQueryClient(<AssetOwnership asset={ASSET} canWrite />, queryClient);
 
     expect(await screen.findByText(AWAITING)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Aprobar" })).not.toBeInTheDocument();

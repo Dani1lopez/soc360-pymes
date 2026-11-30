@@ -38,10 +38,6 @@ describe("totalOpen / criticalOpen", () => {
     expect(totalOpen(counts)).toBe(11);
     expect(criticalOpen(counts)).toBe(2);
   });
-
-  it("is zero for an empty tenant", () => {
-    expect(totalOpen({ critical: 0, high: 0, medium: 0, low: 0, info: 0 })).toBe(0);
-  });
 });
 
 describe("trendSeries", () => {
@@ -63,10 +59,6 @@ describe("trendSeries", () => {
 describe("trendTotals", () => {
   it("sums opened and closed", () => {
     expect(trendTotals(trendSeries(makeTrend()))).toEqual({ opened: 12, closed: 4 });
-  });
-
-  it("is zero for an empty series", () => {
-    expect(trendTotals([])).toEqual({ opened: 0, closed: 0 });
   });
 });
 

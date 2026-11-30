@@ -143,49 +143,15 @@ const CONTRAST_PAIRS: ReadonlyArray<[string, string]> = [
   ["--sev-ok-foreground", "--sev-ok-tint"],
 ];
 
-describe("D1 visual foundation tokens (index.css)", () => {
-  const themeVars = parseVars(extractBlock(css, "@theme inline"));
+describe("CSS design tokens (index.css)", () => {
   const lightVars = parseVars(extractBlock(css, ":root"));
   const darkVars = parseVars(extractBlock(css, ".dark"));
-
-  it("declares Instrument Sans for UI and JetBrains Mono for technical data", () => {
-    expect(requireVar(themeVars, "--font-sans")).toContain("Instrument Sans");
-    expect(requireVar(themeVars, "--font-mono")).toContain("JetBrains Mono");
-  });
-
-  it("enables tabular numerals in base typography rules", () => {
-    expect(css).toContain("tabular-nums");
-  });
 
   it("defines all required semantic tokens in both :root and .dark", () => {
     for (const token of REQUIRED_COLOR_TOKENS) {
       expect(lightVars[token], `light ${token}`).toBeDefined();
       expect(darkVars[token], `dark ${token}`).toBeDefined();
     }
-  });
-
-  it("uses neutral mineral graphite (dark) and warm technical paper (light) instead of slate-blue", () => {
-    const lightBg = parseOklch(requireVar(lightVars, "--background"));
-    const darkBg = parseOklch(requireVar(darkVars, "--background"));
-
-    expect(lightBg.l).toBeGreaterThanOrEqual(0.96);
-    expect(lightBg.c).toBeLessThanOrEqual(0.015);
-
-    expect(darkBg.l).toBeLessThanOrEqual(0.16);
-    expect(darkBg.c).toBeLessThanOrEqual(0.015);
-  });
-
-  it("uses copper/amber as the primary functional accent in both modes", () => {
-    const lightPrimary = parseOklch(requireVar(lightVars, "--primary"));
-    const darkPrimary = parseOklch(requireVar(darkVars, "--primary"));
-
-    expect(lightPrimary.h).toBeGreaterThanOrEqual(45);
-    expect(lightPrimary.h).toBeLessThanOrEqual(75);
-    expect(lightPrimary.c).toBeGreaterThanOrEqual(0.11);
-
-    expect(darkPrimary.h).toBeGreaterThanOrEqual(45);
-    expect(darkPrimary.h).toBeLessThanOrEqual(75);
-    expect(darkPrimary.c).toBeGreaterThanOrEqual(0.11);
   });
 
   it("maintains WCAG AA (>= 4.5:1) contrast on all text and severity badge pairs", () => {

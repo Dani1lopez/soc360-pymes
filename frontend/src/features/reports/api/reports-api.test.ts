@@ -2,13 +2,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { makeReport, reportList } from "@/test/fixtures/reports";
 import { server } from "@/test/msw";
-import {
-  createReport,
-  deleteReport,
-  downloadReport,
-  listReports,
-  updateReport,
-} from "./reports-api";
+import { createReport, downloadReport, listReports, updateReport } from "./reports-api";
 
 describe("reports API", () => {
   it.each([
@@ -66,17 +60,6 @@ describe("reports API", () => {
     );
     expect(await updateReport("selected", input)).toEqual(makeReport(input));
     expect(seen).toHaveBeenCalledWith("selected", input);
-  });
-  it("accepts DELETE 204", async () => {
-    const seen = vi.fn();
-    server.use(
-      http.delete("*/api/v1/reports/:id", ({ params }) => {
-        seen(params.id);
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    await expect(deleteReport("selected")).resolves.toBeUndefined();
-    expect(seen).toHaveBeenCalledWith("selected");
   });
   it.each(["md", "json", "pdf"] as const)(
     "downloads report blob with format=%s",

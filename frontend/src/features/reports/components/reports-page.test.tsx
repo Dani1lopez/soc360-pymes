@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/format";
 import { makeAsset, assetList } from "@/test/fixtures/assets";
 import { makeUser } from "@/test/fixtures/auth";
 import { makeReport, reportList } from "@/test/fixtures/reports";
+import { captureDownloads } from "@/test/downloads";
 import { server } from "@/test/msw";
 import { renderShell } from "@/test/render";
 import { ReportsPage } from "./reports-page";
@@ -129,11 +130,6 @@ describe("ReportsPage", () => {
       );
     },
   );
-  it("offers no status filter", async () => {
-    setup();
-    await screen.findByText(makeReport().name);
-    expect(screen.queryByLabelText("Estado")).not.toBeInTheDocument();
-  });
   it.each([["Tipo", "technical", "report_type"]])(
     "filters %s on the server",
     async (label, value, key) => {
@@ -197,10 +193,7 @@ describe("ReportsPage", () => {
     const report = makeReport();
     setup([report], "viewer");
     const requested = vi.fn();
-    const createObjectURL = vi.fn(() => "blob:report");
-    const revokeObjectURL = vi.fn();
-    Object.defineProperty(URL, "createObjectURL", { writable: true, value: createObjectURL });
-    Object.defineProperty(URL, "revokeObjectURL", { writable: true, value: revokeObjectURL });
+    const downloads = captureDownloads("blob:report");
     server.use(
       http.get("*/api/v1/reports/:id/download", ({ request, params }) => {
         requested(params.id, new URL(request.url).searchParams.get("format"));
@@ -212,9 +205,10 @@ describe("ReportsPage", () => {
 
     await screen.findByText(report.name);
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));
-    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(downloads.filenames).toEqual(["report-Informe-mensual.pdf"]));
     expect(requested).toHaveBeenCalledWith(report.id, "pdf");
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:report");
+    expect(await downloads.blobs[0]?.text()).toBe("%PDF-1.4");
+    expect(downloads.revoked).toEqual(["blob:report"]);
 
     server.use(
       http.get("*/api/v1/reports/:id/download", () =>

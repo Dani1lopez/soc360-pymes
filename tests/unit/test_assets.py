@@ -21,7 +21,7 @@ import re
 import subprocess
 import uuid
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -30,6 +30,7 @@ import pytest
 from sqlalchemy import make_url
 
 from fakeredis.aioredis import FakeRedis
+from tests.helpers.sql import where_equalities
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -1614,8 +1615,8 @@ class TestAssetService:
         assert getattr(evt, "event_type", None) == "asset.deleted"
 
     @pytest.mark.asyncio
-    async def test_list_assets_returns_items_and_total(self) -> None:
-        """list_assets MUST return (items, total) ordered by created_at DESC, id DESC."""
+    async def test_list_assets_returns_items_and_total_scoped_to_tenant(self) -> None:
+        """list_assets MUST return (items, total) and filter both queries by tenant."""
         items = [MagicMock(), MagicMock()]
         db = MagicMock()
         # First execute = count, second execute = items.
@@ -1628,14 +1629,19 @@ class TestAssetService:
 
         from app.modules.assets import service
 
+        tenant_id = uuid.uuid4()
         result_items, total = await service.list_assets(
-            tenant_id=uuid.uuid4(),
+            tenant_id=tenant_id,
             db=db,
             limit=10,
             offset=0,
         )
         assert total == 7
         assert list(result_items) == items
+        statements = [call.args[0] for call in db.execute.await_args_list]
+        assert len(statements) == 2
+        for stmt in statements:
+            assert where_equalities(stmt) == {"tenant_id": tenant_id}
 
     @pytest.mark.asyncio
     async def test_create_asset_duplicate_raises_domain_error(self) -> None:
@@ -2029,9 +2035,6 @@ class TestAssetServiceFullContract:
         three rows with explicit, monotonically-increasing timestamps
         then asserts the returned order is newest-first.
         """
-        from sqlalchemy import select
-        from sqlalchemy.sql import compiler
-
         from app.core.database import set_tenant_context
         from app.modules.assets import service
         from app.modules.assets.models import Asset
@@ -2046,19 +2049,19 @@ class TestAssetServiceFullContract:
                 tenant_id=tenant_a.id,
                 asset_type="ip",
                 value="192.0.2.11",
-                created_at=base_ts.replace(microsecond=base_ts.microsecond + 0),
+                created_at=base_ts + timedelta(microseconds=0),
             ),
             Asset(
                 tenant_id=tenant_a.id,
                 asset_type="ip",
                 value="192.0.2.12",
-                created_at=base_ts.replace(microsecond=base_ts.microsecond + 100),
+                created_at=base_ts + timedelta(microseconds=100),
             ),
             Asset(
                 tenant_id=tenant_a.id,
                 asset_type="ip",
                 value="192.0.2.13",
-                created_at=base_ts.replace(microsecond=base_ts.microsecond + 200),
+                created_at=base_ts + timedelta(microseconds=200),
             ),
         ]
         for row in rows:
@@ -2072,26 +2075,11 @@ class TestAssetServiceFullContract:
         # All three are visible (the seed_data only inserts tenants and
         # users, never assets) so the total reflects this test only.
         assert total == 3
-        assert len(items) == 3
-
-        # The ORDER BY clause must surface ``created_at DESC, id DESC``.
-        stmt = (
-            select(Asset)
-            .where(Asset.tenant_id == tenant_a.id)
-            .order_by(Asset.created_at.desc(), Asset.id.desc())
-            .limit(10)
-            .offset(0)
-        )
-        compiled: compiler.SQLCompiler = stmt.compile(  # type: ignore[attr-defined]
-            dialect=db_session.bind.dialect,
-            compile_kwargs={"literal_binds": False},
-        )
-        assert "ORDER BY" in str(compiled).upper()
-        order_clause = str(compiled).upper().split("ORDER BY", 1)[1]
-        # ``created_at`` appears before ``id`` (stable order).
-        assert order_clause.find("CREATED_AT") < order_clause.find(
-            "ID"
-        ), f"ORDER BY must list created_at DESC before id DESC; got {order_clause!r}"
+        assert [item.value for item in items] == [
+            "192.0.2.13",
+            "192.0.2.12",
+            "192.0.2.11",
+        ]
 
     @pytest.mark.asyncio
     async def test_update_asset_changed_fields_lists_both_keys_in_stable_order(

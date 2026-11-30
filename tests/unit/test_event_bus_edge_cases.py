@@ -31,11 +31,14 @@ class TestEventBusDispatchRouting:
         from app.event_bus import EventBus
 
         caplog.clear()
-        with caplog.at_level(0):  # capture all levels
-            # Key requirement: unknown event type must NOT raise
-            await EventBus._dispatch_event("auth.logout", {"user_id": "u1"})
+        with caplog.at_level(logging.DEBUG, logger="app.event_bus"):
+            result = await EventBus._dispatch_event("auth.logout", {"user_id": "u1"})
 
-        # Verify no exception was raised (the key requirement)
+        assert result is True
+        assert any(
+            "no_handler_for_event_type" in record.message
+            for record in caplog.records
+        ), [record.message for record in caplog.records]
 
     @pytest.mark.asyncio
     async def test_dispatch_auth_login_calls_handler(self, caplog):
@@ -54,14 +57,11 @@ class TestEventBusDispatchRouting:
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        with caplog.at_level(logging.INFO, logger="app.event_bus"):
-            await EventBus._dispatch_event("auth.login", data)
+        with patch.object(EventBus, "_handle_auth_login") as handler:
+            result = await EventBus._dispatch_event("auth.login", data)
 
-        # Handler should have logged the auth.login event consumed
-        assert any(
-            "auth.login" in record.message or "user_id" in record.message
-            for record in caplog.records
-        )
+        assert result is True
+        handler.assert_called_once_with(data)
 
     @pytest.mark.asyncio
     async def test_dispatch_handler_error_caught_and_logged(self, caplog):
@@ -330,30 +330,24 @@ class TestEventBusPublishSerialization:
         from app.event_schemas import AuthLoginEvent
 
         bus = EventBus(redis_client=client)
+        event_id = uuid.uuid4()
+        tenant_id = uuid.uuid4()
         event = AuthLoginEvent(
-            event_id=uuid.uuid4(),
-            tenant_id=uuid.uuid4(),
+            event_id=event_id,
+            tenant_id=tenant_id,
             user_id="user-uuid-serializer",
             email_hash="a" * 32,
             ip_prefix="10.0.0.0/24",
         )
         await bus.publish(event)
 
-        # Read back from stream to verify serialization
-        stream_name = bus.stream_name("auth.login")
-        data = await client.xrange(stream_name)
-        assert len(data) >= 1
-        _, fields = data[0]
+        data = await client.xrange(bus.stream_name("auth.login"))
+        assert len(data) == 1
+        fields = {k.decode(): v.decode() for k, v in data[0][1].items()}
 
-        # UUID fields must be strings (not bytes or UUID objects)
-        assert b"tenant_id" in fields or "tenant_id" in fields
-        # Values should be string representations
-        for k, v in fields.items():
-            key = k.decode() if isinstance(k, bytes) else k
-            val = v.decode() if isinstance(v, bytes) else v
-            if key == "user_id":
-                assert isinstance(val, str)
-                assert val == "user-uuid-serializer"
+        assert fields["event_id"] == str(event_id)
+        assert fields["tenant_id"] == str(tenant_id)
+        assert fields["user_id"] == "user-uuid-serializer"
 
     @pytest.mark.asyncio
     async def test_publish_datetime_serialized_to_string(self, client: FakeRedis):
@@ -372,16 +366,11 @@ class TestEventBusPublishSerialization:
         )
         await bus.publish(event)
 
-        stream_name = bus.stream_name("auth.login")
-        data = await client.xrange(stream_name)
-        assert len(data) >= 1
-        _, fields = data[0]
+        data = await client.xrange(bus.stream_name("auth.login"))
+        assert len(data) == 1
+        fields = {k.decode(): v.decode() for k, v in data[0][1].items()}
 
-        for k, v in fields.items():
-            key = k.decode() if isinstance(k, bytes) else k
-            if key == "timestamp":
-                val = v.decode() if isinstance(v, bytes) else v
-                assert "2025-01-15" in val
+        assert datetime.fromisoformat(fields["timestamp"]) == ts
 
 
 class TestEventBusStreamNameEdgeCases:

@@ -1,8 +1,8 @@
 """Tests for app/core/config.py — settings env override behavior."""
 from __future__ import annotations
 
-
 import pytest
+from pydantic import ValidationError
 
 
 class TestSettingsEnvOverride:
@@ -56,36 +56,31 @@ class TestSettingsEnvOverride:
         s = Settings()
         assert s.DB_LOCK_TIMEOUT_MS == 10_000
 
-    def test_db_statement_timeout_ms_zero_rejected(self, monkeypatch: pytest.MonkeyPatch):
-        """DB_STATEMENT_TIMEOUT_MS=0 MUST be rejected — PostgreSQL treats 0 as
-        'disabled', which silently defeats the safety net."""
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            ("DB_STATEMENT_TIMEOUT_MS", "0"),
+            ("DB_STATEMENT_TIMEOUT_MS", "-5000"),
+            ("DB_LOCK_TIMEOUT_MS", "0"),
+            ("DB_LOCK_TIMEOUT_MS", "-1"),
+        ],
+    )
+    def test_db_timeout_rejects_zero_and_negative(
+        self, monkeypatch: pytest.MonkeyPatch, field: str, value: str
+    ):
+        """DB timeouts MUST be positive: PostgreSQL treats 0 as 'disabled',
+        which silently defeats the safety net."""
         from app.core.config import Settings
 
-        monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", "0")
-        with pytest.raises(Exception):  # pydantic ValidationError
-            Settings()
-
-    def test_db_statement_timeout_ms_negative_rejected(self, monkeypatch: pytest.MonkeyPatch):
-        """DB_STATEMENT_TIMEOUT_MS with a negative value MUST be rejected."""
-        from app.core.config import Settings
-
-        monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", "-5000")
-        with pytest.raises(Exception):  # pydantic ValidationError
-            Settings()
-
-    def test_db_lock_timeout_ms_zero_rejected(self, monkeypatch: pytest.MonkeyPatch):
-        """DB_LOCK_TIMEOUT_MS=0 MUST be rejected — PostgreSQL treats 0 as
-        'disabled', which silently defeats the safety net."""
-        from app.core.config import Settings
-
-        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "0")
-        with pytest.raises(Exception):  # pydantic ValidationError
-            Settings()
-
-    def test_db_lock_timeout_ms_negative_rejected(self, monkeypatch: pytest.MonkeyPatch):
-        """DB_LOCK_TIMEOUT_MS with a negative value MUST be rejected."""
-        from app.core.config import Settings
-
-        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "-1")
-        with pytest.raises(Exception):  # pydantic ValidationError
-            Settings()
+        monkeypatch.setenv(field, value)
+        with pytest.raises(ValidationError, match=rf"{field}\n.*must be positive"):
+            Settings(
+                _env_file=None,
+                SECRET_KEY="abcdefghijklmnopqrstuvwxyz" * 5,
+                DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
+                DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
+                POSTGRES_USER="test",
+                POSTGRES_PASSWORD="test",
+                POSTGRES_DB="test",
+                GROQ_API_KEY="gsk_" + "test_only_for_unit_tests_not_a_real_key",
+            )

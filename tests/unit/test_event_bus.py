@@ -67,14 +67,17 @@ class TestEventBusPublish:
         assert length == 1
 
     @pytest.mark.asyncio
-    async def test_publish_uses_maxlen_from_settings(self, client: FakeRedis):
-        """publish() MUST use xadd maxlen with approximate=True from settings."""
+    async def test_publish_uses_maxlen_from_settings(
+        self, client: FakeRedis, monkeypatch: pytest.MonkeyPatch
+    ):
+        """publish() MUST trim the stream to EVENT_STREAM_MAXLEN."""
+        from app.core.config import settings
         from app.event_bus import EventBus
         from app.event_schemas import AuthLoginEvent
 
         bus = EventBus(redis_client=client)
-        # Publish 3 events with maxlen=2 (approximate)
-        for i in range(3):
+        monkeypatch.setattr(settings, "EVENT_STREAM_MAXLEN", 2)
+        for i in range(5):
             event = AuthLoginEvent(
                 event_id=uuid.uuid4(),
                 tenant_id=uuid.uuid4(),
@@ -82,9 +85,7 @@ class TestEventBusPublish:
                 email_hash=f"{i:032x}",
             )
             await bus.publish(event)
-        # Stream length should be bounded (fakeredis approximates, allow up to 3)
-        length = await client.xlen("events:auth.login")
-        assert length <= 3
+        assert await client.xlen("events:auth.login") == 2
 
     @pytest.mark.asyncio
     async def test_publish_event_with_optional_fields(self, client: FakeRedis):

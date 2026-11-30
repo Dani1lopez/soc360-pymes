@@ -1,6 +1,7 @@
 """Static contract tests for the shared Redis safety configuration."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 
@@ -21,12 +22,7 @@ def test_shared_redis_uses_noeviction_and_external_limits() -> None:
     )
     assert "--maxmemory ${REDIS_MAXMEMORY:?REDIS_MAXMEMORY must be set}" in block
     assert "mem_limit: ${REDIS_CONTAINER_MEMORY_LIMIT:?REDIS_CONTAINER_MEMORY_LIMIT must be set}" in block
-    maxmemory_value = block.split("--maxmemory ", 1)[1].splitlines()[0].strip()
-    container_limit_value = block.split("mem_limit: ", 1)[1].splitlines()[0].strip()
-    assert maxmemory_value.startswith("${REDIS_MAXMEMORY:")
-    assert container_limit_value.startswith("${REDIS_CONTAINER_MEMORY_LIMIT:")
-    assert maxmemory_value != container_limit_value
-    assert "--maxmemory [0-9]" not in block
+    assert re.search(r"--maxmemory \d", block) is None
 
 
 def test_compose_documents_environment_owned_memory_values() -> None:

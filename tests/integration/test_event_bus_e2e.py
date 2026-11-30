@@ -7,10 +7,11 @@ Tests the full event bus lifecycle with a real Redis instance:
 - DLQ (Dead Letter Queue) on handler failure
 
 These tests require a running Redis instance (provided by CI services).
-They are SKIPPED when Redis is not available (local dev without Redis).
+They are skipped when Redis is not available locally and fail when CI is set.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import quote
@@ -56,7 +57,12 @@ def _redis_url() -> str:
     return f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}/{settings.REDIS_DB}"
 
 
-# Skip all tests in this module if Redis is not available
+async def _delete_event_streams(client: Redis) -> None:
+    keys = await client.keys("events:*")
+    if keys:
+        await client.delete(*keys)
+
+
 pytestmark = pytest.mark.integration
 
 
@@ -69,23 +75,14 @@ pytestmark = pytest.mark.integration
 async def redis_client() -> Redis:
     """Provide a real Redis client for E2E tests."""
     if not await _redis_is_available():
-        pytest.skip("Redis not available — E2E tests require a running Redis instance")
+        message = "Redis not available — E2E tests require a running Redis instance"
+        if os.environ.get("CI"):
+            pytest.fail(message)
+        pytest.skip(message)
     client = Redis.from_url(_redis_url(), decode_responses=False)
-    # Cleanup BEFORE test to ensure clean state
-    try:
-        keys = await client.keys("events:*")
-        if keys:
-            await client.delete(*keys)
-    except Exception:
-        pass
+    await _delete_event_streams(client)
     yield client
-    # Cleanup AFTER test
-    try:
-        keys = await client.keys("events:*")
-        if keys:
-            await client.delete(*keys)
-    except Exception:
-        pass
+    await _delete_event_streams(client)
     await client.aclose()
 
 
@@ -118,17 +115,6 @@ def sample_event() -> AuthLoginEvent:
 @pytest.mark.integration
 class TestEventBusE2E:
     """End-to-end event bus tests with real Redis."""
-
-    @pytest_asyncio.fixture(autouse=True)
-    async def _cleanup_streams(self, redis_client: Redis):
-        """Ensure clean Redis streams before each test."""
-        keys = await redis_client.keys("events:*")
-        if keys:
-            await redis_client.delete(*keys)
-        yield
-        keys = await redis_client.keys("events:*")
-        if keys:
-            await redis_client.delete(*keys)
 
     async def test_publish_and_consume(
         self, event_bus: EventBus, redis_client: Redis, sample_event: AuthLoginEvent
@@ -168,7 +154,7 @@ class TestEventBusE2E:
     async def test_consumer_group_multiple_consumers(
         self, event_bus: EventBus, redis_client: Redis
     ):
-        """Multiple consumers in the same group should get different messages."""
+        """Consumers in the same group never receive the same message."""
         # Publish 2 events
         event1 = AuthLoginEvent(
             event_id=uuid.uuid4(),
@@ -202,7 +188,6 @@ class TestEventBusE2E:
             group_name="e2e-multi-group",
         )
         messages1 = await consumer1.read_new(block=1000)
-        assert len(messages1) >= 1
 
         # Consumer 2 reads (should get remaining messages)
         consumer2 = EventConsumer(
@@ -213,9 +198,11 @@ class TestEventBusE2E:
         )
         messages2 = await consumer2.read_new(block=1000)
 
-        # Both consumers should have received messages
-        total_messages = len(messages1) + len(messages2)
-        assert total_messages >= 2
+        ids1 = [msg["data"]["event_id"] for msg in messages1]
+        ids2 = [msg["data"]["event_id"] for msg in messages2]
+        # Each message is delivered to exactly one consumer of the group.
+        assert set(ids1).isdisjoint(ids2)
+        assert sorted(ids1 + ids2) == sorted([str(event1.event_id), str(event2.event_id)])
 
         # Cleanup
         for msg in messages1:
@@ -259,61 +246,6 @@ class TestEventBusE2E:
 
         # Ack to cleanup
         await consumer2.ack(msg["message_id"])
-
-    async def test_stream_maxlen_respected(
-        self, event_bus: EventBus, redis_client: Redis
-    ):
-        """Stream should respect EVENT_STREAM_MAXLEN setting."""
-        # Publish several events
-        for i in range(5):
-            event = AuthLoginEvent(
-                event_id=uuid.uuid4(),
-                event_type="auth.login",
-                tenant_id=uuid.uuid4(),
-                user_id=str(uuid.uuid4()),
-                email_hash=f"{'d' * 60}{i:04d}",
-                ip_prefix="10.0.0.0/24",
-                user_agent="MaxLenTest/1.0",
-                timestamp=datetime.now(timezone.utc),
-            )
-            await event_bus.publish(event)
-
-        # Verify stream exists and has messages
-        stream_key = f"{settings.EVENT_STREAM_PREFIX}:auth.login"
-        length = await redis_client.xlen(stream_key)
-        assert length >= 5
-
-    async def test_event_dispatch_handler(
-        self, event_bus: EventBus, redis_client: Redis, sample_event: AuthLoginEvent
-    ):
-        """EventBus._dispatch_event should handle auth.login events."""
-        # Publish
-        await event_bus.publish(sample_event)
-
-        # Read the message
-        consumer = EventConsumer(
-            redis_client=redis_client,
-            event_type="auth.login",
-            consumer_name="e2e-dispatch-worker",
-            group_name="e2e-dispatch-group",
-        )
-        messages = await consumer.read_new(block=1000)
-        assert len(messages) >= 1
-
-        msg = messages[0]
-        msg_id_str = msg["message_id"].decode() if isinstance(msg["message_id"], bytes) else msg["message_id"]
-
-        # Dispatch the event (should not raise)
-        result = await EventBus._dispatch_event(
-            "auth.login",
-            msg["data"],
-            redis_client,
-            message_id=msg_id_str,
-        )
-        assert result is True
-
-        # Ack
-        await consumer.ack(msg["message_id"])
 
     async def test_reconnect_and_resume(
         self, event_bus: EventBus, redis_client: Redis, sample_event: AuthLoginEvent

@@ -102,6 +102,7 @@ class TestLLMProviderValidator:
         # These required fields must be present even if we're testing the validator
         with pytest.raises(ValueError, match="LLM_PROVIDER"):
             Settings(
+                _env_file=None,
                 SECRET_KEY=_TEST_SECRET_KEY,
                 DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
                 DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
@@ -134,6 +135,7 @@ class TestLLMProviderValidator:
         from app.core.config import Settings
 
         s = Settings(
+            _env_file=None,
             SECRET_KEY=_TEST_SECRET_KEY,
             DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
             DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
@@ -150,6 +152,7 @@ class TestLLMProviderValidator:
         from app.core.config import Settings
 
         s = Settings(
+            _env_file=None,
             SECRET_KEY=_TEST_SECRET_KEY,
             DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
             DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
@@ -206,6 +209,7 @@ class TestLLMSettingsDefaults:
         from app.core.config import Settings
 
         s = Settings(
+            _env_file=None,
             SECRET_KEY=_TEST_SECRET_KEY,
             DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
             DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
@@ -221,6 +225,7 @@ class TestLLMSettingsDefaults:
         from app.core.config import Settings
 
         s = Settings(
+            _env_file=None,
             SECRET_KEY=_TEST_SECRET_KEY,
             DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
             DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
@@ -236,6 +241,7 @@ class TestLLMSettingsDefaults:
         from app.core.config import Settings
 
         s = Settings(
+            _env_file=None,
             SECRET_KEY=_TEST_SECRET_KEY,
             DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
             DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
@@ -251,6 +257,7 @@ class TestLLMSettingsDefaults:
         from app.core.config import Settings
 
         s = Settings(
+            _env_file=None,
             SECRET_KEY=_TEST_SECRET_KEY,
             DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
             DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",

@@ -98,9 +98,8 @@ class TestEventBusHandler:
             await EventBus._dispatch_event("auth.login", payload)
             await EventBus._dispatch_event("auth.login", payload)
 
-        # Both calls should log successfully (structlog logs each one)
         login_logs = [r for r in caplog.records if "auth.login_event_consumed" in (r.message or "")]
-        assert len(login_logs) >= 1, f"Expected at least 1 log entry, got: {[r.message for r in caplog.records]}"
+        assert len(login_logs) == 2, [r.message for r in caplog.records]
 
     @pytest.mark.asyncio
     async def test_malformed_event_does_not_raise(self, caplog):
@@ -116,15 +115,18 @@ class TestEventBusHandler:
         }
 
         caplog.clear()
-        with caplog.at_level(logging.WARNING, logger="app.event_bus"):
-            # dispatch_event must NOT raise - it catches all exceptions
-            try:
-                await EventBus._dispatch_event("auth.login", malformed_data)
-            except Exception as exc:
-                pytest.fail(f"_dispatch_event raised {exc} instead of catching it")
+        with caplog.at_level(logging.INFO, logger="app.event_bus"):
+            result = await EventBus._dispatch_event("auth.login", malformed_data)
 
-        # No exception means the test passes - the malformed data is handled gracefully
-        # (handler uses .get() defaults so no validation error is raised)
+        # The handler falls back to defaults for missing fields and still logs.
+        assert result is True
+        consumed = [
+            strip_ansi_codes(r.message)
+            for r in caplog.records
+            if "auth.login_event_consumed" in (r.message or "")
+        ]
+        assert len(consumed) == 1, [r.message for r in caplog.records]
+        assert "user_id=unknown" in consumed[0]
 
     @pytest.mark.asyncio
     async def test_unknown_event_type_does_not_raise(self, caplog):
@@ -133,17 +135,12 @@ class TestEventBusHandler:
 
         caplog.clear()
         with caplog.at_level(logging.DEBUG, logger="app.event_bus"):
-            # Unknown event type must not raise
-            try:
-                await EventBus._dispatch_event("unknown.event", {"key": "value"})
-            except Exception as exc:
-                pytest.fail(f"_dispatch_event raised {exc} for unknown event type")
+            result = await EventBus._dispatch_event("unknown.event", {"key": "value"})
 
-        # Should log debug about no handler
+        assert result is True
         assert any(
-            "no_handler" in (r.message or "") or r.levelname == "DEBUG"
-            for r in caplog.records
-        ), f"Expected no_handler debug log, got: {[(r.levelname, r.message) for r in caplog.records]}"
+            "no_handler_for_event_type" in (r.message or "") for r in caplog.records
+        ), [(r.levelname, r.message) for r in caplog.records]
 
     @pytest.mark.asyncio
     async def test_event_dispatch_routes_by_event_type(self, caplog):

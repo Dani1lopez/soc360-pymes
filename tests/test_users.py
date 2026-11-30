@@ -141,21 +141,6 @@ async def test_create_user_duplicate_email(client: AsyncClient, admin_a_headers,
     assert resp.status_code == 409
 
 
-async def test_create_user_password_too_short(client: AsyncClient, admin_a_headers, seed_data):
-    resp = await client.post(
-        "/api/v1/users/",
-        json={
-            "email": "short@alpha.test",
-            "password": "abc",
-            "full_name": "Short",
-            "role": "viewer",
-            "tenant_id": TENANT_A_ID,
-        },
-        headers=admin_a_headers,
-    )
-    assert resp.status_code == 422
-
-
 async def test_create_user_normal_without_tenant_id_rejected(client: AsyncClient, superadmin_headers, seed_data):
     resp = await client.post(
         "/api/v1/users/",

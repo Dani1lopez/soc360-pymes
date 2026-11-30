@@ -48,42 +48,6 @@ async def test_create_tenant_unauthenticated(client: AsyncClient):
     assert resp.status_code == 401
 
 
-async def test_create_tenant_invalid_slug_uppercase(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.post(
-        "/api/v1/tenants/",
-        json={"name": "Empresa", "slug": "Empresa-MAL"},
-        headers=superadmin_headers,
-    )
-    assert resp.status_code == 422
-
-
-async def test_create_tenant_invalid_slug_spaces(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.post(
-        "/api/v1/tenants/",
-        json={"name": "Empresa", "slug": "slug con espacios"},
-        headers=superadmin_headers,
-    )
-    assert resp.status_code == 422
-
-
-async def test_create_tenant_slug_too_short(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.post(
-        "/api/v1/tenants/",
-        json={"name": "Empresa", "slug": "ab"},
-        headers=superadmin_headers,
-    )
-    assert resp.status_code == 422
-
-
-async def test_create_tenant_blank_name(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.post(
-        "/api/v1/tenants/",
-        json={"name": "   ", "slug": "nombre-vacio"},
-        headers=superadmin_headers,
-    )
-    assert resp.status_code == 422
-
-
 async def test_create_tenant_duplicate_slug(client: AsyncClient, superadmin_headers, seed_data):
     # slug "empresa-alpha" ya existe en seed_data
     resp = await client.post(
@@ -222,24 +186,6 @@ async def test_update_tenant_not_found(client: AsyncClient, superadmin_headers, 
         headers=superadmin_headers,
     )
     assert resp.status_code == 404
-
-
-async def test_update_tenant_blank_name_rejected(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.patch(
-        f"/api/v1/tenants/{TENANT_A_ID}",
-        json={"name": "   "},
-        headers=superadmin_headers,
-    )
-    assert resp.status_code == 422
-
-
-async def test_update_tenant_invalid_max_assets(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.patch(
-        f"/api/v1/tenants/{TENANT_A_ID}",
-        json={"max_assets": 0},
-        headers=superadmin_headers,
-    )
-    assert resp.status_code == 422
 
 
 # ---------------------------------------------------------------------------

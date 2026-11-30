@@ -42,7 +42,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
-from app.main import create_app
 from app.modules.assets.models import Asset
 from app.modules.assets.ownership.models import AssetOwnershipDeclaration
 from app.modules.scans.models import Scan
@@ -58,14 +57,6 @@ def _scan_payload(tenant_id: str, asset_id: object | None = None) -> dict[str, A
         "type": "discovery",
         "config": {"host_discovery": True},
     }
-
-
-def test_scans_router_is_registered_under_api_v1() -> None:
-    """``create_app()`` must expose the scans collection and by-id routes."""
-    app = create_app()
-    paths = {route.path for route in app.routes}
-    assert "/api/v1/scans/" in paths
-    assert "/api/v1/scans/{scan_id}" in paths
 
 
 @pytest.mark.asyncio

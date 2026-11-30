@@ -30,6 +30,18 @@ from app.modules.users.schemas import RoleEnum, UserCreate
 class TestUserCreatePasswordSchema:
     """Pydantic-level validation of password length and policy (issue #130, L4)."""
 
+    def test_rejects_password_shorter_than_12_characters(self):
+        with pytest.raises(ValidationError) as exc:
+            UserCreate(
+                email="a@b.com",
+                password="Aa1bcdefghi",  # 11 characters
+                full_name="Test User",
+                role=RoleEnum.admin,
+                tenant_id=uuid4(),
+            )
+
+        assert any(e["loc"] == ("password",) for e in exc.value.errors())
+
     def test_71_bytes_ok(self):
         # 71 ASCII chars = 71 bytes UTF-8
         password = "Aa1" + ("b" * 68)

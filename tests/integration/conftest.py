@@ -307,6 +307,8 @@ def lock_test_overrides() -> Generator[
     Callable[[AsyncClient, User], None], None, None
 ]:
     """Override only current-user resolution for real deactivation lock tests."""
+    from fastapi import Depends
+
     installed_apps: list[Any] = []
 
     def install(client: AsyncClient, current_user: User) -> None:
@@ -315,7 +317,14 @@ def lock_test_overrides() -> Generator[
         if app is None:
             raise RuntimeError("app_via_proxy does not expose an ASGI app")
 
-        async def override_get_current_user() -> User:
+        async def override_get_current_user(
+            db: AsyncSession = Depends(get_db),
+        ) -> User:
+            await set_tenant_context(
+                db,
+                current_user.tenant_id,
+                is_superadmin=current_user.is_superadmin,
+            )
             return current_user
 
         app.dependency_overrides[get_current_user] = override_get_current_user

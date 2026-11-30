@@ -361,15 +361,22 @@ async def test_refresh_token_expired(client: AsyncClient, seed_data, db_session:
 
 
 async def test_refresh_token_happy_path_preserved(client: AsyncClient, seed_data, db_session: AsyncSession):
+    from sqlalchemy import text as sa_text
+
+    from app.core.database import set_tenant_context
+
     user_id = UUID(ADMIN_A_ID)
 
     # Clean up any leftover tokens from concurrency tests that committed data
+    await set_tenant_context(db_session, None, is_superadmin=True)
     await db_session.execute(
         update(RefreshToken)
         .where(RefreshToken.user_id == user_id)
         .values(revoked_at=datetime.now(timezone.utc))
     )
     await db_session.flush()
+    await db_session.execute(sa_text("SET LOCAL app.is_superadmin = 'false'"))
+    await db_session.execute(sa_text("SET LOCAL app.current_tenant = ''"))
 
     old_refresh_token = await _login_and_get_refresh_token(client)
     before_total = await _count_refresh_tokens(db_session, user_id)

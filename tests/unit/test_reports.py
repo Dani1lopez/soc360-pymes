@@ -415,15 +415,16 @@ class TestReportExport:
         import zlib
 
         decompressed_parts: list[bytes] = []
-        for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf_export.content, re.DOTALL):
+        for match in re.finditer(rb"stream\r?\n(.*?)endstream", pdf_export.content, re.DOTALL):
+            raw_stream = match.group(1).strip(b"\r\n")
             try:
-                decompressed_parts.append(zlib.decompress(match.group(1)))
+                decompressed_parts.append(zlib.decompress(raw_stream))
             except zlib.error:
-                decompressed_parts.append(match.group(1))
+                decompressed_parts.append(raw_stream)
         extracted_text = b"\n".join(decompressed_parts)
 
         # Positive control: rendered report title/domain must be visible in extracted PDF streams
-        assert b"Resumen" in extracted_text or b"app.example.com" in extracted_text, (
+        assert b"Resumen" in extracted_text or b"api.acme.example" in extracted_text, (
             "Positive control failed: expected visible report text in decompressed PDF streams"
         )
         for secret in (

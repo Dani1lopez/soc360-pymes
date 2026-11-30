@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { currentUserQueryKey } from "@/features/auth";
@@ -129,11 +129,17 @@ test("does not query the API for a single character", async () => {
   const seen = useSearchResults();
   renderShell(<AppShell />, currentUserQueryKey, makeUser());
   const palette = await openWithShortcut();
-  fireEvent.change(within(palette).getByRole("combobox"), { target: { value: "p" } });
-  expect(await within(palette).findByRole("option", { name: /Panel/ })).toBeInTheDocument();
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  expect(seen.assets).toHaveLength(0);
-  expect(seen.vulnerabilities).toHaveLength(0);
+  vi.useFakeTimers();
+  try {
+    fireEvent.change(within(palette).getByRole("combobox"), { target: { value: "p" } });
+    // Más que la espera de la búsqueda (250 ms): si fuera a consultar, ya lo habría hecho.
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(within(palette).getByRole("option", { name: /Panel/ })).toBeInTheDocument();
+    expect(seen.assets).toHaveLength(0);
+    expect(seen.vulnerabilities).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("says when the search fails and keeps the sections", async () => {

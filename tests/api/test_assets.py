@@ -1085,6 +1085,25 @@ class TestSearch:
         assert [error["loc"] for error in resp.json()["detail"]] == [["query", "q"]]
 
     @pytest.mark.asyncio
+    async def test_csv_export_ignores_q(
+        self, tenant_client: AsyncClient, superadmin_headers, seed_data
+    ) -> None:
+        # The CSV generator reads with its own connection: rows must be committed.
+        rows = [(uuid4(), "203.0.113.90"), (uuid4(), "203.0.113.91")]
+        await _csv_lifecycle_seed_rows(rows)
+        try:
+            resp = await tenant_client.get(
+                "/api/v1/assets/",
+                headers=superadmin_headers,
+                params={"export": "csv", "q": "203.0.113.90"},
+            )
+            assert resp.status_code == 200, resp.text
+            values = {row["value"] for row in csv.DictReader(io.StringIO(resp.text))}
+            assert {"203.0.113.90", "203.0.113.91"} <= values
+        finally:
+            await _csv_lifecycle_cleanup_rows(rows)
+
+    @pytest.mark.asyncio
     async def test_blank_q_returns_the_unfiltered_list(
         self, tenant_client: AsyncClient, admin_a_headers, seed_data
     ) -> None:

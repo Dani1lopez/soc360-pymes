@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 import pytest_asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 from fakeredis.aioredis import FakeRedis
 
 
@@ -158,19 +158,12 @@ class TestRedisClientFactory:
         """get_redis_client() MUST return a Redis (or FakeRedis) instance."""
         from app.core.redis import get_redis_client
 
-        # Patch to use fakeredis so we don't need real Redis
-        with patch("app.core.redis.get_pool") as mock_get_pool:
-            mock_pool = MagicMock(connection_kwargs={})
-            mock_get_pool.return_value = mock_pool
-            with patch("redis.asyncio.Redis") as MockRedis:
-                mock_instance = AsyncMock()
-                MockRedis.return_value = mock_instance
+        mock_pool = MagicMock(connection_kwargs={})
+        with (
+            patch("app.core.redis.get_pool", return_value=mock_pool),
+            patch("app.core.redis.Redis") as MockRedis,
+        ):
+            client = await get_redis_client()
 
-                client = await get_redis_client()
-                # Just verify it returns something with the methods we need
-                assert hasattr(client, "xadd")
-                assert hasattr(client, "xreadgroup")
-                assert hasattr(client, "xack")
-                assert hasattr(client, "xpending")
-                assert hasattr(client, "xdel")
-                assert hasattr(client, "xgroup_create")
+        MockRedis.assert_called_once_with(connection_pool=mock_pool)
+        assert client is MockRedis.return_value

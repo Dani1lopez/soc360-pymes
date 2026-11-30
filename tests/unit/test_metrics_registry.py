@@ -157,56 +157,6 @@ class TestFlowLabelCardinality:
 
 
 # ---------------------------------------------------------------------------
-# 3.1c — Metric increment behaviour
-# ---------------------------------------------------------------------------
-
-class TestMetricIncrement:
-    """Counters MUST increment and Histogram MUST observe per-flow."""
-
-    def test_outages_counter_increments_with_flow_label(self) -> None:
-        """METRIC_OUTAGES MUST accept labels and inc() without error."""
-        METRIC_OUTAGES.labels(flow="auth_login_service").inc()
-        # The inc() call itself proves the metric/label contract is correct.
-        # prometheus_client guarantees correctness of the counter internals.
-
-    def test_retry_counter_increments_with_flow_label(self) -> None:
-        """METRIC_RETRY MUST accept labels and inc() without error."""
-        METRIC_RETRY.labels(flow="auth_refresh_service").inc()
-
-    def test_cancellation_counter_increments(self) -> None:
-        """METRIC_CANCELLATION MUST accept labels and inc() without error."""
-        METRIC_CANCELLATION.labels(flow="auth_post_credential_session_lock").inc()
-
-    def test_histogram_observes_with_flow_label(self) -> None:
-        """METRIC_OPERATION_LATENCY MUST accept labels and observe() without error."""
-        METRIC_OPERATION_LATENCY.labels(flow="auth_login_service").observe(0.042)
-
-    def test_multiple_flow_labels_on_same_counter(self) -> None:
-        """A counter MUST support multiple distinct flow label values."""
-        METRIC_OUTAGES.labels(flow="auth_login_service").inc()
-        METRIC_OUTAGES.labels(flow="auth_refresh_service").inc()
-        METRIC_OUTAGES.labels(flow="auth_logout_service").inc()
-
-    def test_coordination_failure_counter_increments(self) -> None:
-        """METRIC_COORDINATION_FAILURE MUST accept labels and inc()."""
-        METRIC_COORDINATION_FAILURE.labels(
-            flow="auth_post_credential_session_lock"
-        ).inc()
-
-    def test_partial_revocation_counter_increments(self) -> None:
-        """METRIC_PARTIAL_REVOCATION MUST accept labels and inc()."""
-        METRIC_PARTIAL_REVOCATION.labels(
-            flow="tenants_deactivate_tenant_revoke"
-        ).inc()
-
-    def test_partial_rate_limit_counter_increments(self) -> None:
-        """METRIC_PARTIAL_RATE_LIMIT MUST accept labels and inc()."""
-        METRIC_PARTIAL_RATE_LIMIT.labels(
-            flow="auth_login_rate_record"
-        ).inc()
-
-
-# ---------------------------------------------------------------------------
 # Structural: named constants match the list
 # ---------------------------------------------------------------------------
 

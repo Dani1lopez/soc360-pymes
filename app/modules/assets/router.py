@@ -28,6 +28,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
 from app.core.database import get_session_with_tenant
+from app.core.search import SearchQuery
 from app.dependencies import DBWithTenantDep
 from app.dependencies.auth import require_any_role
 from app.dependencies.event_deps import get_event_bus
@@ -239,11 +240,13 @@ async def list_assets(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     export: Literal["csv"] | None = None,
+    q: SearchQuery = None,
 ) -> Any:
     """List assets visible to ``current_user``.
 
     With ``export=csv`` an unpaginated ``text/csv`` stream is returned;
-    otherwise a paginated :class:`AssetListResponse` is returned.
+    otherwise a paginated :class:`AssetListResponse` is returned. ``q``
+    filters the paginated list by asset value (the CSV export ignores it).
     """
     if export == "csv":
         return StreamingResponse(
@@ -261,7 +264,7 @@ async def list_assets(
         tenant_id = current_user.tenant_id
 
     items, total = await service.list_assets(
-        tenant_id=tenant_id, db=db, limit=limit, offset=offset
+        tenant_id=tenant_id, db=db, limit=limit, offset=offset, q=q
     )
     return AssetListResponse(
         items=[AssetResponse.from_orm_instance(a) for a in items],

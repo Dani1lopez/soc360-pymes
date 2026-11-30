@@ -35,6 +35,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 
+from app.core.search import SearchQuery
 from app.dependencies import DBWithTenantDep
 from app.dependencies.auth import require_any_role
 from app.dependencies.event_deps import get_event_bus
@@ -163,6 +164,7 @@ async def list_vulnerabilities(
     scan_id: uuid.UUID | None = Query(None),
     status: VulnerabilityStatus | None = Query(None),
     severity: VulnerabilitySeverity | None = Query(None),
+    q: SearchQuery = None,
 ) -> VulnerabilityListResponse:
     """List vulnerabilities visible to ``current_user``, newest first.
 
@@ -180,6 +182,7 @@ async def list_vulnerabilities(
         scan_id=scan_id,
         status=status,
         severity=severity,
+        q=q,
     )
     return VulnerabilityListResponse(
         items=[VulnerabilityResponse.from_orm_instance(v) for v in items],

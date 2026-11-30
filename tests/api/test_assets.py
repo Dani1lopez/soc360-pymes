@@ -1024,6 +1024,78 @@ class TestPagination:
         ), f"422 message MUST mention 'limit'; got {resp.text}"
 
 
+
+# ---------------------------------------------------------------------------
+# D7c-2 — Text search (`q`) for the command palette
+# ---------------------------------------------------------------------------
+class TestSearch:
+    """``q`` filters by asset value: substring, case-insensitive, tenant-scoped."""
+
+    @pytest.mark.asyncio
+    async def test_q_matches_value_substring_case_insensitively(
+        self, tenant_client: AsyncClient, admin_a_headers, db_session, seed_data
+    ) -> None:
+        await set_tenant_context(db_session, None, True)
+        for tenant_id, value in [
+            (TENANT_A_ID, "web.search-test.example"),
+            (TENANT_A_ID, "WEB-api.search-test.example"),
+            (TENANT_A_ID, "db.search-test.internal"),
+            (TENANT_B_ID, "web.search-test.foreign"),
+        ]:
+            db_session.add(Asset(tenant_id=tenant_id, asset_type="domain", value=value))
+        await db_session.flush()
+        await db_session.commit()
+
+        resp = await tenant_client.get(
+            "/api/v1/assets/", headers=admin_a_headers, params={"q": "  Web  "}
+        )
+
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        values = sorted(item["value"] for item in body["items"])
+        assert values == ["WEB-api.search-test.example", "web.search-test.example"]
+        assert body["total"] == 2
+
+    @pytest.mark.asyncio
+    async def test_q_treats_like_wildcards_literally(
+        self, tenant_client: AsyncClient, admin_a_headers, db_session, seed_data
+    ) -> None:
+        await set_tenant_context(db_session, None, True)
+        for value in ["percent%sign.example", "plain-sign.example"]:
+            db_session.add(Asset(tenant_id=TENANT_A_ID, asset_type="domain", value=value))
+        await db_session.flush()
+        await db_session.commit()
+
+        resp = await tenant_client.get(
+            "/api/v1/assets/", headers=admin_a_headers, params={"q": "t%s"}
+        )
+
+        assert resp.status_code == 200, resp.text
+        assert [item["value"] for item in resp.json()["items"]] == ["percent%sign.example"]
+
+    @pytest.mark.asyncio
+    async def test_q_longer_than_100_characters_returns_422(
+        self, tenant_client: AsyncClient, admin_a_headers, seed_data
+    ) -> None:
+        resp = await tenant_client.get(
+            "/api/v1/assets/", headers=admin_a_headers, params={"q": "a" * 101}
+        )
+
+        assert resp.status_code == 422, resp.text
+        assert [error["loc"] for error in resp.json()["detail"]] == [["query", "q"]]
+
+    @pytest.mark.asyncio
+    async def test_blank_q_returns_the_unfiltered_list(
+        self, tenant_client: AsyncClient, admin_a_headers, seed_data
+    ) -> None:
+        unfiltered = await tenant_client.get("/api/v1/assets/", headers=admin_a_headers)
+        blank = await tenant_client.get(
+            "/api/v1/assets/", headers=admin_a_headers, params={"q": "   "}
+        )
+
+        assert blank.status_code == unfiltered.status_code == 200
+        assert blank.json() == unfiltered.json()
+
 # ---------------------------------------------------------------------------
 # T11.7 — Events spy
 # ---------------------------------------------------------------------------

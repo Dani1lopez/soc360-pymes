@@ -31,6 +31,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.search import contains_pattern, normalize_search
 from app.event_bus import EventBus
 from app.event_schemas import (
     AssetCreatedEvent,
@@ -310,8 +311,12 @@ async def list_assets(
     *,
     limit: int,
     offset: int,
+    q: str | None = None,
 ) -> tuple[Sequence[Asset], int]:
     """Return ``(items, total)`` ordered by ``created_at DESC, id DESC``.
+
+    ``q`` keeps only assets whose value contains it (case-insensitive,
+    literal match); blank text applies no filter.
 
     The router calls this function for the paginated list endpoint. For
     CSV export a separate, unpaginated query is issued by the router
@@ -322,6 +327,11 @@ async def list_assets(
     count_stmt = _add_tenant_predicate(
         select(func.count()).select_from(Asset), tenant_id
     )
+    search = normalize_search(q)
+    if search is not None:
+        matches = Asset.value.ilike(contains_pattern(search), escape="\\")
+        base_stmt = base_stmt.where(matches)
+        count_stmt = count_stmt.where(matches)
     total = (await db.execute(count_stmt)).scalar_one()
 
     items_stmt = (

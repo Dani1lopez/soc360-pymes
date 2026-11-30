@@ -388,6 +388,63 @@ async def test_list_rejects_invalid_enum_filter(
     assert before.json() == after.json()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("q", "titles"),
+    [
+        ("openssh", ["OpenSSH weak cipher"]),
+        ("cve-2021-417", ["Apache path traversal"]),
+        ("  apache  ", ["Apache path traversal"]),
+        ("50%", ["Disk 50% full"]),
+    ],
+)
+async def test_list_q_matches_title_or_cve_within_tenant(
+    tenant_client: AsyncClient,
+    admin_a_headers: dict,
+    db_session: AsyncSession,
+    q: str,
+    titles: list[str],
+) -> None:
+    asset_a = await _seed_asset(db_session, "192.0.2.30")
+    asset_b = await _seed_asset(db_session, "192.0.2.31", tenant_id=TENANT_B_ID)
+    scan = await _seed_scan(db_session, asset_id=asset_a, name="search")
+    foreign_scan = await _seed_scan(
+        db_session, asset_id=asset_b, name="search-foreign", tenant_id=TENANT_B_ID
+    )
+    await _seed_vulnerability(db_session, scan_id=scan.id, title="OpenSSH weak cipher")
+    apache = await _seed_vulnerability(db_session, scan_id=scan.id, title="Apache path traversal")
+    await _seed_vulnerability(db_session, scan_id=scan.id, title="Disk 50% full")
+    await _seed_vulnerability(db_session, scan_id=scan.id, title="Disk 500 errors")
+    await _seed_vulnerability(
+        db_session, scan_id=foreign_scan.id, title="OpenSSH foreign", tenant_id=TENANT_B_ID
+    )
+    await _set_superadmin_context(db_session)
+    apache.cve_id = "CVE-2021-41773"
+    db_session.add(apache)
+    await db_session.commit()
+
+    response = await tenant_client.get(
+        "/api/v1/vulnerabilities/", headers=admin_a_headers, params={"q": q}
+    )
+
+    assert response.status_code == 200, response.text
+    page = response.json()
+    assert [item["title"] for item in page["items"]] == titles
+    assert page["total"] == len(titles)
+
+
+@pytest.mark.asyncio
+async def test_list_rejects_q_longer_than_100_characters(
+    tenant_client: AsyncClient, admin_a_headers: dict
+) -> None:
+    response = await tenant_client.get(
+        "/api/v1/vulnerabilities/", headers=admin_a_headers, params={"q": "a" * 101}
+    )
+
+    assert response.status_code == 422, response.text
+    assert [error["loc"] for error in response.json()["detail"]] == [["query", "q"]]
+
+
 # ---------------------------------------------------------------------------
 # Cross-tenant access — always 404, never 403
 # ---------------------------------------------------------------------------

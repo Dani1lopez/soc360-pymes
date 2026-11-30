@@ -48,7 +48,7 @@ test("links validation feedback to the invalid field", async () => {
     "Campo obligatorio",
   );
 });
-test("shows the retry delay", async () => {
+test("shows the retry delay and blocks the button while it runs", async () => {
   server.use(
     http.post("*/api/v1/auth/login", () =>
       HttpResponse.json({}, { status: 429, headers: { "Retry-After": "30" } }),
@@ -59,17 +59,7 @@ test("shows the retry delay", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Demasiados intentos. Vuelve a intentarlo en 30 s.",
   );
-});
-test("blocks the button while the retry delay runs", async () => {
-  server.use(
-    http.post("*/api/v1/auth/login", () =>
-      HttpResponse.json({}, { status: 429, headers: { "Retry-After": "30" } }),
-    ),
-  );
-  mount();
-  await submit();
-
-  expect(await screen.findByRole("button", { name: "Espera 30 s" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Espera 30 s" })).toBeDisabled();
 });
 test("disables submission while pending", async () => {
   let finish: (() => void) | undefined;

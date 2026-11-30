@@ -1,10 +1,7 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AppProviders } from "./providers";
-import { createAppRouter } from "./router";
-import { createQueryClient } from "./query-client";
+import { renderApp } from "./render-app";
 import { __resetSession, SESSION_CLEARED_EVENT } from "@/api/session";
 import { makeUser, tokenBody } from "@/test/fixtures/auth";
 import { makeDashboardSummary } from "@/test/fixtures/dashboard";
@@ -28,17 +25,7 @@ function mount(path: string, authenticated: boolean) {
     // La portada de `_reader` es el panel: sin datos, la ruta no monta.
     http.get("*/api/v1/dashboard/summary", () => HttpResponse.json(makeDashboardSummary())),
   );
-  const queryClient = createQueryClient();
-  const router = createAppRouter({
-    queryClient,
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  render(
-    <AppProviders queryClient={queryClient}>
-      <RouterProvider router={router} />
-    </AppProviders>,
-  );
-  return { router, queryClient };
+  return renderApp(path);
 }
 test("sends anonymous visitors to login with their destination", async () => {
   const { router } = mount("/", false);

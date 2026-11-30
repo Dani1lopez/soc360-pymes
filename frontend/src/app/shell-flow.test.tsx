@@ -1,5 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Role } from "@/api/schema";
@@ -8,9 +7,7 @@ import { makeUser, tokenBody } from "@/test/fixtures/auth";
 import { makeDashboardSummary } from "@/test/fixtures/dashboard";
 import { makeTenant } from "@/test/fixtures/tenants";
 import { server } from "@/test/msw";
-import { AppProviders } from "./providers";
-import { createAppRouter } from "./router";
-import { createQueryClient } from "./query-client";
+import { renderApp } from "./render-app";
 
 beforeEach(() => {
   __resetSession();
@@ -29,17 +26,7 @@ function mount(path: string, role: Role, failed = false) {
     // La portada de `_reader` es el panel: sin datos, la ruta no monta.
     http.get("*/api/v1/dashboard/summary", () => HttpResponse.json(makeDashboardSummary())),
   );
-  const queryClient = createQueryClient();
-  const router = createAppRouter({
-    queryClient,
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  render(
-    <AppProviders queryClient={queryClient}>
-      <RouterProvider router={router} />
-    </AppProviders>,
-  );
-  return router;
+  return renderApp(path).router;
 }
 // /users is the only route under the _admin layout.
 test.each([

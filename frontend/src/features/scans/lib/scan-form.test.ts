@@ -49,59 +49,29 @@ describe("validateScanForm", () => {
 });
 
 describe("toScanCreateInput", () => {
-  it("builds the discovery branch", () => {
-    const state = {
-      ...emptyScanForm(assetId),
-      name: "  Red interna  ",
-      type: "discovery" as const,
-    };
+  it.each([
+    ["discovery", { name: "  Red interna  " }, "Red interna", { host_discovery: true }],
+    [
+      "vulnerability",
+      { name: "Chequeos", checks: " tls , tls, headers " },
+      "Chequeos",
+      { checks: ["tls", "headers"] },
+    ],
+    ["web", { name: "Web", paths: "/, /login" }, "Web", { paths: ["/", "/login"] }],
+    [
+      "full",
+      { name: "Completo", hostDiscovery: false, checks: "tls", paths: "/" },
+      "Completo",
+      { host_discovery: false, checks: ["tls"], paths: ["/"] },
+    ],
+  ] as const)("builds the %s branch", (type, overrides, name, config) => {
+    const state = { ...emptyScanForm(assetId), ...overrides, type };
     expect(toScanCreateInput(state, tenantId)).toEqual({
       asset_id: assetId,
-      name: "Red interna",
+      name,
       tenant_id: tenantId,
-      type: "discovery",
-      config: { host_discovery: true },
-    });
-  });
-
-  it("builds the vulnerability branch with normalised checks", () => {
-    const state = {
-      ...emptyScanForm(assetId),
-      name: "Chequeos",
-      type: "vulnerability" as const,
-      checks: " tls , tls, headers ",
-    };
-    expect(toScanCreateInput(state, tenantId)).toMatchObject({
-      type: "vulnerability",
-      config: { checks: ["tls", "headers"] },
-    });
-  });
-
-  it("builds the web branch", () => {
-    const state = {
-      ...emptyScanForm(assetId),
-      name: "Web",
-      type: "web" as const,
-      paths: "/, /login",
-    };
-    expect(toScanCreateInput(state, tenantId)).toMatchObject({
-      type: "web",
-      config: { paths: ["/", "/login"] },
-    });
-  });
-
-  it("builds the full branch with all three keys", () => {
-    const state = {
-      ...emptyScanForm(assetId),
-      name: "Completo",
-      type: "full" as const,
-      hostDiscovery: false,
-      checks: "tls",
-      paths: "/",
-    };
-    expect(toScanCreateInput(state, tenantId)).toMatchObject({
-      type: "full",
-      config: { host_discovery: false, checks: ["tls"], paths: ["/"] },
+      type,
+      config,
     });
   });
 });

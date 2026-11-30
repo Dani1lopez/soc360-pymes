@@ -143,7 +143,7 @@ const CONTRAST_PAIRS: ReadonlyArray<[string, string]> = [
   ["--sev-ok-foreground", "--sev-ok-tint"],
 ];
 
-describe("D1 visual foundation tokens (index.css)", () => {
+describe("CSS design tokens (index.css)", () => {
   const lightVars = parseVars(extractBlock(css, ":root"));
   const darkVars = parseVars(extractBlock(css, ".dark"));
 

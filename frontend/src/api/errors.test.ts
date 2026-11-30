@@ -9,14 +9,11 @@ function response(detail: unknown, status = 422, retryAfter?: string) {
 }
 
 describe("API errors", () => {
-  it("passes through Spanish string details", async () => {
-    expect((await parseApiError(response("Sin permiso", 403))).message).toBe("Sin permiso");
-  });
-
-  it("passes through English string details for client errors", async () => {
-    expect((await parseApiError(response("Invalid credentials", 401))).message).toBe(
-      "Invalid credentials",
-    );
+  it.each([
+    ["Sin permiso", 403],
+    ["Invalid credentials", 401],
+  ])("passes through the client error detail %s", async (detail, status) => {
+    expect((await parseApiError(response(detail, status))).message).toBe(detail);
   });
 
   it("replaces the server-provided text of 5xx errors with a Spanish generic", async () => {

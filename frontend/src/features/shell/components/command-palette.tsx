@@ -1,19 +1,35 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
-import { CornerDownLeft, Search } from "lucide-react";
+import { CornerDownLeft, Search, ShieldAlert, Server, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { assetTypeLabel, useAssetSearch } from "@/features/assets";
 import { useCurrentUser } from "@/features/auth";
+import { useVulnerabilitySearch } from "@/features/vulnerabilities";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { useModalFocus } from "@/lib/use-modal-focus";
-import { filterCommands, isPaletteShortcut } from "../lib/commands";
+import { filterCommands, isPaletteShortcut, isSearchable } from "../lib/commands";
 import { navigationFor } from "../lib/navigation";
+
+/** Espera tras la última tecla antes de preguntar al servidor. */
+const SEARCH_DELAY_MS = 250;
+
+type Entry = {
+  id: string;
+  group: string;
+  label: string;
+  detail?: string;
+  icon: LucideIcon;
+  run: () => void;
+};
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
- * Paleta `Cmd+K` / `Ctrl+K`: salta a cualquier sección permitida para el rol
- * sin pasar por la barra lateral. Patrón combobox + listbox del APG de WAI-ARIA.
+ * Paleta `Cmd+K` / `Ctrl+K`: busca activos (por valor) y hallazgos (por título o
+ * CVE) en el servidor y salta a cualquier sección permitida para el rol.
+ * Patrón combobox + listbox del APG de WAI-ARIA.
  */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -62,22 +78,58 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
   const titleId = useId();
   const listId = useId();
 
-  const items = user
-    ? navigationFor(user).map((item) => ({
-        ...item,
-        id: `nav:${item.to}`,
-        group: "Ir a",
-      }))
+  const sections = user
+    ? navigationFor(user).map((item) => ({ ...item, id: `nav:${item.to}`, group: "Ir a" }))
     : [];
-  const results = filterCommands(items, query);
+  const text = query.trim();
+  const debounced = useDebouncedValue(text, SEARCH_DELAY_MS);
+  const searching = isSearchable(debounced);
+  const assets = useAssetSearch(debounced, searching);
+  const vulnerabilities = useVulnerabilitySearch(debounced, searching);
+  // Pendiente mientras se escribe (aún sin enviar) o mientras responde el servidor.
+  const pending =
+    isSearchable(text) && (text !== debounced || assets.isFetching || vulnerabilities.isFetching);
+  const failed = searching && (assets.isError || vulnerabilities.isError);
+
+  function go(action: () => Promise<void>) {
+    onClose();
+    void action();
+  }
+
+  const results: Entry[] = [
+    ...filterCommands(sections, query).map((item) => ({
+      id: item.id,
+      group: item.group,
+      label: item.label,
+      icon: item.icon,
+      run: () => go(() => navigate({ to: item.to })),
+    })),
+    ...(searching && text === debounced ? (assets.data?.items ?? []) : []).map((asset) => ({
+      id: `asset:${asset.id}`,
+      group: "Activos",
+      label: asset.value,
+      detail: assetTypeLabel(asset.type),
+      icon: Server,
+      run: () => go(() => navigate({ to: "/assets", search: { asset: asset.id } })),
+    })),
+    ...(searching && text === debounced ? (vulnerabilities.data?.items ?? []) : []).map(
+      (vulnerability) => ({
+        id: `vulnerability:${vulnerability.id}`,
+        group: "Hallazgos",
+        label: vulnerability.title,
+        detail: vulnerability.cve_id ?? undefined,
+        icon: ShieldAlert,
+        run: () =>
+          go(() => navigate({ to: "/vulnerabilities/$id", params: { id: vulnerability.id } })),
+      }),
+    ),
+  ];
   const activeIndex = Math.min(active, Math.max(results.length - 1, 0));
   const activeItem = results[activeIndex];
   const optionId = (index: number) => `${listId}-${index}`;
 
-  function run(item: (typeof results)[number] | undefined) {
-    if (item === undefined) return;
-    onClose();
-    void navigate({ to: item.to });
+  function run(item: Entry | undefined) {
+    item?.run();
   }
 
   function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -122,7 +174,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={activeItem === undefined ? undefined : optionId(activeIndex)}
-            placeholder="Ir a una sección…"
+            placeholder="Buscar activos, hallazgos o secciones…"
             autoComplete="off"
             spellCheck={false}
             className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
@@ -143,37 +195,27 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
           aria-label="Comandos"
           className="max-h-80 overflow-y-auto p-2"
         >
-          {results.length > 0 && (
-            <li
-              role="presentation"
-              className="px-2 pt-1 pb-2 font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase"
-            >
-              Ir a
+          {results.map((item, index) => (
+            <PaletteOption
+              key={item.id}
+              item={item}
+              id={optionId(index)}
+              heading={index === 0 || results[index - 1]?.group !== item.group}
+              selected={index === activeIndex}
+              onHover={() => setActive(index)}
+            />
+          ))}
+          {pending && (
+            <li role="presentation" className="px-2 py-3 text-center text-sm text-muted-foreground">
+              Buscando…
             </li>
           )}
-          {results.map((item, index) => (
-            <li
-              key={item.id}
-              id={optionId(index)}
-              role="option"
-              aria-selected={index === activeIndex}
-              className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm",
-                index === activeIndex
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent/60",
-              )}
-              onMouseMove={() => setActive(index)}
-              onClick={() => run(item)}
-            >
-              <item.icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="flex-1">{item.label}</span>
-              {index === activeIndex && (
-                <CornerDownLeft aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              )}
+          {failed && !pending && (
+            <li role="presentation" className="px-2 py-3 text-center text-sm text-destructive">
+              No se pudo buscar en activos y hallazgos.
             </li>
-          ))}
-          {results.length === 0 && (
+          )}
+          {results.length === 0 && !pending && !failed && (
             <li role="presentation" className="px-2 py-6 text-center text-sm text-muted-foreground">
               Sin resultados.
             </li>
@@ -182,5 +224,56 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       </div>
     </div>,
     document.body,
+  );
+}
+
+function PaletteOption({
+  item,
+  id,
+  heading,
+  selected,
+  onHover,
+}: {
+  item: Entry;
+  id: string;
+  heading: boolean;
+  selected: boolean;
+  onHover: () => void;
+}) {
+  return (
+    <>
+      {heading && (
+        <li
+          role="presentation"
+          className="px-2 pt-2 pb-2 font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase first:pt-1"
+        >
+          {item.group}
+        </li>
+      )}
+      <li
+        id={id}
+        role="option"
+        aria-selected={selected}
+        className={cn(
+          "flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm",
+          selected
+            ? "bg-accent text-accent-foreground"
+            : "text-muted-foreground hover:bg-accent/60",
+        )}
+        onMouseMove={onHover}
+        onClick={item.run}
+      >
+        <item.icon aria-hidden="true" className="size-4 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        {item.detail !== undefined && (
+          <span className="shrink-0 font-mono text-[0.7rem] text-muted-foreground">
+            {item.detail}
+          </span>
+        )}
+        {selected && (
+          <CornerDownLeft aria-hidden="true" className="size-3.5 text-muted-foreground" />
+        )}
+      </li>
+    </>
   );
 }

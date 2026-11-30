@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.search import contains_pattern, normalize_search
 from app.event_bus import EventBus
 from app.event_schemas import (
     VulnerabilityCreatedEvent,
@@ -217,6 +218,7 @@ async def list_vulnerabilities(
     scan_id: uuid.UUID | None = None,
     status: VulnerabilityStatus | None = None,
     severity: VulnerabilitySeverity | None = None,
+    q: str | None = None,
 ) -> tuple[Sequence[Vulnerability], int]:
     """Return ``(items, total)`` ordered by ``created_at DESC, id DESC``.
 
@@ -225,6 +227,8 @@ async def list_vulnerabilities(
     Tenant-scoping rule: ``Vulnerability.tenant_id == tenant_id`` is added to
     both queries when ``tenant_id`` is not None; ``None`` is the superadmin
     path. Optional scan, status, and severity filters apply to both queries.
+    ``q`` keeps rows whose title or CVE contains it (case-insensitive,
+    literal match); blank text applies no filter.
     """
     base_stmt = _add_tenant_predicate(select(Vulnerability), tenant_id)
     count_stmt = _add_tenant_predicate(
@@ -238,6 +242,15 @@ async def list_vulnerabilities(
         filters.append(Vulnerability.status == status)
     if severity is not None:
         filters.append(Vulnerability.severity == severity)
+    search = normalize_search(q)
+    if search is not None:
+        pattern = contains_pattern(search)
+        filters.append(
+            or_(
+                Vulnerability.title.ilike(pattern, escape="\\"),
+                Vulnerability.cve_id.ilike(pattern, escape="\\"),
+            )
+        )
 
     base_stmt = base_stmt.where(*filters)
     count_stmt = count_stmt.where(*filters)

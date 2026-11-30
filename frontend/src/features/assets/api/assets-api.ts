@@ -6,15 +6,19 @@ const BASE = "/api/v1/assets";
 /** Tamaño de página de la tabla (el backend admite de 1 a 200). */
 export const ASSETS_PAGE_SIZE = 20;
 
-/** Página de activos visibles para el usuario. */
+/** Página de activos visibles para el usuario; `q` filtra por valor en el servidor. */
 export function listAssets({
   offset,
   limit = ASSETS_PAGE_SIZE,
+  q,
 }: {
   offset: number;
   limit?: number;
+  q?: string;
 }): Promise<AssetList> {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  const search = q?.trim();
+  if (search) query.set("q", search);
   return apiFetch<AssetList>(`${BASE}/?${query.toString()}`);
 }
 

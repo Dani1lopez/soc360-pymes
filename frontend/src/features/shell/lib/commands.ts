@@ -12,6 +12,13 @@ export function isPaletteShortcut(event: ShortcutEvent): boolean {
   return event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey;
 }
 
+/** Mínimo de caracteres para buscar en el servidor: con uno solo hay demasiado ruido. */
+export const MIN_SEARCH_LENGTH = 2;
+
+export function isSearchable(text: string): boolean {
+  return text.trim().length >= MIN_SEARCH_LENGTH;
+}
+
 function normalize(value: string): string {
   return value
     .normalize("NFD")

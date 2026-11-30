@@ -12,3 +12,7 @@ export {
   vulnerabilitiesQueryOptions,
 } from "./hooks/use-vulnerabilities";
 export { enrichmentKeys, useVulnerabilityEnrichment } from "./hooks/use-enrichment";
+export {
+  VULNERABILITY_SEARCH_LIMIT,
+  useVulnerabilitySearch,
+} from "./hooks/use-vulnerability-search";

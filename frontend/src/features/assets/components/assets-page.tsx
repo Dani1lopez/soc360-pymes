@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Download, Plus } from "lucide-react";
 import type { AssetResponse } from "@/api/schema";
 import { AsyncSection } from "@/components/async-section";
@@ -27,15 +28,33 @@ import { useAssets } from "../hooks/use-assets";
 import { useDeleteAsset, useExportAssets } from "../hooks/use-asset-mutations";
 import { AssetForm } from "./asset-form";
 import { AssetOwnership } from "./asset-ownership";
+import { assetQueryOptions } from "../hooks/use-asset-search";
 import { AssetSheet } from "./asset-sheet";
 
 type Editor = { asset: AssetResponse | null } | null;
 
-export function AssetsPage() {
+type AssetsPageProps = {
+  /** Activo elegido en la búsqueda global: su panel se abre al cargarlo. */
+  focusAssetId?: string;
+  /** Se cerró el panel de ese activo: la ruta limpia la URL. */
+  onFocusClosed?: () => void;
+};
+
+export function AssetsPage({ focusAssetId, onFocusClosed }: AssetsPageProps = {}) {
   const [offset, setOffset] = useState(0);
   const [editor, setEditor] = useState<Editor>(null);
   // El panel se abre encima del inventario: la página sigue montada.
   const [selected, setSelected] = useState<AssetResponse | null>(null);
+  const focused = useQuery({
+    ...assetQueryOptions(focusAssetId ?? ""),
+    enabled: focusAssetId !== undefined,
+  });
+  const sheetAsset = selected ?? (focusAssetId === undefined ? null : (focused.data ?? null));
+
+  function closeSheet() {
+    setSelected(null);
+    if (focusAssetId !== undefined) onFocusClosed?.();
+  }
   const { data: user } = useCurrentUser();
   const query = useAssets(offset);
   const remove = useDeleteAsset();
@@ -174,13 +193,13 @@ export function AssetsPage() {
         <Pagination total={total} limit={ASSETS_PAGE_SIZE} offset={offset} onChange={setOffset} />
       </AsyncSection>
 
-      {selected !== null && (
+      {sheetAsset !== null && (
         <AssetSheet
-          asset={selected}
+          asset={sheetAsset}
           canWrite={canWrite}
-          onClose={() => setSelected(null)}
+          onClose={closeSheet}
           onEdit={(asset) => {
-            setSelected(null);
+            closeSheet();
             setEditor({ asset });
           }}
         />

@@ -23,6 +23,22 @@ describe("listAssets", () => {
   });
 });
 
+describe("listAssets search", () => {
+  it("sends the trimmed search text as q", async () => {
+    const request = vi.fn();
+    server.use(
+      http.get("*/api/v1/assets/", ({ request: req }) => {
+        request(Object.fromEntries(new URL(req.url).searchParams));
+        return HttpResponse.json({ items: [], total: 0, limit: 5, offset: 0 });
+      }),
+    );
+
+    await listAssets({ offset: 0, limit: 5, q: "  web  " });
+
+    expect(request).toHaveBeenCalledWith({ offset: "0", limit: "5", q: "web" });
+  });
+});
+
 describe("exportAssetsCsv", () => {
   it("reads the export as text, not JSON", async () => {
     server.use(

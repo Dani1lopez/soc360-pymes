@@ -43,6 +43,21 @@ describe("listVulnerabilities", () => {
   });
 });
 
+describe("listVulnerabilities search", () => {
+  it("sends the trimmed search text as q", async () => {
+    const seen = vi.fn();
+    server.use(
+      http.get("*/api/v1/vulnerabilities/", ({ request }) => {
+        seen(Object.fromEntries(new URL(request.url).searchParams));
+        return HttpResponse.json(vulnerabilityList([]));
+      }),
+    );
+
+    await listVulnerabilities({ offset: 0, limit: 5, q: " ssh " });
+    expect(seen).toHaveBeenCalledWith({ offset: "0", limit: "5", q: "ssh" });
+  });
+});
+
 describe("createVulnerability", () => {
   it("posts the payload", async () => {
     const body = vi.fn();

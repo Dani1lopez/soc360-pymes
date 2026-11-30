@@ -2300,7 +2300,7 @@
   "paths": {
     "/api/v1/assets/": {
       "get": {
-        "description": "List assets visible to ``current_user``.\n\nWith ``export=csv`` an unpaginated ``text/csv`` stream is returned;\notherwise a paginated :class:`AssetListResponse` is returned.",
+        "description": "List assets visible to ``current_user``.\n\nWith ``export=csv`` an unpaginated ``text/csv`` stream is returned;\notherwise a paginated :class:`AssetListResponse` is returned. ``q``\nfilters the paginated list by asset value (the CSV export ignores it).",
         "operationId": "list_assets_api_v1_assets__get",
         "parameters": [
           {
@@ -2341,6 +2341,25 @@
                 }
               ],
               "title": "Export"
+            }
+          },
+          {
+            "description": "Case-insensitive substring search; blank values are ignored.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive substring search; blank values are ignored.",
+              "title": "Q"
             }
           }
         ],
@@ -4590,6 +4609,25 @@
                 }
               ],
               "title": "Severity"
+            }
+          },
+          {
+            "description": "Case-insensitive substring search; blank values are ignored.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive substring search; blank values are ignored.",
+              "title": "Q"
             }
           }
         ],

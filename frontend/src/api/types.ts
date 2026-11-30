@@ -16,7 +16,8 @@ export interface paths {
          * @description List assets visible to ``current_user``.
          *
          *     With ``export=csv`` an unpaginated ``text/csv`` stream is returned;
-         *     otherwise a paginated :class:`AssetListResponse` is returned.
+         *     otherwise a paginated :class:`AssetListResponse` is returned. ``q``
+         *     filters the paginated list by asset value (the CSV export ignores it).
          */
         get: operations["list_assets_api_v1_assets__get"];
         put?: never;
@@ -1728,6 +1729,8 @@ export interface operations {
                 offset?: number;
                 limit?: number;
                 export?: "csv" | null;
+                /** @description Case-insensitive substring search; blank values are ignored. */
+                q?: string | null;
             };
             header?: never;
             path?: never;
@@ -3005,6 +3008,8 @@ export interface operations {
                 scan_id?: string | null;
                 status?: ("open" | "fixed" | "accepted_risk" | "false_positive") | null;
                 severity?: ("critical" | "high" | "medium" | "low" | "info") | null;
+                /** @description Case-insensitive substring search; blank values are ignored. */
+                q?: string | null;
             };
             header?: never;
             path?: never;

@@ -84,33 +84,58 @@ class TestAuthService:
 
     @pytest.mark.asyncio
     async def test_logout_revokes_tokens(self):
-        """Test logout revokes access and refresh tokens."""
+        """Test logout revokes access token, untracks jti, and revokes refresh token."""
+        import hashlib
+        from datetime import datetime, timedelta, timezone
+        from uuid import uuid4
+
+        from app.core.config import settings
         from app.modules.auth import service
+        from app.modules.auth.models import RefreshToken
+
+        raw_refresh = "refresh_token"
+        real_token = RefreshToken(
+            user_id=uuid4(),
+            token_hash=hashlib.sha256(raw_refresh.encode()).hexdigest(),
+            expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+            revoked_at=None,
+        )
 
         mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
+        mock_db.scalar = AsyncMock(return_value=real_token)
         mock_redis = AsyncMock()
 
-        # Mock refresh token record
-        mock_refresh_token = MagicMock()
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = mock_refresh_token
-        mock_db.execute.return_value = mock_result
-
         with (
-            patch("app.modules.auth.service.revoke_access_token", return_value=None),
-            patch("app.modules.auth.service.untrack_jti", return_value=None),
+            patch(
+                "app.modules.auth.service.check_redis_healthy",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.modules.auth.service.revoke_access_token",
+                new_callable=AsyncMock,
+            ) as mock_revoke,
+            patch(
+                "app.modules.auth.service.untrack_jti",
+                new_callable=AsyncMock,
+            ) as mock_untrack,
         ):
             await service.logout(
                 user_id="user-123",
                 jti="jti-123",
-                refresh_token="refresh_token",
+                refresh_token=raw_refresh,
                 db=mock_db,
                 redis=mock_redis,
             )
 
-        # Verify the refresh token was revoked
-        assert mock_refresh_token.revoked_at is not None
+        assert isinstance(real_token.revoked_at, datetime)
+        mock_db.scalar.assert_awaited_once()
+        mock_revoke.assert_awaited_once_with(
+            jti="jti-123",
+            ttl_seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            redis=mock_redis,
+        )
+        mock_untrack.assert_awaited_once_with("user-123", "jti-123", mock_redis)
 
     @pytest.mark.asyncio
     async def test_login_elevates_to_superadmin_for_rls_bootstrap(self):

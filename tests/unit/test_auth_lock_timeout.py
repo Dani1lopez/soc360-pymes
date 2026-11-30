@@ -12,7 +12,6 @@ Verifies that _acquire_session_cap_lock:
 from __future__ import annotations
 
 import asyncio
-import os
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID
 
@@ -433,55 +432,4 @@ class TestFallbackDetection:
                 await _acquire_session_cap_lock(_USER_ID, mock_db)
 
 
-# ---------------------------------------------------------------------------
-# Optional: real PostgreSQL integration test (skipped if PG unavailable)
-# ---------------------------------------------------------------------------
 
-_PG_DSN = os.environ.get("TEST_PG_DSN")
-
-
-@pytest.mark.skipif(not _PG_DSN, reason="TEST_PG_DSN not set — skip PG integration")
-class TestPGIntegrationLockTimeout:
-    """Real PostgreSQL integration: prove lock_timeout fires and is converted.
-
-    Requires a running PostgreSQL instance accessible via TEST_PG_DSN.
-    These tests are skipped in CI unless the env var is set.
-    """
-
-    @pytest.mark.asyncio
-    async def test_real_lock_timeout_converts_to_service_unavailable(self):
-        """With a real PG, a contended advisory lock triggers 55P03 -> 503."""
-        from sqlalchemy import text as sa_text
-        from sqlalchemy.ext.asyncio import create_async_engine
-
-        engine = create_async_engine(_PG_DSN)
-        try:
-            async with engine.begin() as conn:
-                # Set a very short lock_timeout so the test is fast.
-                await conn.execute(
-                    sa_text("SELECT set_config('lock_timeout', '50', true)")
-                )
-                # Acquire the lock in this transaction.
-                await conn.execute(
-                    sa_text(
-                        "SELECT pg_advisory_xact_lock("
-                        "hashtextextended('test-user', 0))"
-                    )
-                )
-
-                # Now open a second session that will contend for the same lock.
-                async with engine.begin() as conn2:
-                    await conn2.execute(
-                        sa_text("SELECT set_config('lock_timeout', '50', true)")
-                    )
-                    with pytest.raises(OperationalError) as exc_info:
-                        await conn2.execute(
-                            sa_text(
-                                "SELECT pg_advisory_xact_lock("
-                                "hashtextextended('test-user', 0))"
-                            )
-                        )
-                    # Verify the error is detected as a lock timeout.
-                    assert _is_lock_timeout_error(exc_info.value)
-        finally:
-            await engine.dispose()

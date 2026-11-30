@@ -44,12 +44,12 @@ async def test_account_lockout_after_10_failed_attempts(client: AsyncClient, see
         )
         assert resp.status_code == 401, f"Intento {i+1} debería fallar con 401"
 
-    # El intento 11 devuelve 401 genérico (NO 429) para evitar enumeración
+    # El intento 11 con la contraseña CORRECTA debe ser rechazado con 401 genérico
     resp = await client.post(
         "/api/v1/auth/login",
-        json={"email": "admin@alpha.test", "password": "WrongPassword11!"},
+        json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
     )
-    assert resp.status_code == 401, "Lockout debe devolver 401 público, no 429"
+    assert resp.status_code == 401, "Lockout debe bloquear incluso contraseña correcta con 401 público"
     # El mensaje debe ser genérico — no revela lockout
     assert "bloqueada" not in resp.json()["detail"].lower()
     assert "429" not in resp.json()["detail"]
@@ -57,35 +57,48 @@ async def test_account_lockout_after_10_failed_attempts(client: AsyncClient, see
 
 async def test_account_lockout_reset_after_successful_login(client: AsyncClient, seed_data):
     """Después de login exitoso, el contador de intentos fallidos se resetea."""
-    # 5 intentos fallidos
-    for i in range(5):
+    # 4 intentos fallidos (por debajo del umbral de 5)
+    for i in range(4):
         resp = await client.post(
             "/api/v1/auth/login",
             json={"email": "admin@alpha.test", "password": f"WrongPassword{i}!"},
         )
         assert resp.status_code == 401
-    
+
     # Login exitoso resetea el contador
     resp = await client.post(
         "/api/v1/auth/login",
         json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
     )
     assert resp.status_code == 200, "El login exitoso debería funcionar y resetear el contador"
-    
-    # Verificar que el contador se reseteó: 10 intentos fallidos más
+
+    # 4 fallos más + contraseña correcta → debe dar 200 (si no se reseteó, ya estaría bloqueado)
+    for i in range(4):
+        resp = await client.post(
+            "/api/v1/auth/login",
+            json={"email": "admin@alpha.test", "password": f"WrongAfterReset{i}!"},
+        )
+        assert resp.status_code == 401
+
+    resp = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
+    )
+    assert resp.status_code == 200, "Tras reset, 4 fallos no deben disparar lockout"
+
+    # Ahora 10 fallos seguidos sí bloquean incluso la contraseña correcta
     for i in range(10):
         resp = await client.post(
             "/api/v1/auth/login",
-            json={"email": "admin@alpha.test", "password": f"WrongPassword{i}!"},
+            json={"email": "admin@alpha.test", "password": f"WrongLock{i}!"},
         )
-        assert resp.status_code == 401, f"Intento {i+1} después del reset debería fallar con 401"
-    
-    # El 11 devuelve 401 genérico (lockout interno, respuesta pública uniforme)
+        assert resp.status_code == 401
+
     resp = await client.post(
         "/api/v1/auth/login",
-        json={"email": "admin@alpha.test", "password": "WrongPasswordFinal!"},
+        json={"email": "admin@alpha.test", "password": "AdminAlpha123!"},
     )
-    assert resp.status_code == 401, "Lockout debe devolver 401 público"
+    assert resp.status_code == 401, "Lockout debe devolver 401 público incluso con contraseña correcta"
     assert "bloqueada" not in resp.json()["detail"].lower()
 
 
@@ -156,12 +169,12 @@ async def test_login_locked_account_returns_same_401_as_unknown_user(client: Asy
     assert resp_unknown.status_code == 401
     detail_unknown = resp_unknown.json()["detail"]
 
-    # Caso B: cuenta bloqueada (intento 11)
+    # Caso B: cuenta bloqueada (intento 11 con contraseña CORRECTA)
     resp_locked = await client.post(
         "/api/v1/auth/login",
-        json={"email": "analyst@alpha.test", "password": "BadPassFinal!"},
+        json={"email": "analyst@alpha.test", "password": "AnalystAlpha123!"},
     )
-    assert resp_locked.status_code == 401, "Lockout debe retornar 401 público, no 429"
+    assert resp_locked.status_code == 401, "Lockout debe retornar 401 público incluso con contraseña correcta"
     detail_locked = resp_locked.json()["detail"]
 
     # Deben ser IDENTICOS
@@ -195,10 +208,10 @@ async def test_login_all_three_failures_identical_401(client: AsyncClient, seed_
         "/api/v1/auth/login",
         json={"email": "admin@alpha.test", "password": "WrongPassword!"},
     )
-    # Caso 3: cuenta bloqueada
+    # Caso 3: cuenta bloqueada (con contraseña CORRECTA para demostrar lockout real)
     r3 = await client.post(
         "/api/v1/auth/login",
-        json={"email": "analyst@alpha.test", "password": "BadPassFinal!"},
+        json={"email": "analyst@alpha.test", "password": "AnalystAlpha123!"},
     )
 
     assert r1.status_code == r2.status_code == r3.status_code == 401

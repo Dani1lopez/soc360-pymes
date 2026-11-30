@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
   Table,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -217,7 +218,7 @@ export function VulnerabilitiesPage() {
                 </TableCell>
                 {canWrite && (
                   <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <TableActions>
                       <Button variant="outline" size="sm" asChild>
                         <Link to="/vulnerabilities/$id" params={{ id: vulnerability.id }}>
                           Ver detalle
@@ -230,7 +231,7 @@ export function VulnerabilitiesPage() {
                         disabled={remove.isPending}
                         onConfirm={() => handleDelete(vulnerability.id)}
                       />
-                    </div>
+                    </TableActions>
                   </TableCell>
                 )}
               </TableRow>

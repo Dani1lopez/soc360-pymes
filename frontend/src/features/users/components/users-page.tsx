@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
   Table,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -149,7 +150,7 @@ export function UsersPage() {
                 </TableCell>
                 {canWrite && (
                   <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <TableActions>
                       <Button variant="outline" size="sm" onClick={() => setEditor({ user })}>
                         Editar
                       </Button>
@@ -173,7 +174,7 @@ export function UsersPage() {
                           Reactivar
                         </Button>
                       )}
-                    </div>
+                    </TableActions>
                   </TableCell>
                 )}
               </TableRow>

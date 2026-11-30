@@ -10,6 +10,7 @@ import { RowTrigger } from "@/components/row-trigger";
 import { Button } from "@/components/ui/button";
 import {
   Table,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -152,7 +153,7 @@ export function AssetsPage() {
                 </TableCell>
                 {canWrite && (
                   <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <TableActions>
                       <Button variant="outline" size="sm" onClick={() => setEditor({ asset })}>
                         Editar
                       </Button>
@@ -163,7 +164,7 @@ export function AssetsPage() {
                         disabled={remove.isPending}
                         onConfirm={() => handleDelete(asset.id)}
                       />
-                    </div>
+                    </TableActions>
                   </TableCell>
                 )}
               </TableRow>

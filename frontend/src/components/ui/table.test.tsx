@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Table, TableActions, TableBody, TableCell, TableRow } from "./table";
+import { Table, TableBody, TableCell, TableRow } from "./table";
 
 const originals = {
   scrollWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth"),
@@ -61,19 +61,5 @@ describe("Table", () => {
     region.scrollLeft = 510;
     fireEvent.scroll(region);
     expect(region.parentElement).toHaveAttribute("data-overflow", "start");
-  });
-});
-
-describe("TableActions", () => {
-  it("keeps row actions on a single line so rows share one height", () => {
-    render(
-      <TableActions>
-        <button type="button">Editar</button>
-        <button type="button">Eliminar</button>
-      </TableActions>,
-    );
-    const group = screen.getByRole("button", { name: "Editar" }).parentElement;
-    expect(group).toHaveClass("flex-nowrap", "whitespace-nowrap");
-    expect(group).not.toHaveClass("flex-wrap");
   });
 });

@@ -14,12 +14,23 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import _assert_safe_test_database
+
 # These tests run alembic upgrade/downgrade against the shared, UNSCOPED
 # database (not a per-worker one), so they must not run on concurrent xdist
 # workers. Run them with ``pytest -m serial_only``.
 pytestmark = pytest.mark.serial_only
 
 ROOT = Path(__file__).resolve().parents[2]
+# Parent of the migration that restores the FK child and user indexes
+# (migrations/versions/20260711_1700_restore_fk_child_and_user_indexes_a1b2c3d4e5f6.py).
+INDEX_MIGRATION_PARENT = "c1d2e3f4a5b6"
+RESTORED_BY_INDEX_MIGRATION = {
+    "ix_vulnerabilities_scan_tenant",
+    "ix_reports_asset_tenant",
+    "ix_users_email_lower",
+    "ix_users_tenant_active",
+}
 EXPECTED_INDEXES = {
     "ix_vulnerabilities_scan_tenant",
     "ix_reports_asset_tenant",
@@ -150,23 +161,26 @@ class TestIndexExistence:
         _assert_indexes_have_expected_definitions(indexes)
 
     def test_round_trip_same_index_state(self):
-        """Spec #16: Downgrade → re-upgrade yields identical index set."""
-        # Capture state after a single upgrade
+        """Spec #16: downgrading the index migration and re-upgrading yields
+        the identical index state."""
+        _assert_safe_test_database()
         _run_alembic("upgrade", "head")
         baseline = _existing_indexes()
 
-        # Downgrade one step
-        _run_alembic("downgrade", "-1")
-        # Re-upgrade
-        _run_alembic("upgrade", "head")
+        try:
+            # Revert exactly the migration that restores the indexes
+            # (a1b2c3d4e5f6), whatever the current head is.
+            _run_alembic("downgrade", INDEX_MIGRATION_PARENT)
+            downgraded = _existing_indexes()
+            assert not (downgraded.keys() & RESTORED_BY_INDEX_MIGRATION), (
+                "downgrade did not drop the restored indexes: "
+                f"{sorted(downgraded.keys() & RESTORED_BY_INDEX_MIGRATION)}"
+            )
+        finally:
+            _run_alembic("upgrade", "head")
         after_roundtrip = _existing_indexes()
 
-        assert baseline.keys() == after_roundtrip.keys(), (
-            f"Round-trip index set mismatch.\n"
-            f"Baseline: {sorted(baseline)}\n"
-            f"After:    {sorted(after_roundtrip)}"
-        )
-        # Validate definitions too — definitions must round-trip identically.
+        assert after_roundtrip == baseline
         _assert_indexes_have_expected_definitions(after_roundtrip)
 
     def test_alembic_check_clean(self):

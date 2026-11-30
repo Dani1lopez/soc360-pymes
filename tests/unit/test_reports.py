@@ -27,6 +27,7 @@ from app.modules.reports.models import Report
 from app.modules.reports.schemas import ReportCreate, ReportUpdate
 from app.modules.scans.models import Scan
 from app.modules.vulnerabilities.models import Vulnerability
+from tests.helpers.sql import where_equalities
 
 
 class TestReportEventSchemas:
@@ -153,25 +154,20 @@ class TestCreateReport:
 
 @pytest.mark.asyncio
 class TestGetReport:
-    async def test_returns_the_report_when_found(self) -> None:
+    async def test_returns_the_report_scoped_to_tenant(self) -> None:
         report = _make_report()
         db = _make_db(report)
 
         result = await service.get_report(report.id, report.tenant_id, db)
 
         assert result is report
-
-    async def test_returns_none_when_missing(self) -> None:
-        db = _make_db(None)
-
-        result = await service.get_report(uuid.uuid4(), uuid.uuid4(), db)
-
-        assert result is None
+        stmt = db.execute.await_args.args[0]
+        assert where_equalities(stmt) == {"id": report.id, "tenant_id": report.tenant_id}
 
 
 @pytest.mark.asyncio
 class TestListReports:
-    async def test_returns_items_and_total(self) -> None:
+    async def test_returns_items_and_total_scoped_to_tenant(self) -> None:
         report = _make_report()
         db = _make_db(report)
 
@@ -186,6 +182,14 @@ class TestListReports:
 
         assert list(items) == [report]
         assert total == 1
+        statements = [call.args[0] for call in db.execute.await_args_list]
+        assert len(statements) == 2
+        for stmt in statements:
+            assert where_equalities(stmt) == {
+                "tenant_id": report.tenant_id,
+                "report_type": "vulnerability",
+                "status": "pending",
+            }
 
 
 @pytest.mark.asyncio

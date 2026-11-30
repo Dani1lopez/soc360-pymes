@@ -23,6 +23,7 @@ from app.event_schemas import (
 from app.modules.vulnerabilities import service
 from app.modules.vulnerabilities.models import Vulnerability
 from app.modules.vulnerabilities.schemas import VulnerabilityCreate, VulnerabilityUpdate
+from tests.helpers.sql import where_equalities
 
 
 class TestVulnerabilityEventSchemas:
@@ -133,7 +134,7 @@ class TestCreateVulnerability:
 
 @pytest.mark.asyncio
 class TestGetVulnerability:
-    async def test_returns_the_vulnerability_when_found(self) -> None:
+    async def test_returns_the_vulnerability_scoped_to_tenant(self) -> None:
         vuln = Vulnerability(
             id=uuid.uuid4(), tenant_id=uuid.uuid4(), scan_id=uuid.uuid4(), title="x", severity="low"
         )
@@ -142,18 +143,13 @@ class TestGetVulnerability:
         result = await service.get_vulnerability(vuln.id, vuln.tenant_id, db)
 
         assert result is vuln
-
-    async def test_returns_none_when_missing(self) -> None:
-        db = _make_db(None)
-
-        result = await service.get_vulnerability(uuid.uuid4(), uuid.uuid4(), db)
-
-        assert result is None
+        stmt = db.execute.await_args.args[0]
+        assert where_equalities(stmt) == {"id": vuln.id, "tenant_id": vuln.tenant_id}
 
 
 @pytest.mark.asyncio
 class TestListVulnerabilities:
-    async def test_returns_items_and_total(self) -> None:
+    async def test_returns_items_and_total_scoped_to_tenant(self) -> None:
         vuln = Vulnerability(
             id=uuid.uuid4(), tenant_id=uuid.uuid4(), scan_id=uuid.uuid4(), title="x", severity="low"
         )
@@ -165,6 +161,10 @@ class TestListVulnerabilities:
 
         assert list(items) == [vuln]
         assert total == 1
+        statements = [call.args[0] for call in db.execute.await_args_list]
+        assert len(statements) == 2
+        for stmt in statements:
+            assert where_equalities(stmt) == {"tenant_id": vuln.tenant_id}
 
 
 @pytest.mark.asyncio

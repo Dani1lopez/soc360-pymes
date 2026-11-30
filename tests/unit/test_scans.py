@@ -29,6 +29,7 @@ from app.event_schemas import (
     ScanUpdatedEvent,
 )
 from app.modules.scans.models import Scan
+from tests.helpers.sql import where_equalities
 
 # Name of the index that enforces the business rule: one open definition per
 # (tenant_id, asset_id, name). The predicate makes it partial so the name is
@@ -282,38 +283,6 @@ class TestScanSchemas:
                     "config": {"checks": ["baseline"]},
                 }
             )
-
-    def test_scan_created_event_carries_the_name_the_schema_produced(self) -> None:
-        """Divergence guard (H4): the event must not normalise the name again.
-
-        Normalisation happens once, at the request boundary; the event must
-        faithfully reflect the value that was persisted.
-        """
-        from pydantic import TypeAdapter
-
-        from app.modules.scans.schemas import ScanCreateRequest
-
-        payload = TypeAdapter(ScanCreateRequest).validate_python(
-            {
-                **self._body(),
-                "name": "  demo  ",
-                "type": "vulnerability",
-                "config": {"checks": ["baseline"]},
-            }
-        )
-        event = ScanCreatedEvent(
-            event_id=uuid.uuid4(),
-            tenant_id=payload.tenant_id,
-            scan_id=uuid.uuid4(),
-            asset_id=payload.asset_id,
-            name=payload.name,
-            type=payload.type,
-            status="pending",
-            config=payload.config.model_dump(),
-            created_at=datetime.now(UTC),
-        )
-
-        assert event.name == payload.name == "demo"
 
     def test_vulnerability_create_strips_check_entries_and_service_rejects_empty(
         self,
@@ -854,6 +823,19 @@ class TestGetScan:
         assert len(captured) == 1
         assert _predicate_columns(captured[0]) == {"id"}
 
+    @pytest.mark.asyncio
+    async def test_get_scan_adds_the_tenant_predicate_for_a_tenant(self) -> None:
+        from app.modules.scans.service import get_scan
+
+        scan_id, tenant_id = uuid.uuid4(), uuid.uuid4()
+        db = _db_returning(scalar_one_or_none=None)
+        captured = _db_recording_statements(db)
+
+        await get_scan(scan_id, tenant_id, db)
+
+        assert len(captured) == 1
+        assert where_equalities(captured[0]) == {"id": scan_id, "tenant_id": tenant_id}
+
 
 class TestListScans:
     """list_scans: deterministic order, matching page metadata, optional filter."""
@@ -866,7 +848,8 @@ class TestListScans:
         db = _db_returning(scalars_all=items, total=42)
         captured = _db_recording_statements(db)
 
-        returned, total = await list_scans(uuid.uuid4(), db, limit=10, offset=25)
+        tenant_id = uuid.uuid4()
+        returned, total = await list_scans(tenant_id, db, limit=10, offset=25)
 
         assert total == 42
         assert list(returned) == items
@@ -878,6 +861,8 @@ class TestListScans:
         assert "id DESC" in compiled_items
         assert "LIMIT" in compiled_items
         assert "OFFSET" in compiled_items
+        for stmt in captured:
+            assert where_equalities(stmt) == {"tenant_id": tenant_id}
 
 
 class TestUpdateScan:

@@ -136,8 +136,9 @@ async def test_dispatch_real_commit_rls(isolated_db_session, committed_scans):
             )
         ).one()
         await db.rollback()
-        if role.rolsuper or role.rolbypassrls:
-            pytest.skip("test database role bypasses RLS; cannot prove RLS dispatch")
+        assert not role.rolsuper and not role.rolbypassrls, (
+            "test database role bypasses RLS; cannot prove RLS dispatch"
+        )
         await set_tenant_context(db, tenant_id, False)
         scan = await dispatch_scan(scan_ids[0], tenant_id, db)
         # The service restores the transaction-local context after its commit.
@@ -154,3 +155,11 @@ async def test_dispatch_real_commit_rls(isolated_db_session, committed_scans):
         assert (
             await db.execute(select(Scan.dispatched_at).where(Scan.id == scan_ids[0]))
         ).scalar_one() is not None
+
+    # Negative RLS control: a different tenant MUST NOT see the dispatched scan.
+    other_tenant_id = uuid4()
+    async with isolated_db_session() as other_db:
+        await set_tenant_context(other_db, other_tenant_id, False)
+        assert (
+            await other_db.execute(select(Scan.id).where(Scan.id == scan_ids[0]))
+        ).scalar_one_or_none() is None

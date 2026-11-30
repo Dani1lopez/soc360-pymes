@@ -123,12 +123,13 @@ async def test_malicious_tenant_id_update(
     await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
     asset_a_id = seed_two_tenants["assets"]["tenant_a"]
 
-    with pytest.raises(ProgrammingError):
+    with pytest.raises(ProgrammingError) as exc_info:
         await db_session.execute(
             text("UPDATE assets SET tenant_id = :new_tenant WHERE id = :asset_id"),
             {"new_tenant": UUID(TENANT_B_ID), "asset_id": asset_a_id},
         )
         await db_session.flush()
+    assert getattr(exc_info.value.orig, "sqlstate", None) == "42501"
     await db_session.rollback()
     await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
 
@@ -333,7 +334,7 @@ async def test_refresh_tokens_isolation(
     seed_two_tenants: dict,
 ):
     """Tenant A cannot access Tenant B refresh tokens."""
-    from sqlalchemy.exc import IntegrityError, ProgrammingError
+    from sqlalchemy.exc import ProgrammingError
 
     assert seed_two_tenants["refresh_tokens"]["tenant_b"] is not None
     await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
@@ -351,9 +352,8 @@ async def test_refresh_tokens_isolation(
         len(result.fetchall()) == 0
     ), "Tenant A should not see Tenant B refresh tokens"
 
-    # INSERT — blocked by RLS WITH CHECK (InsufficientPrivilege) or by the FK
-    # to the Tenant B user, which is invisible under Tenant A context.
-    with pytest.raises((IntegrityError, ProgrammingError)):
+    # INSERT — blocked by RLS WITH CHECK (SQLSTATE 42501 insufficient_privilege).
+    with pytest.raises(ProgrammingError) as exc_info:
         await db_session.execute(
             text(
                 "INSERT INTO refresh_tokens (user_id, token_hash, expires_at) "
@@ -362,6 +362,7 @@ async def test_refresh_tokens_isolation(
             {"uid": UUID(ADMIN_B_ID)},
         )
         await db_session.flush()
+    assert getattr(exc_info.value.orig, "sqlstate", None) == "42501"
     await db_session.rollback()
     await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
 

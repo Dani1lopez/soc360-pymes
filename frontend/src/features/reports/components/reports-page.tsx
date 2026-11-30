@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
   Table,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -196,7 +197,7 @@ export function ReportsPage() {
                     {formatDateTime(report.updated_at)}
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <TableActions>
                       <Button
                         variant="outline"
                         size="sm"
@@ -236,7 +237,7 @@ export function ReportsPage() {
                           />
                         </>
                       )}
-                    </div>
+                    </TableActions>
                   </TableCell>
                 </TableRow>
               );

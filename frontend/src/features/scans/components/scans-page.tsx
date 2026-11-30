@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
   Table,
+  TableActions,
   TableBody,
   TableCell,
   TableHead,
@@ -148,7 +149,7 @@ export function ScansPage() {
           <TableBody>
             {items.map((scan) => (
               <TableRow key={scan.id}>
-                <TableCell className="font-medium">
+                <TableCell className="font-medium whitespace-nowrap">
                   <Link
                     to="/scans/$id"
                     params={{ id: scan.id }}
@@ -169,7 +170,7 @@ export function ScansPage() {
                 </TableCell>
                 {canWrite && (
                   <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <TableActions>
                       {canRunScan(scan) && (
                         <Button
                           variant="outline"
@@ -202,7 +203,7 @@ export function ScansPage() {
                         disabled={remove.isPending}
                         onConfirm={() => handleDelete(scan.id)}
                       />
-                    </div>
+                    </TableActions>
                   </TableCell>
                 )}
               </TableRow>

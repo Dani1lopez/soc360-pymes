@@ -663,6 +663,10 @@ async def seed_data(db_session: AsyncSession):
     viewer_a = await db_session.get(User, UUID(VIEWER_A_ID))
     admin_b = await db_session.get(User, UUID(ADMIN_B_ID))
 
+    # Reset superadmin GUC so tests start fail-closed (never leak RLS bypass)
+    await db_session.execute(text("SET LOCAL app.is_superadmin = 'false'"))
+    await db_session.execute(text("SET LOCAL app.current_tenant = ''"))
+
     return {
         "tenant_a": tenant_a,
         "tenant_b": tenant_b,

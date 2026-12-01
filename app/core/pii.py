@@ -35,10 +35,11 @@ def sanitize_user_agent(user_agent: str | None) -> str | None:
 
 
 def hash_email(email: str | None) -> str | None:
-    """Return SHA-256 hash of email truncated to 32 hex characters, or None."""
+    """Return SHA-256 hash of the normalized email (trimmed, lowercase), truncated
+    to 32 hex characters, or None."""
     if not email:
         return None
-    return hashlib.sha256(email.encode()).hexdigest()[:32]
+    return hashlib.sha256(email.strip().lower().encode()).hexdigest()[:32]
 
 
 def mask_ip(ip_address: str | None) -> str | None:

@@ -144,6 +144,33 @@ class TestJWTApproval:
         with pytest.raises(jwt.InvalidSignatureError):
             decode_access_token(tampered)
 
+    @pytest.mark.parametrize(
+        ("key", "algorithm", "expected_error"),
+        [
+            pytest.param("", "none", jwt.InvalidAlgorithmError, id="alg-none"),
+            pytest.param(
+                "another-signing-key-of-sufficient-length-0123456789",
+                settings.JWT_ALGORITHM,
+                jwt.InvalidSignatureError,
+                id="another-key",
+            ),
+        ],
+    )
+    def test_rejects_token_not_signed_with_the_server_key(
+        self, key, algorithm, expected_error
+    ):
+        """An unsigned token or one signed with another key MUST be rejected."""
+        token, _ = create_access_token(
+            user_id=str(uuid.uuid4()),
+            tenant_id=str(uuid.uuid4()),
+            role="viewer",
+            is_superadmin=False,
+        )
+        forged = jwt.encode(decode_access_token(token), key, algorithm=algorithm)
+
+        with pytest.raises(expected_error):
+            decode_access_token(forged)
+
     def test_token_with_different_roles(self):
         """All valid roles produce decodable tokens."""
         for role in ("viewer", "analyst", "admin", "superadmin"):

@@ -146,6 +146,17 @@ async def _read_bounded_body(response: httpx.Response) -> str:
     return body.decode("utf-8", "replace")
 
 
+def _is_challenge_answer(candidate: str, token: str) -> bool:
+    """Whether one record or line is exactly the token, bare or prefixed.
+
+    The UI asks the owner to publish the bare token, and ``soc360-verify=<token>``
+    is accepted too. A substring match is not enough: it would let a longer
+    value, or the token buried in other text, answer the challenge.
+    """
+    value = candidate.strip()
+    return value in (token, f"{CHALLENGE_VALUE_PREFIX}{token}")
+
+
 async def verify_dns_txt(
     asset_type: str,
     value: str,
@@ -153,7 +164,7 @@ async def verify_dns_txt(
     *,
     lookup: TxtLookup | None = None,
 ) -> bool:
-    """Whether any TXT record at the challenge name contains the token.
+    """Whether any TXT record at the challenge name is exactly the token.
 
     A lookup failure is a failed challenge, never an exception: the caller is
     deciding whether to authorize a scan, so an unreachable resolver must not
@@ -165,7 +176,7 @@ async def verify_dns_txt(
         )
     except (OSError, dns.exception.DNSException):
         return False
-    return any(token in record for record in records)
+    return any(_is_challenge_answer(record, token) for record in records)
 
 
 async def verify_http_file(
@@ -175,7 +186,7 @@ async def verify_http_file(
     *,
     fetch: HttpFetch | None = None,
 ) -> bool:
-    """Whether the well-known file's body contains the token.
+    """Whether any line of the well-known file is exactly the token.
 
     A forbidden address, an oversized body, a fetch failure or a broken
     challenge answer is a failed challenge, never an exception: the caller is
@@ -191,7 +202,7 @@ async def verify_http_file(
         httpx.HTTPError,
     ):
         return False
-    return token in body
+    return any(_is_challenge_answer(line, token) for line in body.splitlines())
 
 
 async def target_fingerprint(

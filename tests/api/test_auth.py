@@ -12,12 +12,14 @@ from fakeredis.aioredis import FakeRedis
 from redis.exceptions import RedisError
 
 
-pytestmark = pytest.mark.integration
-
-
 @pytest_asyncio.fixture(autouse=True)
-async def _clear_login_attempts_before_auth_test(client: AsyncClient):
-    """Keep auth Redis lockout state isolated between auth tests."""
+async def _clear_login_attempts_before_auth_test(
+    client: AsyncClient, request: pytest.FixtureRequest,
+):
+    """Keep the integration tests' auth Redis lockout state isolated."""
+    if request.node.get_closest_marker("integration") is None:
+        return
+
     redis_override = client._transport.app.dependency_overrides[get_redis]
     async for redis in redis_override():
         keys = await redis.keys("login_attempts:*")
@@ -34,6 +36,7 @@ async def _clear_login_attempts_before_auth_test(client: AsyncClient):
 # RATE LIMITING / ACCOUNT LOCKOUT
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_account_lockout_after_10_failed_attempts(client: AsyncClient, seed_data):
     """Después de 10 intentos fallidos de login, la cuenta se bloquea con 401 público.
 
@@ -59,6 +62,7 @@ async def test_account_lockout_after_10_failed_attempts(client: AsyncClient, see
     assert "429" not in resp.json()["detail"]
 
 
+@pytest.mark.integration
 async def test_account_lockout_reset_after_successful_login(client: AsyncClient, seed_data):
     """Después de login exitoso, el contador de intentos fallidos se resetea."""
     # 4 intentos fallidos (por debajo del umbral de 5)
@@ -110,6 +114,7 @@ async def test_account_lockout_reset_after_successful_login(client: AsyncClient,
 # LOGIN ENUMERATION RESISTANCE (#19)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_login_unknown_user_returns_401_generic_message(client: AsyncClient, seed_data):
     """Email que no existe devuelve 401 con mensaje genérico no-enumerante."""
     resp = await client.post(
@@ -126,6 +131,7 @@ async def test_login_unknown_user_returns_401_generic_message(client: AsyncClien
     assert "bloqueada" not in detail
 
 
+@pytest.mark.integration
 async def test_login_wrong_password_returns_same_401_as_unknown_user(client: AsyncClient, seed_data):
     """Password incorrecto devuelve el MISMO 401 que usuario desconocido.
 
@@ -152,6 +158,7 @@ async def test_login_wrong_password_returns_same_401_as_unknown_user(client: Asy
         f"Unknown user and wrong password must return identical body. Got: {detail_unknown!r} vs {detail_wrong!r}"
 
 
+@pytest.mark.integration
 async def test_login_locked_account_returns_same_401_as_unknown_user(client: AsyncClient, seed_data):
     """Cuenta bloqueada devuelve el MISMO 401 que usuario desconocido.
 
@@ -189,6 +196,7 @@ async def test_login_locked_account_returns_same_401_as_unknown_user(client: Asy
     assert "locked" not in detail_locked.lower()
 
 
+@pytest.mark.integration
 async def test_login_all_three_failures_identical_401(client: AsyncClient, seed_data):
     """Unknown user, wrong password, locked account → mismo {status_code, detail}.
 
@@ -223,6 +231,7 @@ async def test_login_all_three_failures_identical_401(client: AsyncClient, seed_
         f"All three must return identical body. Got: {r1.json()['detail']!r}, {r2.json()['detail']!r}, {r3.json()['detail']!r}"
 
 
+@pytest.mark.integration
 async def test_login_inactive_user_returns_401(client: AsyncClient, seed_data):
     """Un usuario inactivo no puede loguear, recibe 401."""
     # Primero desactivamos al viewer
@@ -251,6 +260,7 @@ async def test_login_inactive_user_returns_401(client: AsyncClient, seed_data):
 # REAL-PATH LOGIN SUCCESS (fix #183 — over-mocking)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_regular_user_login_real_path_updates_state_publishes_event_and_rotates_refresh(
     client: AsyncClient, seed_data, db_session,
 ):
@@ -329,6 +339,7 @@ async def test_regular_user_login_real_path_updates_state_publishes_event_and_ro
 # REFRESH TOKEN ROTATION
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_refresh_token_rotation_creates_new_tokens(client: AsyncClient, seed_data):
     """Al hacer refresh, se genera un nuevo access_token y se revoca el refresh anterior."""
     # Login inicial
@@ -339,6 +350,7 @@ async def test_refresh_token_rotation_creates_new_tokens(client: AsyncClient, se
     assert login.status_code == 200
     first_access_token = login.json()["access_token"]
     first_refresh_token = client.cookies.get("refresh_token")
+    assert first_refresh_token is not None
     
     # Refresh
     refresh = await client.post("/api/v1/auth/refresh")
@@ -358,6 +370,7 @@ async def test_refresh_token_rotation_creates_new_tokens(client: AsyncClient, se
     assert me.status_code == 200
 
 
+@pytest.mark.integration
 async def test_old_refresh_token_is_revoked_after_rotation(client: AsyncClient, seed_data):
     """El refresh token anterior queda revocado después de rotación."""
     # Login
@@ -387,6 +400,7 @@ async def test_old_refresh_token_is_revoked_after_rotation(client: AsyncClient, 
 # SESIONES CONCURRENTES (MAX 5)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_concurrent_sessions_max_5(client: AsyncClient, seed_data):
     """Un usuario puede tener hasta 5 sesiones activas simultáneamente."""
     refresh_tokens = []
@@ -412,6 +426,7 @@ async def test_concurrent_sessions_max_5(client: AsyncClient, seed_data):
         assert resp.status_code == 200, f"Refresh de sesión {i+1} debería funcionar"
 
 
+@pytest.mark.integration
 async def test_sixth_session_revokes_oldest(client: AsyncClient, seed_data):
     """La sexta sesión de login revoca exactamente UN refresh token previo.
 
@@ -487,6 +502,7 @@ async def test_sixth_session_revokes_oldest(client: AsyncClient, seed_data):
 # LOGOUT REVOCA JTI
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_logout_revokes_access_token_jti(client: AsyncClient, seed_data):
     """Después de logout, el access token (por su JTI) queda revocado."""
     # Login
@@ -498,6 +514,8 @@ async def test_logout_revokes_access_token_jti(client: AsyncClient, seed_data):
     access_token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {access_token}"}
     
+    assert client.cookies.get("refresh_token") is not None
+
     # Verificamos que el token funciona
     me = await client.get("/api/v1/users/me", headers=headers)
     assert me.status_code == 200
@@ -506,11 +524,15 @@ async def test_logout_revokes_access_token_jti(client: AsyncClient, seed_data):
     logout = await client.post("/api/v1/auth/logout", headers=headers)
     assert logout.status_code == 200
     
+    assert "detail" in logout.json()
+    assert client.cookies.get("refresh_token") is None
+
     # El access token ahora está revocado
     me = await client.get("/api/v1/users/me", headers=headers)
     assert me.status_code == 401, "El access token debería estar revocado después del logout"
 
 
+@pytest.mark.integration
 async def test_token_usage_after_logout_returns_401(client: AsyncClient, seed_data):
     """Usar un token después de logout devuelve 401."""
     # Login
@@ -534,6 +556,7 @@ async def test_token_usage_after_logout_returns_401(client: AsyncClient, seed_da
 # CHANGE PASSWORD INVALIDA TODAS LAS SESIONES
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_change_password_invalidates_all_sessions(client: AsyncClient, seed_data):
     """Al cambiar contraseña:
     - El JTI usado para cambiar la contraseña queda revocado en Redis
@@ -560,6 +583,8 @@ async def test_change_password_invalidates_all_sessions(client: AsyncClient, see
     )
     assert change.status_code == 200
 
+    assert "detail" in change.json()
+
     # El JTI del token que hizo el cambio queda revocado
     resp = await client.get("/api/v1/users/me", headers=headers)
     assert resp.status_code == 401, "El token usado para cambiar contraseña debe quedar revocado"
@@ -580,6 +605,7 @@ async def test_change_password_invalidates_all_sessions(client: AsyncClient, see
     assert login.status_code == 200
 
 
+@pytest.mark.integration
 async def test_change_password_revokes_all_refresh_tokens(client: AsyncClient, seed_data):
     """Al cambiar contraseña, todos los refresh tokens del usuario se revocan."""
     refresh_tokens = []
@@ -625,6 +651,7 @@ async def test_change_password_revokes_all_refresh_tokens(client: AsyncClient, s
 # FLUJOS COMPLETOS
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_complete_login_refresh_logout_flow(client: AsyncClient, seed_data):
     """Flujo completo: login → refresh → logout → token revocado."""
     # 1. Login
@@ -663,6 +690,7 @@ async def test_complete_login_refresh_logout_flow(client: AsyncClient, seed_data
     assert me3.status_code == 401
 
 
+@pytest.mark.integration
 async def test_complete_session_management_flow(client: AsyncClient, seed_data):
     """Flujo de gestión de sesiones: múltiples logins, rotación, revocación."""
     # Login 1 — capturamos refresh token de la respuesta (no del cliente compartido)
@@ -726,6 +754,7 @@ async def test_complete_session_management_flow(client: AsyncClient, seed_data):
 # JWT VALIDATION EDGE CASES
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_jwt_invalid_signature_returns_401(client: AsyncClient, seed_data):
     """Un token con firma inválida devuelve 401."""
     # Login para obtener un token válido
@@ -752,33 +781,18 @@ async def test_jwt_invalid_signature_returns_401(client: AsyncClient, seed_data)
     assert resp.status_code == 401, "Token con firma inválida debería devolver 401"
 
 
+@pytest.mark.integration
 async def test_request_without_auth_header_returns_401(client: AsyncClient, seed_data):
     """Una request sin header Authorization devuelve 401."""
     resp = await client.get("/api/v1/users/me")
     assert resp.status_code == 401, "Request sin auth header debería devolver 401"
 
 
-async def test_login_invalid_credentials_returns_401(client: AsyncClient, seed_data):
-    """Login con credenciales inválidas devuelve 401."""
-    # Email que no existe
-    resp = await client.post(
-        "/api/v1/auth/login",
-        json={"email": "noexiste@test.test", "password": "Password123!"},
-    )
-    assert resp.status_code == 401, "Login con email inexistente debería devolver 401"
-    
-    # Password incorrecto
-    resp = await client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@alpha.test", "password": "WrongPassword!"},
-    )
-    assert resp.status_code == 401, "Login con password incorrecto debería devolver 401"
-
-
 # ---------------------------------------------------------------------------
 # JTI TRACKING (REFRESH-JTI-TRACKING)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration
 async def test_old_access_token_revoked_after_refresh(client: AsyncClient, seed_data):
     """Después de hacer refresh, el access token anterior queda revocado."""
     # Login inicial
@@ -803,6 +817,7 @@ async def test_old_access_token_revoked_after_refresh(client: AsyncClient, seed_
     assert resp.status_code == 401, "El access token anterior debería estar revocado después del refresh"
 
 
+@pytest.mark.integration
 async def test_change_password_revokes_all_access_tokens(client: AsyncClient, seed_data):
     """Al cambiar contraseña, TODOS los access tokens activos del usuario se revocan."""
     # Crear 3 sesiones independientes
@@ -843,6 +858,7 @@ async def test_change_password_revokes_all_access_tokens(client: AsyncClient, se
     assert login.status_code == 200
 
 
+@pytest.mark.integration
 async def test_concurrent_refreshes_both_tracked(client: AsyncClient, seed_data):
     """Dos refresh feitos com o mesmo refresh token resultam em dois access tokens rastreados."""
     # Login inicial
@@ -894,6 +910,7 @@ async def test_concurrent_refreshes_both_tracked(client: AsyncClient, seed_data)
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration
 async def test_login_redis_error_returns_401_and_skips_service(
     client: AsyncClient, seed_data,
 ):
@@ -926,6 +943,7 @@ async def test_login_redis_error_returns_401_and_skips_service(
         mock_login.assert_not_called()
 
 
+@pytest.mark.integration
 async def test_login_redis_connection_error_also_returns_401(
     client: AsyncClient, seed_data,
 ):
@@ -956,6 +974,7 @@ async def test_login_redis_connection_error_also_returns_401(
         mock_login.assert_not_called()
 
 
+@pytest.mark.integration
 async def test_login_rate_limited_skips_service_call(
     client: AsyncClient, seed_data,
 ):
@@ -984,3 +1003,72 @@ async def test_login_rate_limited_skips_service_call(
         assert resp.status_code == 401
         assert resp.json()["detail"] == "Credenciales incorrectas"
         mock_login.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# API CONTRACTS (without the integration marker)
+# ---------------------------------------------------------------------------
+
+async def test_login_superadmin_ok(client: AsyncClient, seed_data):
+    """Login correcto devuelve 200 con access_token."""
+    resp = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "superadmin@soc360.test", "password": "SuperAdmin123!"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert "access_token" in body
+    assert body["token_type"] == "bearer"
+    assert isinstance(body["expires_in"], int)
+    assert body["expires_in"] > 0
+
+
+async def test_login_normalizes_email(client: AsyncClient, seed_data):
+    """El email con mayúsculas y espacios se normaliza antes de buscar."""
+    resp = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "  ADMIN@ALPHA.TEST  ", "password": "AdminAlpha123!"},
+    )
+    assert resp.status_code == 200
+
+
+async def test_refresh_no_cookie(client: AsyncClient, seed_data):
+    """Sin cookie de refresh devuelve 401."""
+    # Cliente limpio, sin login previo → sin cookie en el jar
+    resp = await client.post("/api/v1/auth/refresh")
+    assert resp.status_code == 401
+
+
+async def test_logout_no_auth(client: AsyncClient, seed_data):
+    """Logout sin token devuelve 401."""
+    resp = await client.post("/api/v1/auth/logout")
+    assert resp.status_code == 401
+
+
+async def test_change_password_wrong_current(
+    client: AsyncClient,
+    admin_a_headers: dict,
+    seed_data,
+):
+    """Contraseña actual incorrecta devuelve 400."""
+    resp = await client.post(
+        "/api/v1/auth/change-password",
+        json={
+            "current_password": "ContraseñaEquivocada999!",
+            "new_password": "NuevaContrasena456!",
+        },
+        headers=admin_a_headers,
+    )
+    assert resp.status_code == 400
+
+
+async def test_change_password_no_auth(client: AsyncClient, seed_data):
+    """Change-password sin token devuelve 401."""
+    resp = await client.post(
+        "/api/v1/auth/change-password",
+        json={
+            "current_password": "AdminAlpha123!",
+            "new_password": "NuevaContrasena456!",
+        },
+    )
+    assert resp.status_code == 401

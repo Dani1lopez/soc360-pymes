@@ -1,17 +1,21 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/**
- * Smoke E2E contra la API y el servidor de Vite reales (decisión D7 del estudio
- * F4). No arranca los servidores: en desarrollo suele haber ya uno en marcha, así
- * que se espera a que respondan en `E2E_BASE_URL` (por defecto el Vite de siempre).
- */
+const externalURL = process.env.E2E_BASE_URL;
+const baseURL = externalURL ?? "http://localhost:5173";
+const ci = Boolean(process.env.CI);
+
+// Playwright solo gestiona Vite. El recorrido con E2E_LOGIN sigue usando una API real.
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
   retries: 0,
-  reporter: [["list"]],
+  reporter: ci ? [["list"], ["html", { open: "never" }]] : [["list"]],
+  webServer:
+    externalURL === undefined
+      ? { command: "pnpm dev", url: baseURL, reuseExistingServer: !ci }
+      : undefined,
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
+    baseURL,
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

@@ -311,6 +311,11 @@
         "additionalProperties": false,
         "description": "Tenant-scoped dashboard metrics at the database clock time.",
         "properties": {
+          "actively_exploited_open": {
+            "default": 0,
+            "title": "Actively Exploited Open",
+            "type": "integer"
+          },
           "assets_monitored": {
             "title": "Assets Monitored",
             "type": "integer"
@@ -333,6 +338,18 @@
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "threat_intel_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threat Intel Updated At"
           },
           "trend_30d": {
             "items": {
@@ -2080,6 +2097,18 @@
             "title": "Offset",
             "type": "integer"
           },
+          "threat_intel_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threat Intel Updated At"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -2148,10 +2177,49 @@
             ],
             "title": "Description"
           },
+          "epss_percentile": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epss Percentile"
+          },
+          "epss_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epss Score"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "in_kev": {
+            "default": false,
+            "title": "In Kev",
+            "type": "boolean"
+          },
+          "kev_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kev Due Date"
           },
           "scan_id": {
             "format": "uuid",
@@ -4786,7 +4854,7 @@
     },
     "/api/v1/vulnerabilities/": {
       "get": {
-        "description": "List vulnerabilities visible to ``current_user``, newest first.\n\nWith ``scan_id`` the SAME scan resolution as POST runs first, so an\ninvisible or missing scan is 404 rather than an empty page.",
+        "description": "List vulnerabilities visible to ``current_user``, newest first or by priority.\n\nWith ``scan_id`` the SAME scan resolution as POST runs first, so an\ninvisible or missing scan is 404 rather than an empty page.",
         "operationId": "list_vulnerabilities_api_v1_vulnerabilities__get",
         "parameters": [
           {
@@ -4891,6 +4959,20 @@
               ],
               "description": "Case-insensitive substring search; blank values are ignored.",
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "recent",
+              "enum": [
+                "recent",
+                "priority"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           }
         ],

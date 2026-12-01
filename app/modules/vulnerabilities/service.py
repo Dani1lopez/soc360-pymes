@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +29,7 @@ from app.event_schemas import (
     VulnerabilityUpdatedEvent,
 )
 from app.modules.audit.service import AuditActor, record_audit_event
+from app.modules.threat_intel.models import EpssScore, KevEntry
 from app.modules.vulnerabilities.models import Vulnerability
 from app.modules.vulnerabilities.schemas import VulnerabilityCreate, VulnerabilityUpdate
 
@@ -190,6 +191,38 @@ async def create_vulnerability(
     return vulnerability
 
 
+def _attach_threat_intel(
+    vuln: Vulnerability,
+    epss_score: Any,
+    epss_percentile: Any,
+    in_kev: bool,
+    kev_due_date: Any,
+) -> Vulnerability:
+    setattr(vuln, "_epss_score", epss_score)
+    setattr(vuln, "_epss_percentile", epss_percentile)
+    setattr(vuln, "_in_kev", bool(in_kev))
+    setattr(vuln, "_kev_due_date", kev_due_date)
+    return vuln
+
+
+def _threat_intel_select():
+    norm_cve = func.upper(func.trim(Vulnerability.cve_id))
+    return (
+        select(
+            Vulnerability,
+            EpssScore.score,
+            EpssScore.percentile,
+            KevEntry.cve_id.is_not(None),
+            KevEntry.due_date,
+        )
+        .outerjoin(
+            KevEntry,
+            and_(norm_cve == KevEntry.cve_id, KevEntry.is_active.is_(True)),
+        )
+        .outerjoin(EpssScore, norm_cve == EpssScore.cve_id)
+    )
+
+
 async def get_vulnerability(
     vulnerability_id: uuid.UUID,
     tenant_id: uuid.UUID | None,
@@ -203,6 +236,16 @@ async def get_vulnerability(
     database RLS policy is a second layer, not a substitute); ``None`` is the
     deliberately global superadmin path and adds no predicate.
     """
+    if isinstance(db, AsyncSession):
+        stmt = _add_tenant_predicate(
+            _threat_intel_select().where(Vulnerability.id == vulnerability_id),
+            tenant_id,
+        )
+        row = (await db.execute(stmt)).one_or_none()
+        if row is None:
+            return None
+        return _attach_threat_intel(row[0], row[1], row[2], row[3], row[4])
+
     stmt = _add_tenant_predicate(
         select(Vulnerability).where(Vulnerability.id == vulnerability_id), tenant_id
     )
@@ -220,18 +263,13 @@ async def list_vulnerabilities(
     status: VulnerabilityStatus | None = None,
     severity: VulnerabilitySeverity | None = None,
     q: str | None = None,
+    sort: Literal["recent", "priority"] = "recent",
 ) -> tuple[Sequence[Vulnerability], int]:
-    """Return ``(items, total)`` ordered by ``created_at DESC, id DESC``.
+    """Return ``(items, total)`` ordered by ``created_at DESC, id DESC`` or ``priority``.
 
     Ordering guarantee: the count query runs first, then the items query with
-    a deterministic ``created_at DESC, id DESC`` order plus offset/limit.
-    Tenant-scoping rule: ``Vulnerability.tenant_id == tenant_id`` is added to
-    both queries when ``tenant_id`` is not None; ``None`` is the superadmin
-    path. Optional scan, status, and severity filters apply to both queries.
-    ``q`` keeps rows whose title or CVE contains it (case-insensitive,
-    literal match); blank text applies no filter.
+    a deterministic order plus offset/limit.
     """
-    base_stmt = _add_tenant_predicate(select(Vulnerability), tenant_id)
     count_stmt = _add_tenant_predicate(
         select(func.count()).select_from(Vulnerability),
         tenant_id,
@@ -253,11 +291,30 @@ async def list_vulnerabilities(
             )
         )
 
-    base_stmt = base_stmt.where(*filters)
     count_stmt = count_stmt.where(*filters)
-
     total = (await db.execute(count_stmt)).scalar_one()
 
+    if isinstance(db, AsyncSession):
+        joined_stmt = _add_tenant_predicate(_threat_intel_select(), tenant_id).where(
+            *filters
+        )
+        if sort == "priority":
+            joined_stmt = joined_stmt.order_by(
+                case((KevEntry.cve_id.is_not(None), 1), else_=0).desc(),
+                EpssScore.score.desc().nullslast(),
+                Vulnerability.cvss_score.desc().nullslast(),
+                Vulnerability.created_at.desc(),
+                Vulnerability.id.desc(),
+            )
+        else:
+            joined_stmt = joined_stmt.order_by(
+                Vulnerability.created_at.desc(), Vulnerability.id.desc()
+            )
+        rows = (await db.execute(joined_stmt.offset(offset).limit(limit))).all()
+        items = [_attach_threat_intel(r[0], r[1], r[2], r[3], r[4]) for r in rows]
+        return items, int(total or 0)
+
+    base_stmt = _add_tenant_predicate(select(Vulnerability), tenant_id).where(*filters)
     items_stmt = (
         base_stmt.order_by(Vulnerability.created_at.desc(), Vulnerability.id.desc())
         .offset(offset)

@@ -12,6 +12,12 @@ const BASE = "/api/v1/vulnerabilities";
 /** Tamaño de página de la tabla (el backend admite de 1 a 200). */
 export const VULNERABILITIES_PAGE_SIZE = 20;
 
+export type VulnerabilitySort = "recent" | "priority";
+
+export type VulnerabilityListWithIntel = VulnerabilityList & {
+  threat_intel_updated_at?: string | null;
+};
+
 /**
  * Página de hallazgos filtrada en el servidor por escaneo, estado, severidad y
  * texto (`q` busca en título y CVE).
@@ -23,19 +29,22 @@ export function listVulnerabilities({
   status,
   severity,
   q,
+  sort,
 }: VulnerabilityListFilters & {
   offset: number;
   limit?: number;
   scanId?: string | null;
   q?: string;
-}): Promise<VulnerabilityList> {
+  sort?: VulnerabilitySort;
+}): Promise<VulnerabilityListWithIntel> {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (scanId) query.set("scan_id", scanId);
   if (status) query.set("status", status);
   if (severity) query.set("severity", severity);
   const search = q?.trim();
   if (search) query.set("q", search);
-  return apiFetch<VulnerabilityList>(`${BASE}/?${query.toString()}`);
+  if (sort === "priority") query.set("sort", sort);
+  return apiFetch<VulnerabilityListWithIntel>(`${BASE}/?${query.toString()}`);
 }
 
 export function fetchVulnerability(id: string): Promise<VulnerabilityResponse> {

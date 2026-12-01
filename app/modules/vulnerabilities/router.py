@@ -30,10 +30,11 @@ Tenant rules:
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.search import SearchQuery
 from app.dependencies import DBWithTenantDep
@@ -41,6 +42,7 @@ from app.dependencies.auth import require_any_role
 from app.dependencies.event_deps import get_event_bus
 from app.event_bus import EventBus
 from app.modules.scans.models import Scan
+from app.modules.threat_intel.service import get_threat_intel_last_updated
 from app.modules.users.models import User
 from app.modules.vulnerabilities import service
 from app.modules.vulnerabilities.schemas import (
@@ -165,8 +167,9 @@ async def list_vulnerabilities(
     status: VulnerabilityStatus | None = Query(None),
     severity: VulnerabilitySeverity | None = Query(None),
     q: SearchQuery = None,
+    sort: Literal["recent", "priority"] = Query("recent"),
 ) -> VulnerabilityListResponse:
-    """List vulnerabilities visible to ``current_user``, newest first.
+    """List vulnerabilities visible to ``current_user``, newest first or by priority.
 
     With ``scan_id`` the SAME scan resolution as POST runs first, so an
     invisible or missing scan is 404 rather than an empty page.
@@ -183,12 +186,19 @@ async def list_vulnerabilities(
         status=status,
         severity=severity,
         q=q,
+        sort=sort,
+    )
+    threat_intel_updated_at = (
+        await get_threat_intel_last_updated(db)
+        if isinstance(db, AsyncSession)
+        else None
     )
     return VulnerabilityListResponse(
         items=[VulnerabilityResponse.from_orm_instance(v) for v in items],
         total=total,
         limit=limit,
         offset=offset,
+        threat_intel_updated_at=threat_intel_updated_at,
     )
 
 

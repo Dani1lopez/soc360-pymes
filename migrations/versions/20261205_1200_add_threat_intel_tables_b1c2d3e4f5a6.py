@@ -71,9 +71,22 @@ def upgrade() -> None:
 
     op.create_index("ix_vulnerabilities_cve_id", "vulnerabilities", ["cve_id"])
 
-    # Global catalogs: workers running as soc360_app upsert via SELECT/INSERT/UPDATE;
-    # DELETE is revoked so removed KEV entries are soft-marked (is_active=false).
+    # Global catalogs (no tenant_id): enable + force RLS with explicit global
+    # policies so every public table satisfies the DB-wide FORCE RLS invariant,
+    # while revoking DELETE so removed KEV entries are soft-marked (is_active=false).
     for table in ("kev_entries", "epss_scores", "threat_intel_sync"):
+        op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+        op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+        op.execute(
+            f"CREATE POLICY rls_{table}_select ON {table} FOR SELECT USING (true)"
+        )
+        op.execute(
+            f"CREATE POLICY rls_{table}_insert ON {table} FOR INSERT WITH CHECK (true)"
+        )
+        op.execute(
+            f"CREATE POLICY rls_{table}_update ON {table} FOR UPDATE "
+            "USING (true) WITH CHECK (true)"
+        )
         op.execute(f"REVOKE DELETE ON {table} FROM PUBLIC")
         op.execute(f"REVOKE DELETE ON {table} FROM soc360_app")
         op.execute(f"GRANT SELECT, INSERT, UPDATE ON {table} TO soc360_app")

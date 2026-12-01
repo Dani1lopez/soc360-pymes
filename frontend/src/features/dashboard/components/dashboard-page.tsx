@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Activity, CheckCircle2, RefreshCw, Server } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw, Server } from "lucide-react";
 import { AsyncSection } from "@/components/async-section";
 import { MetricCard } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
@@ -88,6 +88,16 @@ export function DashboardPage() {
                   value={formatRatio(summary.scan_success_30d.ratio)}
                   hint={`${summary.scan_success_30d.completed} correctos · ${summary.scan_success_30d.failed} fallidos`}
                   icon={<CheckCircle2 aria-hidden="true" className="size-4" />}
+                />
+                <MetricCard
+                  label="Explotadas activamente abiertas"
+                  value={summary.actively_exploited_open ?? 0}
+                  hint={
+                    summary.threat_intel_updated_at
+                      ? "Hallazgos abiertos en el catálogo CISA KEV"
+                      : "Sin datos de explotación todavía"
+                  }
+                  icon={<AlertTriangle aria-hidden="true" className="size-4" />}
                 />
               </div>
             </div>

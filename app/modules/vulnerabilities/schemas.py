@@ -15,7 +15,7 @@ contract:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -115,10 +115,16 @@ class VulnerabilityResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None
+    epss_score: float | None = None
+    epss_percentile: float | None = None
+    in_kev: bool = False
+    kev_due_date: date | None = None
 
     @classmethod
     def from_orm_instance(cls, vulnerability: Vulnerability) -> VulnerabilityResponse:
         """Build a :class:`VulnerabilityResponse` from an ORM :class:`Vulnerability`."""
+        epss_score_raw = getattr(vulnerability, "_epss_score", None)
+        epss_pct_raw = getattr(vulnerability, "_epss_percentile", None)
         data: dict[str, Any] = {
             "id": vulnerability.id,
             "tenant_id": vulnerability.tenant_id,
@@ -137,6 +143,10 @@ class VulnerabilityResponse(BaseModel):
             "created_at": vulnerability.created_at,
             "updated_at": vulnerability.updated_at,
             "closed_at": vulnerability.closed_at,
+            "epss_score": float(epss_score_raw) if epss_score_raw is not None else None,
+            "epss_percentile": float(epss_pct_raw) if epss_pct_raw is not None else None,
+            "in_kev": bool(getattr(vulnerability, "_in_kev", False)),
+            "kev_due_date": getattr(vulnerability, "_kev_due_date", None),
         }
         return cls.model_validate(data)
 
@@ -151,3 +161,4 @@ class VulnerabilityListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+    threat_intel_updated_at: datetime | None = None

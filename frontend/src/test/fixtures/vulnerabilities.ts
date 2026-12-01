@@ -22,6 +22,10 @@ export function makeVulnerability(
     vulnerability_metadata: { endpoint: "/search" },
     created_at: "2026-10-09T07:00:00Z",
     updated_at: "2026-10-09T07:05:00Z",
+    in_kev: false,
+    epss_score: null,
+    epss_percentile: null,
+    kev_due_date: null,
     ...overrides,
   };
 }

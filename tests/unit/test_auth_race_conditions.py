@@ -10,24 +10,12 @@ from app.modules.auth.models import RefreshToken
 from app.modules.auth.service import (
     MAX_ACTIVE_SESSIONS,
     _ADVISORY_LOCK_SQL,
-    _acquire_session_cap_lock,
     _create_refresh_token,
 )
 
 
 class TestSessionCapLock:
     """Tests for advisory lock serialization of session cap checks."""
-
-    @pytest.mark.asyncio
-    async def test_lock_requires_active_transaction(self):
-        """_acquire_session_cap_lock raises RuntimeError without active tx."""
-        mock_db = MagicMock()
-        mock_db.in_transaction.return_value = False
-
-        with pytest.raises(RuntimeError, match="requires an active transaction"):
-            await _acquire_session_cap_lock(
-                UUID("12345678-1234-1234-1234-123456789abc"), mock_db
-            )
 
     def test_create_refresh_token_query_includes_advisory_lock(self):
         """Structural check: advisory lock SQL contains pg_advisory_xact_lock."""

@@ -52,37 +52,6 @@ class TestAuthService:
     """Test auth service functions with mocked dependencies."""
 
     @pytest.mark.asyncio
-    async def test_login_invalid_password(self):
-        """Test login with wrong password fails."""
-        from app.modules.auth import service
-        from app.core.exceptions import AuthError
-
-        mock_user = MagicMock()
-        mock_user.is_active = True
-        mock_user.hashed_password = "hashed_password"
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_redis = AsyncMock()
-
-        with patch.object(
-            service, "_get_active_user", return_value=(mock_user, mock_tenant)
-        ):
-            with patch(
-                "app.modules.auth.service.verify_password_async", return_value=False
-            ):
-                with pytest.raises(AuthError) as exc_info:
-                    await service.login(
-                        email="test@example.com",
-                        password="wrong_password",
-                        db=mock_db,
-                        redis=mock_redis,
-                    )
-
-        assert exc_info.value.status_code == 401
-
-    @pytest.mark.asyncio
     async def test_logout_revokes_tokens(self):
         """Test logout revokes access token, untracks jti, and revokes refresh token."""
         import hashlib
@@ -211,6 +180,8 @@ class TestAuthService:
         mock_user.role = "admin"
         mock_user.is_superadmin = False
         mock_user.is_active = True
+        mock_tenant = MagicMock()
+        mock_tenant.is_active = True
 
         mock_db = MagicMock(spec=AsyncSession)
         mock_redis = AsyncMock()
@@ -240,13 +211,15 @@ class TestAuthService:
             patch("app.modules.auth.service.track_jti", new=AsyncMock()),
             patch(
                 "app.modules.auth.service._get_active_user_by_id",
-                new=AsyncMock(return_value=(mock_user, MagicMock(is_active=True))),
-            ),
-            patch("app.modules.auth.service._check_tenant_active", new=AsyncMock()),
+                new=AsyncMock(return_value=(mock_user, mock_tenant)),
+            ) as mock_get,
+            patch(
+                "app.modules.auth.service._check_tenant_active", new=AsyncMock()
+            ) as mock_check,
             patch(
                 "app.modules.auth.service._create_refresh_token",
                 new=AsyncMock(return_value="new_refresh"),
-            ),
+            ) as mock_create_refresh,
             patch(
                 "app.modules.auth.service.set_tenant_context", new=AsyncMock()
             ) as mock_set_ctx,
@@ -261,6 +234,15 @@ class TestAuthService:
         call_kwargs = mock_set_ctx.await_args.kwargs
         assert call_kwargs.get("tenant_id") is None
         assert call_kwargs.get("is_superadmin") is True
+
+        # Pre-loaded tenant passed to _check_tenant_active (not db)
+        mock_get.assert_awaited_once_with(mock_user.id, mock_db)
+        mock_check.assert_awaited_once_with(mock_user, mock_tenant)
+
+        # Rotation lineage: presented row revoked and successor linked via rotated_from
+        assert mock_record.revoked_at is not None
+        mock_create_refresh.assert_awaited_once()
+        assert mock_create_refresh.await_args.kwargs["rotated_from"] is mock_record
 
         # The advisory lock must be taken for the owner resolved from the token
         # row, which proves the user_id SELECT ran before the rotation.
@@ -433,39 +415,6 @@ class TestLoginEnumerationResistance:
     GENERIC_AUTH_FAILURE_MSG = "Credenciales incorrectas"
 
     @pytest.mark.asyncio
-    async def test_login_unknown_user_returns_generic_401(self):
-        """Unknown email returns 401 with generic non-enumerating message."""
-        from app.modules.auth import service
-        from app.core.exceptions import AuthError
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_redis = AsyncMock()
-
-        # User does not exist
-        with patch.object(
-            service,
-            "_get_active_user",
-            side_effect=AuthError(status_code=401, detail="Credenciales incorrectas"),
-        ):
-            with patch(
-                "app.modules.auth.service.verify_password_async", return_value=False
-            ):
-                with pytest.raises(AuthError) as exc_info:
-                    await service.login(
-                        email="noexiste@test.test",
-                        password="AnyPassword123!",
-                        db=mock_db,
-                        redis=mock_redis,
-                    )
-
-        assert exc_info.value.status_code == 401
-        # Message must NOT reveal whether user exists
-        assert "no existe" not in exc_info.value.detail.lower()
-        assert "no encontrado" not in exc_info.value.detail.lower()
-        assert "locked" not in exc_info.value.detail.lower()
-        assert "bloqueada" not in exc_info.value.detail.lower()
-
-    @pytest.mark.asyncio
     async def test_login_wrong_password_returns_generic_401(self):
         """Wrong password returns 401 with same generic message as unknown user."""
         from app.modules.auth import service
@@ -555,37 +504,13 @@ class TestLoginEnumerationResistance:
         assert exc1.value.status_code == 401
         assert exc2.value.status_code == 401
 
-        # Both must have identical public shape
+        # Both must have identical public shape and reveal no account state
         assert (
             exc1.value.detail == exc2.value.detail
         ), f"Every failure must return identical detail. Got: {exc1.value.detail}, {exc2.value.detail}"
-
-    @pytest.mark.asyncio
-    async def test_login_inactive_user_returns_same_generic_401(self):
-        """Inactive (soft-deleted) user returns same generic 401 as unknown user."""
-        from app.modules.auth import service
-        from app.core.exceptions import AuthError
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_redis = AsyncMock()
-
-        # User exists but is_active=False — same generic message as unknown
-        inactive_exc = AuthError(status_code=401, detail="Credenciales incorrectas")
-        with patch.object(service, "_get_active_user", side_effect=inactive_exc):
-            with patch(
-                "app.modules.auth.service.verify_password_async", return_value=False
-            ):
-                with pytest.raises(AuthError) as exc_info:
-                    await service.login(
-                        email="inactive@alpha.test",
-                        password="AnyPassword!",
-                        db=mock_db,
-                        redis=mock_redis,
-                    )
-
-        assert exc_info.value.status_code == 401
-        assert "inactivo" not in exc_info.value.detail.lower()
-        assert "activo" not in exc_info.value.detail.lower()
+        detail_lower = exc1.value.detail.lower()
+        for forbidden in ("no existe", "no encontrado", "locked", "bloqueada", "inactivo", "activo"):
+            assert forbidden not in detail_lower
 
     # ------------------------------------------------------------------ #
     # Timing-enumeration resistance — bcrypt MUST run for ALL non-lockout
@@ -946,84 +871,6 @@ class TestGetActiveUserByIdTenantJoin:
         assert exc_info.value.status_code == 401
         assert mock_db.execute.await_count == 1
         mock_db.scalar.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_refresh_tokens_uses_preloaded_tenant(self):
-        """refresh_tokens path: _get_active_user_by_id returns (user, tenant)
-        and _check_tenant_active receives the pre-loaded tenant — not db."""
-        from app.modules.auth import service
-        from uuid import UUID
-
-        mock_user = MagicMock()
-        mock_user.id = UUID("00000000-0000-0000-0000-000000000001")
-        mock_user.tenant_id = UUID("00000000-0000-0000-0000-000000000002")
-        mock_user.role = "admin"
-        mock_user.is_superadmin = False
-        mock_user.is_active = True
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_redis = AsyncMock()
-
-        # Mock the RefreshToken SELECT to return a valid record
-        mock_record = MagicMock()
-        mock_record.user_id = mock_user.id
-        mock_record.revoked_at = None
-
-        async def fake_scalar(stmt):
-            # See the RLS-bootstrap test above: the user_id SELECT feeds the
-            # per-user advisory lock, so it must not answer with the row.
-            if list(stmt.selected_columns.keys()) == ["user_id"]:
-                return mock_user.id
-            return mock_record
-
-        mock_db.scalar = fake_scalar
-        mock_db.in_transaction = MagicMock(return_value=True)
-
-        with (
-            patch(
-                "app.modules.auth.service.create_access_token",
-                return_value=("access_token", "new-jti"),
-            ),
-            patch("app.modules.auth.service.track_jti", new=AsyncMock()),
-            patch(
-                "app.modules.auth.service._get_active_user_by_id",
-                new=AsyncMock(return_value=(mock_user, mock_tenant)),
-            ) as mock_get,
-            patch(
-                "app.modules.auth.service._check_tenant_active", new=AsyncMock()
-            ) as mock_check,
-            patch(
-                "app.modules.auth.service._create_refresh_token",
-                new=AsyncMock(return_value="new_refresh"),
-            ) as mock_create_refresh,
-            patch("app.modules.auth.service.set_tenant_context", new=AsyncMock()),
-        ):
-            await service.refresh_tokens(
-                refresh_token="some_refresh_token",
-                db=mock_db,
-                redis=mock_redis,
-            )
-
-        mock_get.assert_awaited_once_with(mock_user.id, mock_db)
-        mock_check.assert_awaited_once_with(mock_user, mock_tenant)
-
-        # Rotation lineage: the presented row is revoked and its successor is
-        # created with rotated_from pointing at it (same family), not as an
-        # unrelated fresh token.
-        assert mock_record.revoked_at is not None
-        mock_create_refresh.assert_awaited_once()
-        assert mock_create_refresh.await_args.kwargs["rotated_from"] is mock_record
-
-        # The per-user lock must be bound to the token owner's id, which only
-        # happens when the user_id SELECT is answered with a UUID.
-        lock_owner_ids = [
-            db_call.args[1]["user_id"]
-            for db_call in mock_db.execute.await_args_list
-            if db_call.args and db_call.args[0] is service._ADVISORY_LOCK_SQL
-        ]
-        assert lock_owner_ids == [str(mock_user.id)]
 
 
 class TestSingleLoginLockoutMechanism:

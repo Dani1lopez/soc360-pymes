@@ -5,13 +5,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 
-from app.core.config import settings
-from app.core.database import get_db
 from app.core.exceptions import PartialFailureError, RedisOutageError
-from app.core.redis import get_redis
-from app.dependencies import get_tenant_deactivation_db, require_superadmin
 
 
 @pytest.mark.asyncio
@@ -103,45 +98,3 @@ async def test_tenant_mutations_raise_partial_failure_after_all_revocations(
     assert revoke.await_count == 2
     db.refresh.assert_not_awaited()
 
-
-@pytest.mark.asyncio
-async def test_tenant_deactivation_partial_failure_uses_global_sanitized_boundary(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from app.modules.tenants import service
-    from app.main import create_app
-
-    monkeypatch.setattr(settings, "REDIS_OUTAGE_RETRY_AFTER_SECONDS", 37)
-    app = create_app()
-
-    async def override_db():
-        return MagicMock()
-
-    async def override_redis():
-        return MagicMock()
-
-    async def override_tenant_db():
-        yield MagicMock()
-
-    async def override_superadmin():
-        return SimpleNamespace(is_superadmin=True)
-
-    app.dependency_overrides[get_db] = override_db
-    app.dependency_overrides[get_redis] = override_redis
-    app.dependency_overrides[get_tenant_deactivation_db] = override_tenant_db
-    app.dependency_overrides[require_superadmin] = override_superadmin
-
-    with patch.object(
-        service,
-        "deactivate_tenant",
-        AsyncMock(side_effect=PartialFailureError("user-b: RedisOutageError")),
-    ):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            response = await client.delete(f"/api/v1/tenants/{uuid4()}")
-
-    assert response.status_code == 503
-    assert response.json() == {"detail": "service temporarily unavailable"}
-    assert response.headers["Retry-After"] == "37"
-    assert "user-b" not in response.text

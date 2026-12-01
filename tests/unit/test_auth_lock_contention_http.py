@@ -7,14 +7,12 @@ from uuid import uuid4
 
 import pytest
 from fakeredis.aioredis import FakeRedis
-from fastapi.responses import JSONResponse
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 
 from app.core import metrics
 from app.core.config import settings
 from app.core.dist_lock import build_lock_key
-from app.core.exceptions import TemporaryUnavailableError
 from app.core.outage import _FLOW_ID_AUTH_POST_CREDENTIAL_USER_DEACTIVATE_LOCK
 from app.core.redis import get_redis
 from app.dependencies import (
@@ -81,16 +79,6 @@ async def test_auth_lock_contention_returns_503_and_emits_telemetry(
     app.dependency_overrides[get_db_with_tenant] = override_db
     app.dependency_overrides[get_redis] = override_redis
 
-    async def temporary_unavailable_handler(request, exc):
-        return JSONResponse(
-            status_code=503,
-            content={"detail": "service temporarily unavailable"},
-        )
-
-    # PR5b owns the lock flow; keep the coordination response local until the
-    # dedicated HTTP handler change lands.
-    app.add_exception_handler(TemporaryUnavailableError, temporary_unavailable_handler)
-
     monkeypatch.setattr(settings, "LOCK_KEY_SECRET", SecretStr("http test secret"))
     monkeypatch.setattr("app.core.dist_lock.random.uniform", lambda _low, _high: 0.01)
 
@@ -131,6 +119,10 @@ async def test_auth_lock_contention_returns_503_and_emits_telemetry(
         await redis.aclose()
 
     assert response.status_code == 503
+    assert response.json() == {"detail": "service temporarily unavailable"}
+    assert response.headers["Retry-After"] == str(
+        settings.LOCK_DEFAULT_RETRY_AFTER_SECONDS
+    )
     assert contention._value.get() > contention_before
     assert (
         _histogram_sample(

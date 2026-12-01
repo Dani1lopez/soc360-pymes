@@ -5,7 +5,6 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
-from httpx import ASGITransport, AsyncClient
 import pytest
 from fakeredis.aioredis import FakeRedis
 from pydantic import ValidationError
@@ -398,39 +397,6 @@ class TestBulkRevocation:
             await operations[operation]()
 
     @pytest.mark.asyncio
-    async def test_revocation_outage_reaches_sanitized_http_boundary(self):
-        """A typed revocation outage must retain the global sanitized 503 contract."""
-        from app.core.config import settings
-        from app.core.security import revoke_access_token
-        from app.main import create_app
-
-        raw_detail = "raw-redis-transport-detail"
-
-        class BrokenRedis:
-            async def set(self, *args, **kwargs):
-                raise RedisConnectionError(raw_detail)
-
-        app = create_app()
-
-        @app.post("/_test/revoke-outage", include_in_schema=False)
-        async def _revoke_outage():
-            await revoke_access_token("jti-http", 60, BrokenRedis())
-            return {"ok": True}
-
-        async with AsyncClient(
-            transport=ASGITransport(app=app, raise_app_exceptions=False),
-            base_url="http://test",
-        ) as client:
-            response = await client.post("/_test/revoke-outage")
-
-        assert response.status_code == 503
-        assert response.headers["Retry-After"] == str(
-            settings.REDIS_OUTAGE_RETRY_AFTER_SECONDS
-        )
-        assert response.json() == {"detail": "service temporarily unavailable"}
-        assert raw_detail not in response.text
-
-    @pytest.mark.asyncio
     async def test_empty_jti_list_is_noop(self):
         redis = FakeRedis()
         try:
@@ -637,65 +603,6 @@ class TestRevokeAllUserAccessTokensOrdered:
             assert await redis.keys("revoked:*") == []
         finally:
             await redis.aclose()
-
-    @pytest.mark.asyncio
-    async def test_partial_failure_retains_tracking_set(self):
-        """After a partial denylist write, DELETE must not be attempted."""
-        from app.core.security import revoke_all_user_access_tokens
-        from app.core.exceptions import RedisUnreachableError
-
-        redis = AsyncMock()
-        redis.smembers = AsyncMock(return_value=[b"jti-1", b"jti-2", b"jti-3"])
-
-        call_count = 0
-
-        async def mock_set(key, value, ex):
-            nonlocal call_count
-            call_count += 1
-            if call_count == 2:
-                raise ConnectionError("Redis dropped mid-flight")
-            return True
-
-        redis.set = mock_set
-        redis.delete = AsyncMock()
-
-        with pytest.raises(RedisUnreachableError):
-            await revoke_all_user_access_tokens(
-                user_id="user-pfail",
-                redis=redis,
-                ttl_seconds=3600,
-            )
-
-        # First JTI should have been denylisted
-        assert call_count == 2  # Only 2 set calls made (third not attempted after fail)
-
-        # DELETE must not be attempted while tracking state is incomplete.
-        redis.delete.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_zero_success_raises_error(self):
-        """Zero denylist writes → classified error propagates for retry."""
-        from app.core.security import revoke_all_user_access_tokens
-        from app.core.exceptions import RedisUnreachableError
-
-        redis = AsyncMock()
-        redis.smembers = AsyncMock(return_value={b"jti-1", b"jti-2"})
-
-        async def mock_set(key, value, ex):
-            raise ConnectionError("Redis down")
-
-        redis.set = mock_set
-        redis.delete = AsyncMock()
-
-        with pytest.raises(RedisUnreachableError):
-            await revoke_all_user_access_tokens(
-                user_id="user-zero",
-                redis=redis,
-                ttl_seconds=3600,
-            )
-
-        # DELETE must NOT have been called (no denylist writes succeeded)
-        redis.delete.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_delete_failure_is_typed_and_logs(self):

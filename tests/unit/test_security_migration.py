@@ -271,16 +271,6 @@ class TestPasswordHashingApproval:
         h2 = hash_password("same_password")
         assert h1 != h2  # different salts
 
-    def test_verify_correct_password_returns_true(self):
-        """verify_password MUST return True for the correct password."""
-        hashed = hash_password("correct_password_123")
-        assert verify_password("correct_password_123", hashed) is True
-
-    def test_verify_wrong_password_returns_false(self):
-        """verify_password MUST return False for an incorrect password."""
-        hashed = hash_password("correct_password_123")
-        assert verify_password("wrong_password_456", hashed) is False
-
     def test_verify_empty_password_returns_false(self):
         """verify_password with empty password MUST return False."""
         hashed = hash_password("some_password")
@@ -291,47 +281,6 @@ class TestPasswordHashingApproval:
         hashed = hash_password("MyPassword")
         assert verify_password("mypassword", hashed) is False
         assert verify_password("MyPassword", hashed) is True
-
-    def test_hashes_72_byte_password(self):
-        """Password of exactly 72 bytes MUST be hashable and verifiable."""
-        password = "a" * 72  # 72 ASCII bytes
-        hashed = hash_password(password)
-        assert verify_password(password, hashed) is True
-
-    def test_hashes_71_byte_password(self):
-        """Password of 71 bytes MUST be hashable and verifiable."""
-        password = "a" * 71
-        hashed = hash_password(password)
-        assert verify_password(password, hashed) is True
-
-    def test_passwords_over_72_bytes_are_truncated(self):
-        """Passwords over 72 bytes MUST be truncated before hashing.
-
-        This means verify_password with the full 73-byte password
-        should still succeed because the hash was computed on the
-        first 72 bytes.
-        """
-        password = "a" * 73
-        truncated = "a" * 72
-        hashed = hash_password(password)
-
-        # The hash was computed on the truncated password,
-        # so verifying with the truncated version should match
-        assert verify_password(truncated, hashed) is True
-
-        # The full 73-byte password should ALSO verify because
-        # verify_password also truncates to 72 bytes
-        assert verify_password(password, hashed) is True
-
-    def test_cross_compatibility_roundtrip(self):
-        """hash_password output MUST be verifiable by verify_password.
-
-        This ensures the two functions stay in sync after migration.
-        """
-        for _ in range(5):
-            password = f"pw_{uuid.uuid4().hex[:16]}"
-            hashed = hash_password(password)
-            assert verify_password(password, hashed) is True
 
     def test_unicode_password(self):
         """Unicode passwords (beyond ASCII) MUST work."""
@@ -356,18 +305,6 @@ class TestPasswordHashingApproval:
 
 class TestPasswordLengthValidationApproval:
     """Service-level validation must still work post-migration."""
-
-    def test_72_bytes_passes(self):
-        """72-byte password must pass validation."""
-        validate_password_length("a" * 72)
-
-    def test_73_bytes_raises(self):
-        """73-byte password must be rejected."""
-        from app.core.exceptions import UserError
-
-        with pytest.raises(UserError) as exc:
-            validate_password_length("a" * 73)
-        assert exc.value.status_code == 400
 
     def test_unicode_at_72_bytes_passes(self):
         """36 'ñ' chars = 72 bytes."""

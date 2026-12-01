@@ -43,7 +43,11 @@ export function InspectionStage({ animate, frame, onFrame, onStaticFallback }: P
     import("../lib/office-scene")
       .then(({ createOfficeScene }) => {
         if (disposed) return;
-        dispose = createOfficeScene(container, { onFrame, pins: pinRefs.current }).dispose;
+        dispose = createOfficeScene(container, {
+          onFrame,
+          onError: onStaticFallback,
+          pins: pinRefs.current,
+        }).dispose;
         setLive(true);
       })
       .catch(onStaticFallback);

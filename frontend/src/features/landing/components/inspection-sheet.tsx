@@ -8,9 +8,9 @@ export function InspectionSheet({ frame }: { frame: InspectionFrame }) {
   return (
     <section className="lp-sheet" aria-labelledby="sheet-title">
       <header className="lp-sheet-head">
-        <h2 id="sheet-title" className="lp-sheet-title">
+        <p id="sheet-title" className="lp-sheet-title">
           Hoja de revisión
-        </h2>
+        </p>
         <dl className="lp-sheet-meta">
           <div>
             <dt>Empresa</dt>

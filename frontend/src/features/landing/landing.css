@@ -107,8 +107,17 @@
 .lp-footer a:hover {
   border-bottom-color: currentColor;
 }
+.lp-brand,
+.lp-text-link {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
 .lp-nav-login {
-  padding: 0.45rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
   border: 1px solid var(--lp-ink);
   color: inherit;
   font-family: var(--lp-mono);
@@ -221,21 +230,30 @@
   gap: 0.25rem;
 }
 .lp-rail-step {
+  position: relative;
   display: grid;
   grid-template-columns: 2.25rem 1fr;
   align-items: baseline;
-  padding: 0.55rem 0.5rem;
+  padding: 0.55rem 0;
   color: var(--lp-ink-soft);
-  border-left: 3px solid transparent;
-  transition:
-    color 200ms ease-out,
-    border-color 200ms ease-out,
-    background-color 200ms ease-out;
+  transition: color 200ms ease-out;
+}
+.lp-rail-step::before {
+  content: "";
+  position: absolute;
+  left: -0.75rem;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  width: 3px;
+  background: var(--lp-ink);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
 }
 .lp-rail-step[aria-current="step"] {
   color: var(--lp-ink);
-  border-left-color: var(--lp-ink);
-  background: var(--lp-paper-top);
+}
+.lp-rail-step[aria-current="step"]::before {
+  opacity: 1;
 }
 .lp-rail-number {
   font-family: var(--lp-mono);
@@ -248,6 +266,8 @@
 }
 
 .lp-stage {
+  grid-row: 1;
+  grid-column: 2;
   position: relative;
   min-height: 26rem;
   overflow: hidden;
@@ -464,6 +484,29 @@
   font-size: 0.68rem;
 }
 
+.lp-motion-toggle {
+  position: relative;
+  z-index: 1;
+  grid-row: 1;
+  grid-column: 2;
+  align-self: end;
+  justify-self: start;
+  margin: 0 0 0.25rem 1rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--lp-ink-soft);
+  font-family: var(--lp-mono);
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.lp-motion-toggle:hover {
+  color: var(--lp-ink);
+}
+
 /* ---------- Sections ---------- */
 .lp-section {
   padding: clamp(3rem, 7vw, 6rem) var(--lp-gutter);
@@ -519,7 +562,7 @@
 }
 .lp-station-title {
   margin: 0.5rem 0 0.6rem;
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 720;
   font-stretch: 85%;
 }
@@ -635,7 +678,7 @@
 .lp-plan-number {
   display: block;
   color: var(--lp-ink);
-  font-size: clamp(2.25rem, 4vw, 3.25rem);
+  font-size: clamp(1.75rem, 3vw, 2.4rem);
   font-weight: 760;
   font-stretch: 75%;
   line-height: 1;
@@ -644,26 +687,31 @@
 
 .lp-closing {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.75rem;
   padding: clamp(3rem, 7vw, 5.5rem) var(--lp-gutter);
   padding-left: calc(var(--lp-gutter) + var(--lp-margin));
   border-bottom: 2px solid var(--lp-ink);
 }
 .lp-closing-title {
   margin: 0;
-  max-width: 18ch;
-  font-size: clamp(2rem, 4.4vw, 3.6rem);
-  font-weight: 780;
-  font-stretch: 78%;
-  line-height: 0.98;
+  max-width: 22ch;
+  font-size: clamp(1.9rem, 3.6vw, 3rem);
+  font-weight: 760;
+  font-stretch: 80%;
+  line-height: 1;
   letter-spacing: -0.02em;
 }
 
+.lp-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
 .lp-footer {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem 2rem;
   padding: 1.5rem var(--lp-gutter);
@@ -687,15 +735,21 @@
     border-right: 0;
     border-bottom: 1px solid var(--lp-ink);
   }
-  .lp-rail-step {
-    border-left: 0;
-    border-bottom: 3px solid transparent;
-  }
-  .lp-rail-step[aria-current="step"] {
-    border-bottom-color: var(--lp-ink);
+  .lp-rail-step::before {
+    left: 0;
+    right: 0.75rem;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 3px;
   }
   .lp-stage {
     min-height: 18rem;
+  }
+  .lp-stage,
+  .lp-motion-toggle {
+    grid-row: 2;
+    grid-column: 1;
   }
   .lp-sheet {
     border-left: 0;

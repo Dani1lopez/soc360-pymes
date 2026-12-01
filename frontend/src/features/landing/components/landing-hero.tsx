@@ -10,8 +10,9 @@ import { InspectionStage } from "./inspection-stage";
 export function LandingHero() {
   const reducedMotion = usePrefersReducedMotion();
   const [fallback, setFallback] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [liveFrame, setLiveFrame] = useState<InspectionFrame>(STATIC_FRAME);
-  const animate = !reducedMotion && !fallback;
+  const animate = !reducedMotion && !fallback && !paused;
   const frame = animate ? liveFrame : STATIC_FRAME;
   const useStatic = useCallback(() => setFallback(true), []);
 
@@ -54,6 +55,16 @@ export function LandingHero() {
           onStaticFallback={useStatic}
         />
         <InspectionSheet frame={frame} />
+        {!reducedMotion && !fallback && (
+          <button
+            type="button"
+            className="lp-motion-toggle"
+            aria-pressed={paused}
+            onClick={() => setPaused((value) => !value)}
+          >
+            {paused ? "Reanudar animación" : "Pausar animación"}
+          </button>
+        )}
       </div>
     </section>
   );

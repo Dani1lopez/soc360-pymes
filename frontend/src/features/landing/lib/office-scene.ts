@@ -45,6 +45,8 @@ const ANCHORS: Record<number, Vector3> = Object.fromEntries(
 export type OfficeSceneOptions = {
   /** Called whenever the visible station, revealed findings or stamp change. */
   onFrame: (frame: InspectionFrame) => void;
+  /** Called once if the GPU rejects a shader, so the page can show the static drawing. */
+  onError: () => void;
   /** Absolutely positioned pin elements keyed by finding id. */
   pins: ReadonlyMap<number, HTMLElement>;
 };
@@ -190,6 +192,12 @@ export function createOfficeScene(
   renderer.domElement.setAttribute("aria-hidden", "true");
   renderer.domElement.style.display = "block";
   container.appendChild(renderer.domElement);
+  let failed = false;
+  renderer.debug.onShaderError = () => {
+    if (failed) return;
+    failed = true;
+    options.onError();
+  };
 
   const scene = new Scene();
   const world = new Group();

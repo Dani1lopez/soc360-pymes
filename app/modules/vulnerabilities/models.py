@@ -87,6 +87,7 @@ class Vulnerability(Base):
             "severity",
         ),
         Index("ix_vulnerabilities_tenant_created_at", "tenant_id", "created_at"),
+        Index("ix_vulnerabilities_cve_id", "cve_id"),
         Index(
             "ix_vulnerabilities_tenant_closed_at",
             "tenant_id",

@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import asyncio
+
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
+from app.core.logging import get_logger
+from app.modules.threat_intel.service import sync_epss, sync_kev
+from app.worker.celery_app import (
+    MAINTENANCE_HARD_LIMIT_SECONDS,
+    MAINTENANCE_QUEUE,
+    MAINTENANCE_SOFT_LIMIT_SECONDS,
+    celery_app,
+)
+
+logger = get_logger(__name__)
+
+
+async def _run_sync_kev() -> str:
+    if not settings.THREAT_INTEL_ENABLED:
+        return "disabled"
+    async with AsyncSessionLocal() as session:
+        async with session.begin():
+            outcome = await sync_kev(
+                session,
+                url=settings.THREAT_INTEL_KEV_URL,
+                timeout_seconds=settings.THREAT_INTEL_HTTP_TIMEOUT_SECONDS,
+            )
+    logger.info(
+        "threat_intel_kev_sync",
+        status=outcome.status,
+        row_count=outcome.row_count,
+        skipped=outcome.skipped,
+    )
+    return outcome.status
+
+
+async def _run_sync_epss() -> str:
+    if not settings.THREAT_INTEL_ENABLED:
+        return "disabled"
+    async with AsyncSessionLocal() as session:
+        async with session.begin():
+            outcome = await sync_epss(
+                session,
+                url=settings.THREAT_INTEL_EPSS_URL,
+                timeout_seconds=settings.THREAT_INTEL_HTTP_TIMEOUT_SECONDS,
+            )
+    logger.info(
+        "threat_intel_epss_sync",
+        status=outcome.status,
+        row_count=outcome.row_count,
+        skipped=outcome.skipped,
+    )
+    return outcome.status
+
+
+@celery_app.task(
+    name="threat_intel.sync_kev",
+    queue=MAINTENANCE_QUEUE,
+    soft_time_limit=MAINTENANCE_SOFT_LIMIT_SECONDS,
+    time_limit=MAINTENANCE_HARD_LIMIT_SECONDS,
+)
+def sync_kev_task() -> str:
+    """Periodic Celery task: sync CISA KEV catalog."""
+    return asyncio.run(_run_sync_kev())
+
+
+@celery_app.task(
+    name="threat_intel.sync_epss",
+    queue=MAINTENANCE_QUEUE,
+    soft_time_limit=120,
+    time_limit=180,
+)
+def sync_epss_task() -> str:
+    """Periodic Celery task: sync FIRST EPSS daily CSV."""
+    return asyncio.run(_run_sync_epss())

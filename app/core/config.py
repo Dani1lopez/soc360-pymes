@@ -156,6 +156,17 @@ class Settings(BaseSettings):
             )
         super().__init__(**values)
 
+    # Threat Intelligence (F02: CISA KEV + FIRST EPSS)
+    THREAT_INTEL_ENABLED: bool = True
+    THREAT_INTEL_KEV_URL: str = (
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+    )
+    THREAT_INTEL_EPSS_URL: str = (
+        "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+    )
+    THREAT_INTEL_HTTP_TIMEOUT_SECONDS: float = 30.0
+    THREAT_INTEL_KEV_INTERVAL_HOURS: int = 6
+
     # Rate Limiting (progressive lockout)
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_WINDOW_SECONDS: int = 86400  # 24h — auto-cleanup TTL for rate limit keys

@@ -24,6 +24,11 @@ from app.modules.auth.models import RefreshToken  # noqa: F401
 from app.modules.reports.models import Report  # noqa: F401
 from app.modules.scans.models import Scan  # noqa: F401
 from app.modules.tenants.models import Tenant  # noqa: F401
+from app.modules.threat_intel.models import (  # noqa: F401
+    EpssScore,
+    KevEntry,
+    ThreatIntelSync,
+)
 from app.modules.users.models import User  # noqa: F401
 from app.modules.vulnerabilities.enrichment_models import (
     VulnerabilityEnrichment,  # noqa: F401

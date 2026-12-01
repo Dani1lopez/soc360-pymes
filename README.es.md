@@ -339,7 +339,7 @@ La suite de tests está organizada en cuatro capas:
 | **Unit** | Fakeredis + mocks, sin DB | `pytest tests/unit -v` |
 | **Integration** | PostgreSQL real + migraciones Alembic + inyección de fallos Toxiproxy, más los tests de aislamiento RLS cross-tenant, salud de índices y constraints de migración | `pytest tests/integration -v` |
 | **API** | Ciclo HTTP completo vía `httpx.AsyncClient` | `pytest tests/api tests/test_auth.py tests/test_tenants.py tests/test_users.py -v` |
-| **Modules** | Comportamiento por módulo (session caps de auth, races de refresh-token) | `pytest tests/modules -v` |
+| **Modules** | Comportamiento por módulo (session caps de auth, races de refresh-token) | `pytest tests/integration/auth -v` |
 
 Comandos adicionales de calidad:
 

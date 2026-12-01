@@ -98,9 +98,19 @@ def can_assign_role(assigner_role: str, target_role: str) -> bool:
     return target_level < assigner_level
 
 
+def get_required_role_level(required_role: str) -> int:
+    """Devuelve el nivel del rol requerido o lanza ValueError si no existe."""
+    level = ROLE_HIERARCHY.get(required_role)
+    if level is None:
+        raise ValueError(f"Rol requerido inválido: {required_role}")
+    return level
+
+
 def has_minimum_role(user_role: str, required_role: str) -> bool:
-    """Verifica que el usuario tenga al menos el mismo nivel de rol requerido"""
-    return ROLE_HIERARCHY.get(user_role, -1) >= ROLE_HIERARCHY.get(required_role, -1)
+    """Lanza ValueError si el rol requerido no existe y deniega roles de usuario desconocidos."""
+    required_level = get_required_role_level(required_role)
+    user_level = ROLE_HIERARCHY.get(user_role)
+    return user_level is not None and user_level >= required_level
 
 
 ACCESS_TOKEN_TYPE = "access"

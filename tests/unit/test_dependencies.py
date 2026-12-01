@@ -10,6 +10,21 @@ from fastapi import HTTPException
 from fakeredis.aioredis import FakeRedis
 
 
+class TestRequireRole:
+    def test_unknown_minimum_role_raises_at_construction(self):
+        from app.dependencies import require_role
+
+        with pytest.raises(ValueError, match="admn"):
+            require_role("admn")
+
+    @pytest.mark.asyncio
+    async def test_known_minimum_role_allows_user_at_threshold(self):
+        from app.dependencies import require_role
+
+        user = MagicMock(role="admin")
+        assert await require_role("admin")(user) is user
+
+
 class TestGetCurrentUserTenantContext:
     """#40 — get_current_user MUST set RLS tenant context after validation."""
 

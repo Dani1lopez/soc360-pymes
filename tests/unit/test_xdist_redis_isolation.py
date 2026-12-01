@@ -53,37 +53,37 @@ def _worker_scoped_redis_db(worker_id: str) -> int:
 
 
 class TestWorkerScopedRedisDbMapping:
-    def test_serial_worker_id_yields_default_db_15(self):
-        assert _worker_scoped_redis_db("") == 15
+    @pytest.mark.parametrize(
+        ("worker_id", "expected"),
+        [
+            pytest.param("", 15, id="serial-default-db-15"),
+            # Shifted by +1 so gw0 never lands on db=0 (ad-hoc dev traffic).
+            pytest.param("gw0", 1, id="gw0-first-worker-db"),
+            pytest.param("gw1", 2, id="gw1-second-worker-db"),
+            # db indices 14 and 15 are reserved (serial tenant / serial Toxiproxy),
+            # and db 0 is avoided, so the last valid worker index is 12 -> db 13.
+            pytest.param("gw12", 13, id="gw12-last-supported-worker-db"),
+        ],
+    )
+    def test_worker_db_mapping(self, worker_id: str, expected: int):
+        assert _worker_scoped_redis_db(worker_id) == expected
 
     def test_serial_tenant_client_uses_db_14(self):
         from tests.conftest import _tenant_client_redis_db
 
         assert _tenant_client_redis_db("") == 14
 
-    def test_gw0_maps_to_first_worker_db(self):
-        # Shifted by +1 so gw0 never lands on db=0 (ad-hoc dev traffic).
-        assert _worker_scoped_redis_db("gw0") == 1
-
-    def test_gw1_maps_to_second_worker_db(self):
-        assert _worker_scoped_redis_db("gw1") == 2
-
-    def test_gw12_is_last_supported_worker_index(self):
-        # db indices 14 and 15 are reserved (serial tenant / serial Toxiproxy),
-        # and db 0 is avoided, so the last valid worker index is 12 -> db 13.
-        assert _worker_scoped_redis_db("gw12") == 13
-
-    def test_gw13_is_rejected_instead_of_colliding(self):
-        with pytest.raises(RuntimeError, match="gw13"):
-            _worker_scoped_redis_db("gw13")
-
-    def test_gw99_is_rejected_instead_of_colliding(self):
-        with pytest.raises(RuntimeError, match="gw99"):
-            _worker_scoped_redis_db("gw99")
-
-    def test_malformed_worker_id_is_rejected(self):
-        with pytest.raises(RuntimeError, match="gwX"):
-            _worker_scoped_redis_db("gwX")
+    @pytest.mark.parametrize(
+        ("worker_id", "match"),
+        [
+            pytest.param("gw13", "gw13", id="gw13-beyond-range"),
+            pytest.param("gw99", "gw99", id="gw99-beyond-range"),
+            pytest.param("gwX", "gwX", id="malformed"),
+        ],
+    )
+    def test_unmappable_worker_id_is_rejected(self, worker_id: str, match: str):
+        with pytest.raises(RuntimeError, match=match):
+            _worker_scoped_redis_db(worker_id)
 
     def test_reservations_are_outside_worker_range(self):
         # db 0 is avoided (ad-hoc dev traffic) and db 14/15 stay exclusive
@@ -268,86 +268,50 @@ class TestTenantClientEventBusRace:
         assert result._redis is same_db_different_pool
         assert same_db_different_pool is not test_redis  # distinct object, same DB
 
-    def test_rebuilds_cached_bus_bound_to_a_different_real_redis_db(self):
-        # The Guardian Angel/Codex reviewer finding this closes: a real-
-        # Redis-backed bus bound to a DIFFERENT logical DB than
-        # redis_client (e.g. one built via a direct, un-instrumented
-        # ``event_deps.get_event_bus()`` call defaulting to
-        # ``settings.REDIS_DB``) must no longer be blindly trusted just
-        # because it is real Redis — trusting it would let tenant_client
-        # publish outside its assigned worker/tenant database. It must be
-        # rebuilt against redis_client instead.
-        from redis.asyncio import Redis as RealAsyncRedis
-
-        from app.event_bus import EventBus
-        from tests.conftest import _rebind_event_bus_if_stale
-
-        test_redis = RealAsyncRedis(host="localhost", port=6379, db=14)
-        wrong_db_real_redis = RealAsyncRedis(host="localhost", port=6379, db=15)
-        stale_bus = self._make_fake_event_bus(wrong_db_real_redis)
-
-        result = _rebind_event_bus_if_stale(stale_bus, test_redis, EventBus)
-
-        assert result is not stale_bus, (
-            "a bus bound to a real Redis client targeting a DIFFERENT "
-            "logical DB than redis_client must be rebuilt, not reused, "
-            "even though the cached client is real Redis"
-        )
-        assert result._redis is test_redis
-
-    def test_rebuilds_cached_bus_bound_to_same_db_but_different_host(self):
-        # A second Guardian Angel/Codex reviewer finding this closes:
-        # matching the DB index alone does not prove it's the same Redis
-        # SERVER. Two clients could target db=14 on two different hosts
-        # and still pass a DB-only comparison. Comparing the full
-        # (host, port, db) triple catches this: same DB number, different
-        # host, must still be rebuilt.
-        from redis.asyncio import Redis as RealAsyncRedis
-
-        from app.event_bus import EventBus
-        from tests.conftest import _rebind_event_bus_if_stale
-
-        test_redis = RealAsyncRedis(host="localhost", port=6379, db=14)
-        same_db_wrong_host = RealAsyncRedis(host="other-redis-host", port=6379, db=14)
-        stale_bus = self._make_fake_event_bus(same_db_wrong_host)
-
-        result = _rebind_event_bus_if_stale(stale_bus, test_redis, EventBus)
-
-        assert result is not stale_bus, (
-            "a bus bound to a real Redis client on a DIFFERENT host than "
-            "redis_client must be rebuilt even when the DB index matches"
-        )
-        assert result._redis is test_redis
-
-    def test_rebuilds_cached_bus_bound_to_same_host_port_db_but_different_password(
-        self,
+    @pytest.mark.parametrize(
+        ("test_kwargs", "stale_kwargs", "message"),
+        [
+            pytest.param(
+                {"db": 14},
+                {"db": 15},
+                "a bus bound to a real Redis client targeting a DIFFERENT logical DB than "
+                "redis_client must be rebuilt, not reused, even though the cached client is real Redis",
+                id="different-logical-db",
+            ),
+            pytest.param(
+                {"db": 14},
+                {"host": "other-redis-host", "db": 14},
+                "a bus bound to a real Redis client on a DIFFERENT host than redis_client "
+                "must be rebuilt even when the DB index matches",
+                id="same-db-different-host",
+            ),
+            pytest.param(
+                {"db": 14, "password": "secret"},
+                {"db": 14},
+                "a bus bound to a real Redis client with DIFFERENT credentials than redis_client "
+                "must be rebuilt even when host/port/db match",
+                id="same-target-different-credentials",
+            ),
+        ],
+    )
+    def test_rebuilds_cached_bus_when_redis_target_differs(
+        self, test_kwargs, stale_kwargs, message
     ):
-        # A third Guardian Angel/Codex reviewer finding this closes:
-        # matching (host, port, db) alone does not prove it's the SAME
-        # authenticated connection. ``tenant_client`` tries an
-        # authenticated Redis connection first and falls back to
-        # unauthenticated only on ``AuthenticationError`` — so an
-        # unauthenticated cached bus and an authenticated ``redis_client``
-        # (or vice versa) can share host/port/db while carrying different
-        # credentials. Trusting that cached bus would reuse the WRONG
-        # credentials for this client's connection.
         from redis.asyncio import Redis as RealAsyncRedis
 
         from app.event_bus import EventBus
         from tests.conftest import _rebind_event_bus_if_stale
 
         test_redis = RealAsyncRedis(
-            host="localhost", port=6379, db=14, password="secret"
+            **{"host": "localhost", "port": 6379, **test_kwargs}
         )
-        same_target_no_auth = RealAsyncRedis(host="localhost", port=6379, db=14)
-        stale_bus = self._make_fake_event_bus(same_target_no_auth)
+        stale_bus = self._make_fake_event_bus(
+            RealAsyncRedis(**{"host": "localhost", "port": 6379, **stale_kwargs})
+        )
 
         result = _rebind_event_bus_if_stale(stale_bus, test_redis, EventBus)
 
-        assert result is not stale_bus, (
-            "a bus bound to a real Redis client with DIFFERENT credentials "
-            "than redis_client must be rebuilt even when host/port/db match"
-        )
+        assert result is not stale_bus, message
         assert result._redis is test_redis
 
     def test_builds_fresh_bus_when_cache_is_none(self):

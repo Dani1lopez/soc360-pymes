@@ -60,12 +60,15 @@ class TestGetCurrentUserTenantContext:
         return mock_db, mock_user, mock_tenant
 
     @pytest.mark.asyncio
-    async def test_superadmin_sets_tenant_context_with_is_superadmin_true(
-        self, valid_token_payload, mock_db_and_row
+    @pytest.mark.parametrize(
+        "is_superadmin", [True, False], ids=["superadmin", "normal-user"]
+    )
+    async def test_get_current_user_sets_tenant_context(
+        self, valid_token_payload, mock_db_and_row, is_superadmin
     ):
-        """T2: Superadmin → set_tenant_context called with is_superadmin=True."""
+        """T2/T3: set_tenant_context receives the user's tenant_id and the superadmin flag."""
         mock_db, mock_user, _ = mock_db_and_row
-        mock_user.is_superadmin = True
+        mock_user.is_superadmin = is_superadmin
         mock_user.tenant_id = uuid4()
 
         with (
@@ -92,43 +95,9 @@ class TestGetCurrentUserTenantContext:
                 redis=AsyncMock(),
             )
 
-        mock_set_ctx.assert_awaited_once_with(mock_db, mock_user.tenant_id, True)
-        assert result is mock_user
-
-    @pytest.mark.asyncio
-    async def test_normal_user_sets_tenant_context_with_tenant_id(
-        self, valid_token_payload, mock_db_and_row
-    ):
-        """T3: Normal user → set_tenant_context called with correct tenant_id."""
-        mock_db, mock_user, _ = mock_db_and_row
-        mock_user.is_superadmin = False
-        mock_user.tenant_id = uuid4()
-
-        with (
-            patch(
-                "app.dependencies.auth.decode_access_token",
-                return_value=valid_token_payload,
-            ),
-            patch(
-                "app.dependencies.auth.check_redis_healthy",
-                AsyncMock(return_value=True),
-            ),
-            patch(
-                "app.dependencies.auth.is_token_revoked", AsyncMock(return_value=False)
-            ),
-            patch(
-                "app.dependencies.auth.set_tenant_context", AsyncMock()
-            ) as mock_set_ctx,
-        ):
-            from app.dependencies import get_current_user
-
-            result = await get_current_user(
-                token="Bearer token",
-                db=mock_db,
-                redis=AsyncMock(),
-            )
-
-        mock_set_ctx.assert_awaited_once_with(mock_db, mock_user.tenant_id, False)
+        mock_set_ctx.assert_awaited_once_with(
+            mock_db, mock_user.tenant_id, is_superadmin
+        )
         assert result is mock_user
 
     @pytest.mark.asyncio

@@ -123,13 +123,22 @@ class TestPrepareDatabaseFlow:
         next(gen)
         return calls
 
-    def test_xdist_bootstraps_worker_db_before_clean_and_migrate(
-        self, xdist_worker, monkeypatch
+    @pytest.mark.parametrize(
+        ("worker_fixture", "expected"),
+        [
+            pytest.param(
+                "xdist_worker",
+                ["bootstrap", "clean", "upgrade"],
+                id="xdist-bootstraps-first",
+            ),
+            pytest.param("serial", ["clean", "upgrade"], id="serial-never-bootstraps"),
+        ],
+    )
+    def test_prepare_database_call_order(
+        self, request, worker_fixture: str, expected: list[str], monkeypatch
     ):
-        assert self._drive(monkeypatch) == ["bootstrap", "clean", "upgrade"]
-
-    def test_serial_never_bootstraps(self, serial, monkeypatch):
-        assert self._drive(monkeypatch) == ["clean", "upgrade"]
+        request.getfixturevalue(worker_fixture)
+        assert self._drive(monkeypatch) == expected
 
     def test_xdist_connectivity_check_uses_worker_app_db(
         self, xdist_worker, monkeypatch

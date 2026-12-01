@@ -264,8 +264,30 @@ class TestTenantService:
         assert updated.max_assets == 100  # pro plan limit
 
     @pytest.mark.asyncio
-    async def test_create_tenant_with_explicit_slug(self):
-        """Test creating tenant with explicit slug."""
+    @pytest.mark.parametrize(
+        ("data_kwargs", "taken_slugs", "expected_slug"),
+        [
+            pytest.param(
+                {"name": "Test", "slug": "mi-tenant"},
+                set(),
+                "mi-tenant",
+                id="explicit-slug",
+            ),
+            pytest.param(
+                {"name": "Acme Corp"}, set(), "acme-corp", id="auto-generated-slug"
+            ),
+            pytest.param(
+                {"name": "Acme Corp"},
+                {"acme-corp"},
+                "acme-corp-2",
+                id="slug-collision-suffix",
+            ),
+        ],
+    )
+    async def test_create_tenant_resolves_slug(
+        self, data_kwargs, taken_slugs, expected_slug
+    ):
+        """Explicit slugs are kept; otherwise the slug is generated from the name, with a suffix on collision."""
         from app.modules.tenants import service
         from app.modules.tenants.schemas import TenantCreate
 
@@ -274,19 +296,18 @@ class TestTenantService:
         mock_db.flush = AsyncMock()
         mock_db.refresh = AsyncMock()
 
-        with (
-            patch.object(
-                service, "_is_slug_taken", new_callable=AsyncMock
-            ) as mock_is_slug,
-            patch.object(service, "_plan_to_max_assets") as mock_plan,
-        ):
-            mock_is_slug.return_value = False
-            mock_plan.return_value = 10
+        async def is_taken(db, slug):
+            return slug in taken_slugs
 
-            data = TenantCreate(name="Test", slug="mi-tenant")
+        with patch.object(
+            service, "_is_slug_taken", new_callable=AsyncMock
+        ) as mock_is_slug:
+            mock_is_slug.side_effect = is_taken
+
+            data = TenantCreate(**data_kwargs)
             result = await service.create_tenant(data=data, db=mock_db)
 
-            assert result.slug == "mi-tenant"
+            assert result.slug == expected_slug
 
     @pytest.mark.asyncio
     async def test_create_tenant_slug_taken(self):
@@ -307,51 +328,6 @@ class TestTenantService:
                 await service.create_tenant(data=data, db=mock_db)
 
             assert exc_info.value.status_code == 409
-
-    @pytest.mark.asyncio
-    async def test_create_tenant_auto_generates_slug(self):
-        """Test creating tenant auto-generates slug from name."""
-        from app.modules.tenants import service
-        from app.modules.tenants.schemas import TenantCreate
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.add = MagicMock()
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-
-        with patch.object(
-            service, "_is_slug_taken", new_callable=AsyncMock
-        ) as mock_is_slug:
-            mock_is_slug.return_value = False
-
-            data = TenantCreate(name="Acme Corp")
-            result = await service.create_tenant(data=data, db=mock_db)
-
-            assert result.slug == "acme-corp"
-
-    @pytest.mark.asyncio
-    async def test_create_tenant_slug_collision(self):
-        """Test creating tenant handles slug collision."""
-        from app.modules.tenants import service
-        from app.modules.tenants.schemas import TenantCreate
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.add = MagicMock()
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-
-        async def is_taken(db, slug):
-            return slug == "acme-corp"
-
-        with patch.object(
-            service, "_is_slug_taken", new_callable=AsyncMock
-        ) as mock_is_slug:
-            mock_is_slug.side_effect = is_taken
-
-            data = TenantCreate(name="Acme Corp")
-            result = await service.create_tenant(data=data, db=mock_db)
-
-            assert result.slug == "acme-corp-2"
 
     @pytest.mark.asyncio
     async def test_create_tenant_plan_maps_max_assets(self):
@@ -375,8 +351,24 @@ class TestTenantService:
             assert result.max_assets == 100
 
     @pytest.mark.asyncio
-    async def test_update_tenant_max_assets_exceeds_plan_limit(self):
-        """Test updating max_assets beyond plan limit raises error."""
+    @pytest.mark.parametrize(
+        ("data_kwargs", "detail_fragment"),
+        [
+            pytest.param(
+                {"max_assets": 999999}, "excede el límite", id="exceeds-plan-limit"
+            ),
+            # Changing to "starter" (limit 25) but setting max_assets=50
+            pytest.param(
+                {"plan": "starter", "max_assets": 50},
+                "starter",
+                id="plan-change-exceeds-new-limit",
+            ),
+        ],
+    )
+    async def test_update_tenant_max_assets_over_limit_raises(
+        self, data_kwargs, detail_fragment
+    ):
+        """max_assets above the applicable plan limit raises a 422 naming the limit."""
         from app.modules.tenants import service
         from app.modules.tenants.schemas import TenantUpdate
         from app.core.exceptions import TenantError
@@ -392,7 +384,7 @@ class TestTenantService:
         mock_result.scalar_one_or_none.return_value = mock_tenant
         mock_db.execute.return_value = mock_result
 
-        data = TenantUpdate(max_assets=999999)
+        data = TenantUpdate(**data_kwargs)
 
         with pytest.raises(TenantError) as exc_info:
             await service.update_tenant(
@@ -403,18 +395,39 @@ class TestTenantService:
             )
 
         assert exc_info.value.status_code == 422
-        assert "excede el límite" in str(exc_info.value.detail)
+        assert detail_fragment in str(exc_info.value.detail)
 
     @pytest.mark.asyncio
-    async def test_update_tenant_max_assets_within_plan_limit(self):
-        """Test updating max_assets within plan limit succeeds."""
+    @pytest.mark.parametrize(
+        ("current_plan", "current_max", "data_kwargs", "expected_plan", "expected_max"),
+        [
+            pytest.param(
+                "free", 10, {"max_assets": 5}, None, 5, id="within-plan-limit"
+            ),
+            pytest.param(
+                "starter", 25, {"max_assets": 25}, None, 25, id="at-plan-limit"
+            ),
+            pytest.param(
+                "free",
+                10,
+                {"plan": "pro", "max_assets": 80},
+                "pro",
+                80,
+                id="plan-change-within-new-limit",
+            ),
+        ],
+    )
+    async def test_update_tenant_max_assets_accepted(
+        self, current_plan, current_max, data_kwargs, expected_plan, expected_max
+    ):
+        """max_assets within the (possibly changed) plan limit is accepted."""
         from app.modules.tenants import service
         from app.modules.tenants.schemas import TenantUpdate
 
         mock_tenant = MagicMock()
         mock_tenant.id = uuid4()
-        mock_tenant.plan = "free"
-        mock_tenant.max_assets = 10
+        mock_tenant.plan = current_plan
+        mock_tenant.max_assets = current_max
 
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.execute = AsyncMock()
@@ -424,7 +437,7 @@ class TestTenantService:
         mock_result.scalar_one_or_none.return_value = mock_tenant
         mock_db.execute.return_value = mock_result
 
-        data = TenantUpdate(max_assets=5)
+        data = TenantUpdate(**data_kwargs)
 
         updated = await service.update_tenant(
             tenant_id=mock_tenant.id,
@@ -433,101 +446,9 @@ class TestTenantService:
             redis=AsyncMock(),
         )
 
-        assert updated.max_assets == 5
-
-    @pytest.mark.asyncio
-    async def test_update_tenant_max_assets_at_plan_limit(self):
-        """Test updating max_assets exactly at plan limit succeeds."""
-        from app.modules.tenants import service
-        from app.modules.tenants.schemas import TenantUpdate
-
-        mock_tenant = MagicMock()
-        mock_tenant.id = uuid4()
-        mock_tenant.plan = "starter"
-        mock_tenant.max_assets = 25
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = mock_tenant
-        mock_db.execute.return_value = mock_result
-
-        data = TenantUpdate(max_assets=25)
-
-        updated = await service.update_tenant(
-            tenant_id=mock_tenant.id,
-            data=data,
-            db=mock_db,
-            redis=AsyncMock(),
-        )
-
-        assert updated.max_assets == 25
-
-    @pytest.mark.asyncio
-    async def test_update_tenant_max_assets_with_plan_change_validates_new_plan(self):
-        """Test max_assets validation uses new plan when both change."""
-        from app.modules.tenants import service
-        from app.modules.tenants.schemas import TenantUpdate
-        from app.core.exceptions import TenantError
-
-        mock_tenant = MagicMock()
-        mock_tenant.id = uuid4()
-        mock_tenant.plan = "free"
-        mock_tenant.max_assets = 10
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = mock_tenant
-        mock_db.execute.return_value = mock_result
-
-        # Changing to "starter" (limit 25) but setting max_assets=50
-        data = TenantUpdate(plan="starter", max_assets=50)
-
-        with pytest.raises(TenantError) as exc_info:
-            await service.update_tenant(
-                tenant_id=mock_tenant.id,
-                data=data,
-                db=mock_db,
-                redis=AsyncMock(),
-            )
-
-        assert exc_info.value.status_code == 422
-        assert "starter" in str(exc_info.value.detail)
-
-    @pytest.mark.asyncio
-    async def test_update_tenant_max_assets_with_plan_change_within_new_limit(self):
-        """Test max_assets within new plan limit succeeds when both change."""
-        from app.modules.tenants import service
-        from app.modules.tenants.schemas import TenantUpdate
-
-        mock_tenant = MagicMock()
-        mock_tenant.id = uuid4()
-        mock_tenant.plan = "free"
-        mock_tenant.max_assets = 10
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = mock_tenant
-        mock_db.execute.return_value = mock_result
-
-        # Changing to "pro" (limit 100) with max_assets=80
-        data = TenantUpdate(plan="pro", max_assets=80)
-
-        updated = await service.update_tenant(
-            tenant_id=mock_tenant.id,
-            data=data,
-            db=mock_db,
-            redis=AsyncMock(),
-        )
-
-        assert updated.plan == "pro"
-        assert updated.max_assets == 80
+        if expected_plan is not None:
+            assert updated.plan == expected_plan
+        assert updated.max_assets == expected_max
 
     @pytest.mark.asyncio
     async def test_list_tenants_active_only_default(self):
@@ -669,8 +590,21 @@ class TestUpdateTenantTokenRevocation:
             assert mock_revoke_access.await_count == 2
 
     @pytest.mark.asyncio
-    async def test_update_tenant_deactivate_already_inactive_no_revocation(self):
-        """update_tenant con is_active=False sobre tenant ya inactivo NO revoca tokens."""
+    @pytest.mark.parametrize(
+        ("initially_active", "data_kwargs"),
+        [
+            # already inactive, is_active=False again
+            pytest.param(False, {"is_active": False}, id="deactivate-already-inactive"),
+            # inactive -> active (reactivation)
+            pytest.param(False, {"is_active": True}, id="reactivate"),
+            # no is_active in the patch at all
+            pytest.param(True, {"plan": "pro"}, id="patch-without-is-active"),
+        ],
+    )
+    async def test_update_tenant_without_token_revocation(
+        self, initially_active, data_kwargs
+    ):
+        """update_tenant NO revoca tokens cuando no hay desactivacion efectiva del tenant."""
         from app.modules.tenants import service
         from app.modules.tenants.schemas import TenantUpdate
         from uuid import uuid4
@@ -678,7 +612,9 @@ class TestUpdateTenantTokenRevocation:
         tenant_id = uuid4()
         mock_tenant = MagicMock()
         mock_tenant.id = tenant_id
-        mock_tenant.is_active = False  # ya inactivo
+        mock_tenant.is_active = initially_active
+        mock_tenant.plan = "free"
+        mock_tenant.max_assets = 10
 
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.flush = AsyncMock()
@@ -692,49 +628,7 @@ class TestUpdateTenantTokenRevocation:
         mock_result.scalar_one_or_none.return_value = mock_tenant
         mock_db.execute.return_value = mock_result
 
-        data = TenantUpdate(is_active=False)
-
-        with (
-            patch.object(
-                service, "_revoke_all_user_tokens_for_tenant", new_callable=AsyncMock
-            ) as mock_revoke_refresh,
-            patch(
-                "app.modules.tenants.service.revoke_all_user_access_tokens",
-                new_callable=AsyncMock,
-            ) as mock_revoke_access,
-        ):
-            await service.update_tenant(
-                tenant_id=tenant_id, data=data, db=mock_db, redis=mock_redis
-            )
-
-            mock_revoke_refresh.assert_not_awaited()
-            mock_revoke_access.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_update_tenant_reactivate_no_revocation(self):
-        """update_tenant con is_active=False→True NO revoca tokens (reactivacion)."""
-        from app.modules.tenants import service
-        from app.modules.tenants.schemas import TenantUpdate
-        from uuid import uuid4
-
-        tenant_id = uuid4()
-        mock_tenant = MagicMock()
-        mock_tenant.id = tenant_id
-        mock_tenant.is_active = False  # inactivo, se va a reactivar
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-        mock_db.execute = AsyncMock()
-        mock_db.scalars = AsyncMock(return_value=[])
-
-        mock_redis = AsyncMock()
-
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = mock_tenant
-        mock_db.execute.return_value = mock_result
-
-        data = TenantUpdate(is_active=True)
+        data = TenantUpdate(**data_kwargs)
 
         with (
             patch.object(
@@ -801,47 +695,3 @@ class TestUpdateTenantTokenRevocation:
         assert not any(
             sql.lstrip().startswith("update users") for sql in compiled_sqls
         ), f"Bulk UPDATE users must not run on tenant reactivation; got: {compiled_sqls}"
-
-    @pytest.mark.asyncio
-    async def test_update_tenant_patch_without_is_active_no_revocation(self):
-        """update_tenant sin cambio de is_active NO revoca tokens."""
-        from app.modules.tenants import service
-        from app.modules.tenants.schemas import TenantUpdate
-        from uuid import uuid4
-
-        tenant_id = uuid4()
-        mock_tenant = MagicMock()
-        mock_tenant.id = tenant_id
-        mock_tenant.is_active = True
-        mock_tenant.plan = "free"
-        mock_tenant.max_assets = 10
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-        mock_db.execute = AsyncMock()
-        mock_db.scalars = AsyncMock(return_value=[])
-
-        mock_redis = AsyncMock()
-
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = mock_tenant
-        mock_db.execute.return_value = mock_result
-
-        data = TenantUpdate(plan="pro")
-
-        with (
-            patch.object(
-                service, "_revoke_all_user_tokens_for_tenant", new_callable=AsyncMock
-            ) as mock_revoke_refresh,
-            patch(
-                "app.modules.tenants.service.revoke_all_user_access_tokens",
-                new_callable=AsyncMock,
-            ) as mock_revoke_access,
-        ):
-            await service.update_tenant(
-                tenant_id=tenant_id, data=data, db=mock_db, redis=mock_redis
-            )
-
-            mock_revoke_refresh.assert_not_awaited()
-            mock_revoke_access.assert_not_awaited()

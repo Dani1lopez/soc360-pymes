@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -525,8 +527,15 @@ class TestLoginEnumerationResistance:
     # ------------------------------------------------------------------ #
 
     @pytest.mark.asyncio
-    async def test_non_existent_user_runs_verify_password(self):
-        """Non-existent user MUST run verify_password_async once with dummy hash."""
+    @pytest.mark.parametrize(
+        ("email", "password"),
+        [
+            pytest.param("noexiste@test.test", "AnyPassword123!", id="unknown-user"),
+            pytest.param("inactive@alpha.test", "AnyPassword!", id="inactive-user"),
+        ],
+    )
+    async def test_missing_or_inactive_user_runs_verify_password(self, email, password):
+        """Unknown or inactive user MUST run verify_password_async once with dummy hash."""
         from app.modules.auth import service
         from app.core.exceptions import AuthError
 
@@ -543,38 +552,8 @@ class TestLoginEnumerationResistance:
             ) as mock_verify:
                 with pytest.raises(AuthError):
                     await service.login(
-                        email="noexiste@test.test",
-                        password="AnyPassword123!",
-                        db=mock_db,
-                        redis=mock_redis,
-                    )
-
-        # verify_password_async must have been called exactly once
-        mock_verify.assert_awaited_once()
-        # verify_password_async must have been called with the dummy hash
-        call_args = mock_verify.await_args.args
-        assert (
-            call_args[1] == service._DUMMY_PASSWORD_HASH
-        ), f"Expected dummy hash, got {call_args[1]}"
-
-    @pytest.mark.asyncio
-    async def test_inactive_user_runs_verify_password(self):
-        """Inactive user MUST run verify_password_async once with dummy hash."""
-        from app.modules.auth import service
-        from app.core.exceptions import AuthError
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_redis = AsyncMock()
-
-        inactive_exc = AuthError(status_code=401, detail="Credenciales incorrectas")
-        with patch.object(service, "_get_active_user", side_effect=inactive_exc):
-            with patch(
-                "app.modules.auth.service.verify_password_async", return_value=False
-            ) as mock_verify:
-                with pytest.raises(AuthError):
-                    await service.login(
-                        email="inactive@alpha.test",
-                        password="AnyPassword!",
+                        email=email,
+                        password=password,
                         db=mock_db,
                         redis=mock_redis,
                     )
@@ -608,11 +587,25 @@ class TestLoginTenantJoinOptimization:
     """
 
     @pytest.mark.asyncio
-    async def test_get_active_user_issues_single_query_with_tenant_join(self):
-        """_get_active_user must issue exactly ONE db.execute (the JOIN query)
-        and must NOT call db.scalar — a regression adding db.scalar(select(Tenant))
-        must fail this test."""
-        from app.modules.auth.service import _get_active_user
+    @pytest.mark.parametrize(
+        "lookup",
+        [
+            pytest.param(
+                lambda svc, db: svc._get_active_user("test@example.com", db),
+                id="by-email",
+            ),
+            pytest.param(
+                lambda svc, db: svc._get_active_user_by_id(uuid.uuid4(), db),
+                id="by-id",
+            ),
+        ],
+    )
+    async def test_active_user_lookup_issues_single_query_with_tenant_join(
+        self, lookup
+    ):
+        """Both lookups issue exactly ONE db.execute (the JOIN) and must NOT call db.scalar —
+        a regression adding db.scalar(select(Tenant)) must fail this test."""
+        from app.modules.auth import service
 
         mock_user = MagicMock()
         mock_user.is_active = True
@@ -625,11 +618,11 @@ class TestLoginTenantJoinOptimization:
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.execute = AsyncMock(return_value=mock_result)
 
-        user, tenant = await _get_active_user("test@example.com", mock_db)
+        user, tenant = await lookup(service, mock_db)
 
         # Exactly ONE db.execute call (the JOIN query)
         assert mock_db.execute.await_count == 1, (
-            f"_get_active_user must issue exactly 1 query (JOIN), "
+            f"lookup must issue exactly 1 query (JOIN), "
             f"got {mock_db.execute.await_count}"
         )
         # No db.scalar — tenant must come from the JOIN, not a second query
@@ -637,12 +630,12 @@ class TestLoginTenantJoinOptimization:
         assert user is mock_user
         assert tenant is mock_tenant
 
-        # Verify the statement uses an outerjoin with Tenant
+        # Verify the statement uses a JOIN with Tenant
         stmt = mock_db.execute.await_args.args[0]
         stmt_str = str(stmt.compile(compile_kwargs={"literal_binds": True}))
         assert (
             "JOIN" in stmt_str.upper()
-        ), f"_get_active_user must use a JOIN query, got: {stmt_str}"
+        ), f"lookup must use a JOIN query, got: {stmt_str}"
 
     @pytest.mark.asyncio
     async def test_check_tenant_active_has_no_db_parameter(self):
@@ -662,58 +655,38 @@ class TestLoginTenantJoinOptimization:
         )
 
     @pytest.mark.asyncio
-    async def test_check_tenant_active_rejects_inactive_tenant(self):
-        """Inactive tenant is rejected using pre-loaded data."""
+    @pytest.mark.parametrize(
+        ("is_superadmin", "tenant_is_active", "rejected"),
+        [
+            pytest.param(
+                False, False, True, id="regular-user-inactive-tenant-rejected"
+            ),
+            pytest.param(False, True, False, id="regular-user-active-tenant-accepted"),
+            pytest.param(True, None, False, id="superadmin-bypasses-tenant-check"),
+            pytest.param(False, None, True, id="regular-user-missing-tenant-rejected"),
+        ],
+    )
+    async def test_check_tenant_active_decides_from_preloaded_tenant(
+        self, is_superadmin, tenant_is_active, rejected
+    ):
+        """Pre-loaded tenant data decides access; superadmin bypasses the tenant check."""
         from app.modules.auth.service import _check_tenant_active
         from app.core.exceptions import AuthError
 
         mock_user = MagicMock()
-        mock_user.is_superadmin = False
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = False
+        mock_user.is_superadmin = is_superadmin
+        mock_tenant = None
+        if tenant_is_active is not None:
+            mock_tenant = MagicMock()
+            mock_tenant.is_active = tenant_is_active
 
-        with pytest.raises(AuthError) as exc_info:
+        if rejected:
+            with pytest.raises(AuthError) as exc_info:
+                await _check_tenant_active(mock_user, mock_tenant)
+            assert exc_info.value.status_code == 401
+        else:
+            # Must not raise
             await _check_tenant_active(mock_user, mock_tenant)
-
-        assert exc_info.value.status_code == 401
-
-    @pytest.mark.asyncio
-    async def test_check_tenant_active_accepts_active_tenant(self):
-        """Active tenant passes without error."""
-        from app.modules.auth.service import _check_tenant_active
-
-        mock_user = MagicMock()
-        mock_user.is_superadmin = False
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        # Must not raise
-        await _check_tenant_active(mock_user, mock_tenant)
-
-    @pytest.mark.asyncio
-    async def test_check_tenant_active_skips_for_superadmin(self):
-        """Superadmin bypasses tenant check — tenant=None is fine."""
-        from app.modules.auth.service import _check_tenant_active
-
-        mock_user = MagicMock()
-        mock_user.is_superadmin = True
-
-        # Must not raise even with tenant=None
-        await _check_tenant_active(mock_user, None)
-
-    @pytest.mark.asyncio
-    async def test_check_tenant_active_rejects_none_tenant_for_regular_user(self):
-        """Regular user with tenant=None (e.g. tenant deleted) is rejected."""
-        from app.modules.auth.service import _check_tenant_active
-        from app.core.exceptions import AuthError
-
-        mock_user = MagicMock()
-        mock_user.is_superadmin = False
-
-        with pytest.raises(AuthError) as exc_info:
-            await _check_tenant_active(mock_user, None)
-
-        assert exc_info.value.status_code == 401
 
     @pytest.mark.asyncio
     async def test_login_path_issues_no_scalar_calls(self):
@@ -774,109 +747,54 @@ class TestLoginTenantJoinOptimization:
         mock_db.scalar.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_get_active_user_unknown_email_raises_without_tenant_query(self):
-        """Unknown email raises 401 — only the single JOIN query is issued."""
-        from app.modules.auth.service import _get_active_user
+    @pytest.mark.parametrize(
+        ("lookup", "user_is_active"),
+        [
+            pytest.param(
+                lambda svc, db: svc._get_active_user("nobody@test.test", db),
+                None,
+                id="email-unknown",
+            ),
+            pytest.param(
+                lambda svc, db: svc._get_active_user_by_id(uuid.uuid4(), db),
+                None,
+                id="id-unknown",
+            ),
+            pytest.param(
+                lambda svc, db: svc._get_active_user_by_id(uuid.uuid4(), db),
+                False,
+                id="id-inactive-user",
+            ),
+        ],
+    )
+    async def test_unknown_or_inactive_lookup_raises_with_single_query(
+        self, lookup, user_is_active
+    ):
+        """Unknown or inactive user raises 401 after only the single JOIN query;
+        no fallback Tenant SELECT is issued."""
+        from app.modules.auth import service
         from app.core.exceptions import AuthError
 
         mock_result = MagicMock()
-        mock_result.one_or_none.return_value = None
+        if user_is_active is None:
+            mock_result.one_or_none.return_value = None
+        else:
+            mock_user = MagicMock()
+            mock_user.is_active = user_is_active
+            mock_tenant = MagicMock()
+            mock_tenant.is_active = True
+            mock_result.one_or_none.return_value = (mock_user, mock_tenant)
 
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.execute = AsyncMock(return_value=mock_result)
 
         with pytest.raises(AuthError) as exc_info:
-            await _get_active_user("nobody@test.test", mock_db)
+            await lookup(service, mock_db)
 
         assert exc_info.value.status_code == 401
         # Still exactly one query (the JOIN) — no fallback Tenant SELECT
         assert mock_db.execute.await_count == 1
         # No db.scalar — must not fall back to separate Tenant query
-        mock_db.scalar.assert_not_called()
-
-
-class TestGetActiveUserByIdTenantJoin:
-    """#103 — _get_active_user_by_id must also use the JOIN optimization.
-
-    This covers refresh_tokens and change_password paths.
-    """
-
-    @pytest.mark.asyncio
-    async def test_get_active_user_by_id_issues_single_query_with_tenant_join(self):
-        """_get_active_user_by_id must issue exactly ONE db.execute (the JOIN)
-        and must NOT call db.scalar."""
-        from app.modules.auth.service import _get_active_user_by_id
-        import uuid
-
-        user_id = uuid.uuid4()
-        mock_user = MagicMock()
-        mock_user.is_active = True
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_result = MagicMock()
-        mock_result.one_or_none.return_value = (mock_user, mock_tenant)
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock(return_value=mock_result)
-
-        user, tenant = await _get_active_user_by_id(user_id, mock_db)
-
-        assert mock_db.execute.await_count == 1
-        mock_db.scalar.assert_not_called()
-        assert user is mock_user
-        assert tenant is mock_tenant
-
-        # Verify the statement uses a JOIN with Tenant
-        stmt = mock_db.execute.await_args.args[0]
-        stmt_str = str(stmt.compile(compile_kwargs={"literal_binds": True}))
-        assert (
-            "JOIN" in stmt_str.upper()
-        ), f"_get_active_user_by_id must use a JOIN query, got: {stmt_str}"
-
-    @pytest.mark.asyncio
-    async def test_get_active_user_by_id_unknown_user_raises(self):
-        """Unknown user_id raises 401 — only the single JOIN query is issued."""
-        from app.modules.auth.service import _get_active_user_by_id
-        from app.core.exceptions import AuthError
-        import uuid
-
-        mock_result = MagicMock()
-        mock_result.one_or_none.return_value = None
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock(return_value=mock_result)
-
-        with pytest.raises(AuthError) as exc_info:
-            await _get_active_user_by_id(uuid.uuid4(), mock_db)
-
-        assert exc_info.value.status_code == 401
-        assert mock_db.execute.await_count == 1
-        mock_db.scalar.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_get_active_user_by_id_inactive_user_raises(self):
-        """Inactive user raises 401 — tenant is still loaded via JOIN."""
-        from app.modules.auth.service import _get_active_user_by_id
-        from app.core.exceptions import AuthError
-        import uuid
-
-        mock_user = MagicMock()
-        mock_user.is_active = False
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_result = MagicMock()
-        mock_result.one_or_none.return_value = (mock_user, mock_tenant)
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock(return_value=mock_result)
-
-        with pytest.raises(AuthError) as exc_info:
-            await _get_active_user_by_id(uuid.uuid4(), mock_db)
-
-        assert exc_info.value.status_code == 401
-        assert mock_db.execute.await_count == 1
         mock_db.scalar.assert_not_called()
 
 

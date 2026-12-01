@@ -13,6 +13,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
 
+from app.event_schemas import AuthLoginEvent, AuthSuperadminLoginEvent
+
 
 async def _login_with_publish_side_effect(publish_side_effect):
     from app.modules.auth import service
@@ -135,7 +137,6 @@ class TestAuthLoginEventPublish:
     async def test_login_publishes_event_with_user_agent(self):
         """Test event includes user_agent from request headers."""
         from app.modules.auth import service
-        from app.event_schemas import AuthLoginEvent
         from app.event_bus import EventBus
 
         mock_user = MagicMock()
@@ -440,37 +441,72 @@ class TestUserAgentSanitizationInEvents:
     """REQ-140-R08: User-Agent must be sanitized before event publication."""
 
     @pytest.mark.asyncio
-    async def test_login_event_receives_sanitized_ua(self):
-        """AuthLoginEvent MUST receive sanitized user_agent, not raw value."""
+    @pytest.mark.parametrize(
+        ("email", "is_superadmin", "raw_ua", "expected_event", "expected_ua"),
+        [
+            pytest.param(
+                "ua@test.com",
+                False,
+                "Mozilla/5.0\x00Malicious\x1fStuff\x7f   padding",
+                AuthLoginEvent,
+                # Control chars replaced, whitespace collapsed
+                "Mozilla/5.0 Malicious Stuff padding",
+                id="login-control-chars-sanitized",
+            ),
+            pytest.param(
+                "sa-ua@test.com",
+                True,
+                "x" * 500,
+                AuthSuperadminLoginEvent,
+                # Capped at 256
+                "x" * 256,
+                id="superadmin-ua-capped-at-256",
+            ),
+            pytest.param(
+                "no-ua@test.com",
+                False,
+                None,
+                None,
+                None,
+                id="missing-ua-sends-none",
+            ),
+        ],
+    )
+    async def test_login_event_receives_sanitized_user_agent(
+        self, email, is_superadmin, raw_ua, expected_event, expected_ua
+    ):
+        """The published event carries the sanitized UA (or None when the header is absent)."""
         from app.modules.auth import service
-        from app.event_schemas import AuthLoginEvent
         from app.event_bus import EventBus
 
         mock_user = MagicMock()
         mock_user.id = uuid4()
-        mock_user.email = "ua@test.com"
+        mock_user.email = email
         mock_user.hashed_password = "hashed_password"
-        mock_user.tenant_id = uuid4()
-        mock_user.role = "admin"
-        mock_user.is_superadmin = False
+        mock_user.tenant_id = None if is_superadmin else uuid4()
+        mock_user.role = "superadmin" if is_superadmin else "admin"
+        mock_user.is_superadmin = is_superadmin
         mock_user.is_active = True
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
+        mock_tenant = None
+        if not is_superadmin:
+            mock_tenant = MagicMock()
+            mock_tenant.is_active = True
 
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.execute = AsyncMock()
         mock_redis = AsyncMock()
 
-        published_events: list[AuthLoginEvent] = []
+        published_events: list = []
 
-        async def mock_publish(event: AuthLoginEvent, *, flow: str | None = None) -> bytes:
+        async def mock_publish(event, *, flow: str | None = None) -> bytes:
             published_events.append(event)
             return b"1234567890123-0"
 
         mock_event_bus = AsyncMock(spec=EventBus)
         mock_event_bus.publish.side_effect = mock_publish
 
-        raw_ua = "Mozilla/5.0\x00Malicious\x1fStuff\x7f   padding"
+        # Omit the kwarg entirely when there is no User-Agent header.
+        login_kwargs = {} if raw_ua is None else {"user_agent": raw_ua}
 
         with patch.object(service, "_get_active_user", return_value=(mock_user, mock_tenant)):
             with patch("app.modules.auth.service.verify_password_async", return_value=True):
@@ -487,134 +523,16 @@ class TestUserAgentSanitizationInEvents:
                                 return_value=mock_event_bus,
                             ):
                                 await service.login(
-                                    email="ua@test.com",
+                                    email=email,
                                     password="password",
                                     db=mock_db,
                                     redis=mock_redis,
                                     request_ip="10.0.0.1",
-                                    user_agent=raw_ua,
+                                    **login_kwargs,
                                 )
 
         assert len(published_events) == 1
         event = published_events[0]
-        # Control chars replaced, whitespace collapsed: "Mozilla/5.0 Malicious Stuff padding"
-        assert event.user_agent == "Mozilla/5.0 Malicious Stuff padding"
-
-    @pytest.mark.asyncio
-    async def test_superadmin_event_receives_sanitized_ua(self):
-        """AuthSuperadminLoginEvent MUST receive sanitized user_agent."""
-        from app.modules.auth import service
-        from app.event_schemas import AuthSuperadminLoginEvent
-        from app.event_bus import EventBus
-
-        mock_user = MagicMock()
-        mock_user.id = uuid4()
-        mock_user.email = "sa-ua@test.com"
-        mock_user.hashed_password = "hashed_password"
-        mock_user.tenant_id = None
-        mock_user.role = "superadmin"
-        mock_user.is_superadmin = True
-        mock_user.is_active = True
-        mock_tenant = None
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_redis = AsyncMock()
-
-        published_events: list = []
-
-        async def mock_publish(event, *, flow: str | None = None) -> bytes:
-            published_events.append(event)
-            return b"1234567890123-0"
-
-        mock_event_bus = AsyncMock(spec=EventBus)
-        mock_event_bus.publish.side_effect = mock_publish
-
-        raw_ua = "x" * 500  # very long UA with no control chars
-
-        with patch.object(service, "_get_active_user", return_value=(mock_user, mock_tenant)):
-            with patch("app.modules.auth.service.verify_password_async", return_value=True):
-                with patch.object(service, "_check_tenant_active", return_value=None):
-                    with patch(
-                        "app.modules.auth.service.create_access_token",
-                        return_value=("access_token", "jti-sa-ua"),
-                    ):
-                        with patch.object(
-                            service, "_create_refresh_token", return_value="refresh_token"
-                        ):
-                            with patch(
-                                "app.modules.auth.service.get_event_bus",
-                                return_value=mock_event_bus,
-                            ):
-                                await service.login(
-                                    email="sa-ua@test.com",
-                                    password="password",
-                                    db=mock_db,
-                                    redis=mock_redis,
-                                    request_ip="10.0.0.1",
-                                    user_agent=raw_ua,
-                                )
-
-        assert len(published_events) == 1
-        event = published_events[0]
-        assert isinstance(event, AuthSuperadminLoginEvent)
-        # Must be capped at 256
-        assert event.user_agent is not None
-        assert len(event.user_agent) == 256
-
-    @pytest.mark.asyncio
-    async def test_missing_ua_sends_none(self):
-        """When User-Agent header is absent, event receives None."""
-        from app.modules.auth import service
-        from app.event_bus import EventBus
-
-        mock_user = MagicMock()
-        mock_user.id = uuid4()
-        mock_user.email = "no-ua@test.com"
-        mock_user.hashed_password = "hashed_password"
-        mock_user.tenant_id = uuid4()
-        mock_user.role = "admin"
-        mock_user.is_superadmin = False
-        mock_user.is_active = True
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_redis = AsyncMock()
-
-        published_events: list = []
-
-        async def mock_publish(event, *, flow: str | None = None) -> bytes:
-            published_events.append(event)
-            return b"1234567890123-0"
-
-        mock_event_bus = AsyncMock(spec=EventBus)
-        mock_event_bus.publish.side_effect = mock_publish
-
-        with patch.object(service, "_get_active_user", return_value=(mock_user, mock_tenant)):
-            with patch("app.modules.auth.service.verify_password_async", return_value=True):
-                with patch.object(service, "_check_tenant_active", return_value=None):
-                    with patch(
-                        "app.modules.auth.service.create_access_token",
-                        return_value=("access_token", "jti-no-ua"),
-                    ):
-                        with patch.object(
-                            service, "_create_refresh_token", return_value="refresh_token"
-                        ):
-                            with patch(
-                                "app.modules.auth.service.get_event_bus",
-                                return_value=mock_event_bus,
-                            ):
-                                await service.login(
-                                    email="no-ua@test.com",
-                                    password="password",
-                                    db=mock_db,
-                                    redis=mock_redis,
-                                    request_ip="10.0.0.1",
-                                    # No user_agent passed
-                                )
-
-        assert len(published_events) == 1
-        event = published_events[0]
-        assert event.user_agent is None
+        if expected_event is not None:
+            assert isinstance(event, expected_event)
+        assert event.user_agent == expected_ua

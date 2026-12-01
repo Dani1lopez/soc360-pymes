@@ -41,22 +41,18 @@ class TestUserCreatePasswordSchema:
 
         assert any(e["loc"] == ("password",) for e in exc.value.errors())
 
-    def test_71_bytes_ok(self):
-        # 71 ASCII chars = 71 bytes UTF-8
-        password = "Aa1" + ("b" * 68)
-        user = UserCreate(
-            email="a@b.com",
-            password=password,
-            full_name="Test User",
-            role=RoleEnum.admin,
-            tenant_id=uuid4(),
-        )
-
-        assert user.password == password
-
-    def test_72_bytes_ok(self):
-        # 72 ASCII chars = 72 bytes UTF-8 (the boundary)
-        password = "Aa1" + ("b" * 69)
+    @pytest.mark.parametrize(
+        "password",
+        [
+            # 71 ASCII chars = 71 bytes UTF-8
+            pytest.param("Aa1" + ("b" * 68), id="71-bytes-ok"),
+            # 72 ASCII chars = 72 bytes UTF-8 (the boundary)
+            pytest.param("Aa1" + ("b" * 69), id="72-bytes-boundary-ok"),
+            # "Aa1b" (4 bytes) + 34 "ñ"s (68 bytes) = 72 bytes (boundary)
+            pytest.param("Aa1b" + ("ñ" * 34), id="multibyte-72-bytes-boundary-ok"),
+        ],
+    )
+    def test_password_within_72_byte_limit_is_accepted(self, password):
         user = UserCreate(
             email="a@b.com",
             password=password,
@@ -80,45 +76,20 @@ class TestUserCreatePasswordSchema:
 
         assert "password" in str(exc.value).lower() or "72" in str(exc.value)
 
-    def test_multibyte_at_boundary_ok(self):
-        # "Aa1b" (4 bytes) + 34 "ñ"s (68 bytes) = 72 bytes (boundary)
-        password = "Aa1b" + ("ñ" * 34)
-        user = UserCreate(
-            email="a@b.com",
-            password=password,
-            full_name="Test User",
-            role=RoleEnum.admin,
-            tenant_id=uuid4(),
-        )
-
-        assert user.password == password
-
-    def test_multibyte_over_boundary_raises(self):
-        # "Aa1" (3 bytes) + 35 "ñ"s (70 bytes) = 73 bytes (over the limit)
-        with pytest.raises(ValidationError):
+    @pytest.mark.parametrize(
+        ("password", "message"),
+        [
+            # "Aa1" (3 bytes) + 35 "ñ"s (70 bytes) = 73 bytes (over the limit)
+            pytest.param("Aa1" + ("ñ" * 35), None, id="multibyte-73-bytes-over-limit"),
+            pytest.param("lowercase1234", "mayuscula", id="missing-uppercase"),
+            pytest.param("UPPERCASE1234", "minuscula", id="missing-lowercase"),
+        ],
+    )
+    def test_rejects_invalid_password(self, password, message):
+        with pytest.raises(ValidationError, match=message):
             UserCreate(
                 email="a@b.com",
-                password="Aa1" + ("ñ" * 35),
-                full_name="Test User",
-                role=RoleEnum.admin,
-                tenant_id=uuid4(),
-            )
-
-    def test_rejects_missing_uppercase(self):
-        with pytest.raises(ValidationError, match="mayuscula"):
-            UserCreate(
-                email="a@b.com",
-                password="lowercase1234",
-                full_name="Test User",
-                role=RoleEnum.admin,
-                tenant_id=uuid4(),
-            )
-
-    def test_rejects_missing_lowercase(self):
-        with pytest.raises(ValidationError, match="minuscula"):
-            UserCreate(
-                email="a@b.com",
-                password="UPPERCASE1234",
+                password=password,
                 full_name="Test User",
                 role=RoleEnum.admin,
                 tenant_id=uuid4(),
@@ -196,18 +167,11 @@ class TestSecureCompare:
 class TestBcryptShim:
     """Coverage for password hashing with 72-byte limit (now built-in)."""
 
-    def test_hashes_71_byte_password(self):
+    @pytest.mark.parametrize("password_length", [71, 72])
+    def test_hashes_up_to_72_byte_password(self, password_length):
         from app.core.security import hash_password, verify_password
 
-        password = "a" * 71
-        hashed = hash_password(password)
-
-        assert verify_password(password, hashed) is True
-
-    def test_hashes_72_byte_password(self):
-        from app.core.security import hash_password, verify_password
-
-        password = "a" * 72
+        password = "a" * password_length
         hashed = hash_password(password)
 
         assert verify_password(password, hashed) is True

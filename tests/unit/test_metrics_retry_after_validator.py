@@ -30,14 +30,18 @@ def _make_settings(**overrides):
 class TestRetryAfterBoundaries:
     """``REDIS_OUTAGE_RETRY_AFTER_SECONDS`` MUST accept 1..300 and reject others."""
 
-    @pytest.mark.parametrize("value", [0, 301, -1])
-    def test_below_or_above_range_rejected(self, value: int) -> None:
-        with pytest.raises(ValueError, match="(?i)REDIS_OUTAGE_RETRY_AFTER_SECONDS"):
-            _make_settings(REDIS_OUTAGE_RETRY_AFTER_SECONDS=value)
-
-    def test_non_integer_rejected(self) -> None:
-        with pytest.raises(ValueError):
-            _make_settings(REDIS_OUTAGE_RETRY_AFTER_SECONDS="not-an-int")  # type: ignore[arg-type]
+    @pytest.mark.parametrize(
+        ("value", "match"),
+        [
+            pytest.param(0, "(?i)REDIS_OUTAGE_RETRY_AFTER_SECONDS", id="zero"),
+            pytest.param(301, "(?i)REDIS_OUTAGE_RETRY_AFTER_SECONDS", id="above-range"),
+            pytest.param(-1, "(?i)REDIS_OUTAGE_RETRY_AFTER_SECONDS", id="negative"),
+            pytest.param("not-an-int", None, id="non-integer"),
+        ],
+    )
+    def test_invalid_value_rejected(self, value: object, match: str | None) -> None:
+        with pytest.raises(ValueError, match=match):
+            _make_settings(REDIS_OUTAGE_RETRY_AFTER_SECONDS=value)  # type: ignore[arg-type]
 
     @pytest.mark.parametrize("value", [1, 30, 300])
     def test_in_range_accepted(self, value: int) -> None:

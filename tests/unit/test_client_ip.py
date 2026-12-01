@@ -57,12 +57,15 @@ def _request(peer_host: str, forwarded_for: str | None = None) -> Request:
 class TestTrustedProxyForwardedFor:
     """R1 — X-Forwarded-For from a configured trusted proxy is honoured."""
 
-    def test_forwarded_for_honoured_from_trusted_proxy(self) -> None:
-        resolved = resolve_client_ip(_EDGE_PEER, _CLIENT, trusted=[_EDGE_SUBNET])
-        assert resolved == _CLIENT
-
-    def test_forwarded_for_honoured_from_trusted_single_ip(self) -> None:
-        resolved = resolve_client_ip("10.0.0.1", _CLIENT, trusted=["10.0.0.1"])
+    @pytest.mark.parametrize(
+        ("peer", "trusted"),
+        [
+            pytest.param(_EDGE_PEER, [_EDGE_SUBNET], id="edge-subnet"),
+            pytest.param("10.0.0.1", ["10.0.0.1"], id="single-ip"),
+        ],
+    )
+    def test_forwarded_for_honoured_from_trusted_proxy(self, peer, trusted) -> None:
+        resolved = resolve_client_ip(peer, _CLIENT, trusted=trusted)
         assert resolved == _CLIENT
 
     def test_loopback_peer_trusted_by_default(self) -> None:
@@ -85,12 +88,26 @@ class TestTrustedProxyForwardedFor:
 class TestUntrustedForwardedForIgnored:
     """R2 — X-Forwarded-For from an untrusted peer is ignored / spoof rejected."""
 
-    def test_forwarded_for_ignored_from_untrusted_peer(self) -> None:
-        resolved = resolve_client_ip(_ATTACKER, _CLIENT, trusted=[_EDGE_SUBNET])
-        assert resolved == _ATTACKER
-
-    def test_forwarded_for_ignored_with_empty_trusted_list(self) -> None:
-        assert resolve_client_ip(_EDGE_PEER, _CLIENT, trusted=[]) == _EDGE_PEER
+    @pytest.mark.parametrize(
+        ("peer", "forwarded_for", "trusted", "expected"),
+        [
+            pytest.param(
+                _ATTACKER, _CLIENT, [_EDGE_SUBNET], _ATTACKER, id="untrusted-peer"
+            ),
+            pytest.param(_EDGE_PEER, _CLIENT, [], _EDGE_PEER, id="empty-trusted-list"),
+            pytest.param(
+                _EDGE_PEER,
+                "not-an-ip, also-bad",
+                [_EDGE_SUBNET],
+                _EDGE_PEER,
+                id="garbage-forwarded-header",
+            ),
+        ],
+    )
+    def test_forwarded_for_ignored(
+        self, peer, forwarded_for, trusted, expected
+    ) -> None:
+        assert resolve_client_ip(peer, forwarded_for, trusted=trusted) == expected
 
     def test_spoofed_leftmost_entry_behind_nginx_is_rejected(self) -> None:
         """nginx appends the real peer, so the rightmost untrusted hop wins."""
@@ -98,12 +115,6 @@ class TestUntrustedForwardedForIgnored:
         resolved = resolve_client_ip(_EDGE_PEER, chain, trusted=[_EDGE_SUBNET])
         assert resolved == _CLIENT
         assert resolved != "6.6.6.6"
-
-    def test_garbage_forwarded_header_is_ignored(self) -> None:
-        resolved = resolve_client_ip(
-            _EDGE_PEER, "not-an-ip, also-bad", trusted=[_EDGE_SUBNET]
-        )
-        assert resolved == _EDGE_PEER
 
     def test_unparsable_peer_is_returned_unchanged(self) -> None:
         assert resolve_client_ip("unknown", _CLIENT) == "unknown"

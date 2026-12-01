@@ -11,8 +11,44 @@ class TestRedisFailClosed:
     """PR #69 — When Redis is down, auth functions MUST fail closed (503)."""
 
     @pytest.mark.asyncio
-    async def test_login_raises_service_unavailable_when_redis_down(self):
-        """login() MUST raise ServiceUnavailableError when Redis is unhealthy."""
+    @pytest.mark.parametrize(
+        ("operation", "kwargs"),
+        [
+            pytest.param(
+                "login",
+                {"email": "test@example.com", "password": "any_password"},
+                id="login",
+            ),
+            pytest.param(
+                "refresh_tokens",
+                {"refresh_token": "some_refresh_token"},
+                id="refresh-tokens",
+            ),
+            pytest.param(
+                "logout",
+                {
+                    "jti": "jti-123",
+                    "refresh_token": "some_refresh_token",
+                    "user_id": "user-123",
+                },
+                id="logout",
+            ),
+            pytest.param(
+                "change_password",
+                {
+                    "user_id": uuid4(),
+                    "current_password": "old_password",
+                    "new_password": "NewPassword123!",
+                    "current_jti": "jti-123",
+                },
+                id="change-password",
+            ),
+        ],
+    )
+    async def test_auth_operation_raises_service_unavailable_when_redis_down(
+        self, operation: str, kwargs: dict
+    ):
+        """Auth service operations MUST raise ServiceUnavailableError when Redis is unhealthy."""
         from app.modules.auth import service
         from app.core.exceptions import ServiceUnavailableError
 
@@ -21,85 +57,8 @@ class TestRedisFailClosed:
 
         with patch("app.modules.auth.service.check_redis_healthy", return_value=False):
             with pytest.raises(ServiceUnavailableError) as exc_info:
-                await service.login(
-                    email="test@example.com",
-                    password="any_password",
-                    db=mock_db,
-                    redis=mock_redis,
-                )
-
-        assert exc_info.value.status_code == 503
-        assert "no disponible" in exc_info.value.detail.lower()
-        # Verify guard prevented any downstream operations
-        mock_db.scalar.assert_not_called()
-        mock_redis.get.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_refresh_tokens_raises_service_unavailable_when_redis_down(self):
-        """refresh_tokens() MUST raise ServiceUnavailableError when Redis is unhealthy."""
-        from app.modules.auth import service
-        from app.core.exceptions import ServiceUnavailableError
-
-        mock_redis = AsyncMock()
-        mock_db = MagicMock(spec=AsyncSession)
-
-        with patch("app.modules.auth.service.check_redis_healthy", return_value=False):
-            with pytest.raises(ServiceUnavailableError) as exc_info:
-                await service.refresh_tokens(
-                    refresh_token="some_refresh_token",
-                    db=mock_db,
-                    redis=mock_redis,
-                )
-
-        assert exc_info.value.status_code == 503
-        assert "no disponible" in exc_info.value.detail.lower()
-        # Verify guard prevented any downstream operations
-        mock_db.scalar.assert_not_called()
-        mock_redis.get.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_logout_raises_service_unavailable_when_redis_down(self):
-        """logout() MUST raise ServiceUnavailableError when Redis is unhealthy."""
-        from app.modules.auth import service
-        from app.core.exceptions import ServiceUnavailableError
-
-        mock_redis = AsyncMock()
-        mock_db = MagicMock(spec=AsyncSession)
-
-        with patch("app.modules.auth.service.check_redis_healthy", return_value=False):
-            with pytest.raises(ServiceUnavailableError) as exc_info:
-                await service.logout(
-                    jti="jti-123",
-                    refresh_token="some_refresh_token",
-                    user_id="user-123",
-                    db=mock_db,
-                    redis=mock_redis,
-                )
-
-        assert exc_info.value.status_code == 503
-        assert "no disponible" in exc_info.value.detail.lower()
-        # Verify guard prevented any downstream operations
-        mock_db.scalar.assert_not_called()
-        mock_redis.get.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_change_password_raises_service_unavailable_when_redis_down(self):
-        """change_password() MUST raise ServiceUnavailableError when Redis is unhealthy."""
-        from app.modules.auth import service
-        from app.core.exceptions import ServiceUnavailableError
-
-        mock_redis = AsyncMock()
-        mock_db = MagicMock(spec=AsyncSession)
-
-        with patch("app.modules.auth.service.check_redis_healthy", return_value=False):
-            with pytest.raises(ServiceUnavailableError) as exc_info:
-                await service.change_password(
-                    user_id=uuid4(),
-                    current_password="old_password",
-                    new_password="NewPassword123!",
-                    current_jti="jti-123",
-                    db=mock_db,
-                    redis=mock_redis,
+                await getattr(service, operation)(
+                    **kwargs, db=mock_db, redis=mock_redis
                 )
 
         assert exc_info.value.status_code == 503

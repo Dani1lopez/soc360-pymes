@@ -156,69 +156,49 @@ class TestMigrationShape:
             "cloud_resource",
         }, f"Expected 6-value check, got: {sorted(values)}"
 
-    def test_old_chk_assets_asset_type_dropped_before_recreating(
-        self, new_revision_sql: str
+    @pytest.mark.parametrize(
+        ("pattern", "message"),
+        [
+            pytest.param(
+                r"drop constraint chk_assets_asset_type",
+                "The migration must drop the old 4-value check before recreating it.",
+                id="drops-old-asset-type-check",
+            ),
+            pytest.param(
+                r"alter table assets\s+add constraint uq_assets_tenant_type_value\s+"
+                r"unique\s*\(\s*tenant_id\s*,\s*asset_type\s*,\s*value\s*\)",
+                "uq_assets_tenant_type_value UNIQUE (tenant_id, asset_type, value) not found.",
+                id="adds-tenant-type-value-unique",
+            ),
+            pytest.param(
+                r"alter table\s+assets\s+rename\s+\"?name\"?\s+to\s+\"?value\"?",
+                "ALTER TABLE assets RENAME name TO value not found.",
+                id="renames-name-to-value",
+            ),
+            pytest.param(
+                r"alter table\s+assets\s+drop column\s+\"?hostname\"?",
+                "ALTER TABLE assets DROP COLUMN hostname not found.",
+                id="drops-hostname-column",
+            ),
+            pytest.param(
+                r"update\s+assets\s+set\s+asset_type\s*=\s*'hostname'"
+                r"\s+where\s+asset_type\s*=\s*'host'",
+                "UPDATE assets SET asset_type='hostname' WHERE asset_type='host' not found.",
+                id="remaps-host-to-hostname",
+            ),
+            pytest.param(
+                r"add constraint uq_assets_tenant_type_value",
+                "uq_assets_tenant_type_value ADD CONSTRAINT missing from upgrade SQL.",
+                id="unique-constraint-ddl-present",
+            ),
+        ],
+    )
+    def test_upgrade_sql_contains_ddl(
+        self, new_revision_sql: str, pattern: str, message: str
     ) -> None:
-        # The migration must drop the old 4-value check before recreating it,
-        # otherwise the `UPDATE host→hostname` would be rejected by the old
-        # check constraint.
-        pattern = r"drop constraint chk_assets_asset_type"
-        assert re.search(pattern, new_revision_sql, re.IGNORECASE), (
-            "DROP CONSTRAINT chk_assets_asset_type not found. "
-            "The migration must drop the old check before recreating it."
-        )
-
-    def test_uq_assets_tenant_type_value_added(self, new_revision_sql: str) -> None:
-        # uq_assets_tenant_type_value UNIQUE (tenant_id, asset_type, value)
-        pattern = (
-            r"alter table assets\s+add constraint uq_assets_tenant_type_value\s+"
-            r"unique\s*\(\s*tenant_id\s*,\s*asset_type\s*,\s*value\s*\)"
-        )
-        assert re.search(pattern, new_revision_sql, re.IGNORECASE | re.DOTALL), (
-            "uq_assets_tenant_type_value UNIQUE (tenant_id, asset_type, value) "
-            "not found. The migration must add this unique constraint."
-        )
-
-    def test_name_renamed_to_value(self, new_revision_sql: str) -> None:
-        # Alembic renders rename as: ALTER TABLE assets RENAME name TO value
-        pattern = r"alter table\s+assets\s+rename\s+\"?name\"?\s+to\s+\"?value\"?"
-        assert re.search(pattern, new_revision_sql, re.IGNORECASE), (
-            "ALTER TABLE assets RENAME name TO value not found. "
-            "The migration must rename name → value."
-        )
-
-    def test_hostname_column_dropped(self, new_revision_sql: str) -> None:
-        pattern = r"alter table\s+assets\s+drop column\s+\"?hostname\"?"
-        assert re.search(pattern, new_revision_sql, re.IGNORECASE), (
-            "ALTER TABLE assets DROP COLUMN hostname not found. "
-            "The migration must drop hostname."
-        )
-
-    def test_host_to_hostname_update_emitted(self, new_revision_sql: str) -> None:
-        # The migration must UPDATE asset_type='host' to 'hostname' so existing
-        # rows survive the constraint change.
-        pattern = (
-            r"update\s+assets\s+set\s+asset_type\s*=\s*'hostname'"
-            r"\s+where\s+asset_type\s*=\s*'host'"
-        )
-        assert re.search(pattern, new_revision_sql, re.IGNORECASE), (
-            "UPDATE assets SET asset_type='hostname' WHERE asset_type='host' "
-            "not found. The migration must remap existing 'host' rows."
-        )
-
-    def test_uniqueness_precondition_select_present_in_upgrade(
-        self, new_revision_sql: str
-    ) -> None:
-        # The offline SQL does NOT show the precondition SELECT (it is executed
-        # in upgrade() before any DDL). The runtime precondition is verified
-        # by TestUpgradePrecondition. This test guards against the DDL being
-        # silently dropped: there must be at least one ALTER TABLE … ADD
-        # CONSTRAINT for uq_assets_tenant_type_value.
-        assert re.search(
-            r"add constraint uq_assets_tenant_type_value",
-            new_revision_sql,
-            re.IGNORECASE,
-        ), "uq_assets_tenant_type_value ADD CONSTRAINT missing from upgrade SQL."
+        # Offline SQL presence checks; the uniqueness precondition SELECT runs
+        # in upgrade() and is covered by TestUpgradePrecondition.
+        assert re.search(pattern, new_revision_sql, re.IGNORECASE | re.DOTALL), message
 
     def test_other_constraints_and_indexes_preserved(
         self, new_revision_sql: str
@@ -261,21 +241,31 @@ class TestMigrationShape:
             f"got: {sorted(values)}"
         )
 
-    def test_downgrade_drops_unique_constraint(
-        self, new_revision_downgrade_sql: str
+    @pytest.mark.parametrize(
+        ("pattern", "message"),
+        [
+            pytest.param(
+                r"drop constraint uq_assets_tenant_type_value",
+                "Downgrade must drop uq_assets_tenant_type_value.",
+                id="drops-unique-constraint",
+            ),
+            pytest.param(
+                r"alter table\s+assets\s+rename\s+\"?value\"?\s+to\s+\"?name\"?",
+                "Downgrade must rename value → name.",
+                id="renames-value-to-name",
+            ),
+            pytest.param(
+                r"update\s+assets\s+set\s+asset_type\s*=\s*'host'"
+                r"\s+where\s+asset_type\s*=\s*'hostname'",
+                "Downgrade must UPDATE asset_type='hostname' back to 'host'.",
+                id="maps-hostname-back-to-host",
+            ),
+        ],
+    )
+    def test_downgrade_sql_contains_ddl(
+        self, new_revision_downgrade_sql: str, pattern: str, message: str
     ) -> None:
-        pattern = r"drop constraint uq_assets_tenant_type_value"
-        assert re.search(
-            pattern, new_revision_downgrade_sql, re.IGNORECASE
-        ), "Downgrade must drop uq_assets_tenant_type_value."
-
-    def test_downgrade_renames_value_to_name(
-        self, new_revision_downgrade_sql: str
-    ) -> None:
-        pattern = r"alter table\s+assets\s+rename\s+\"?value\"?\s+to\s+\"?name\"?"
-        assert re.search(
-            pattern, new_revision_downgrade_sql, re.IGNORECASE
-        ), "Downgrade must rename value → name."
+        assert re.search(pattern, new_revision_downgrade_sql, re.IGNORECASE), message
 
     def test_downgrade_readds_hostname_column(
         self, new_revision_downgrade_sql: str
@@ -299,17 +289,6 @@ class TestMigrationShape:
         assert (
             "not null" not in m.group(1).lower()
         ), "hostname column in downgrade must be nullable."
-
-    def test_downgrade_maps_hostname_back_to_host(
-        self, new_revision_downgrade_sql: str
-    ) -> None:
-        pattern = (
-            r"update\s+assets\s+set\s+asset_type\s*=\s*'host'"
-            r"\s+where\s+asset_type\s*=\s*'hostname'"
-        )
-        assert re.search(
-            pattern, new_revision_downgrade_sql, re.IGNORECASE
-        ), "Downgrade must UPDATE asset_type='hostname' back to 'host'."
 
 
 # ---------------------------------------------------------------------------
@@ -1235,76 +1214,148 @@ class TestEventBusPublishStreamOverride:
 # T10.1 — Validator helper (subset) and T3 schemas tests (RED → GREEN)
 # ---------------------------------------------------------------------------
 class TestAssetValidators:
-    """RED tests for ``_validate_asset_value`` in app/modules/assets/service.py.
+    """Validator contract for ``_validate_asset_value`` in app/modules/assets/service.py.
 
-    Covers the minimum happy/sad paths per the design.md D-004 contract. The
-    full validator matrix (hostname/domain/web_app) belongs to T10.1 in the
-    next delegation; this slice focuses on the ip / subnet / cloud_resource
-    cases plus the exact error messages required for 422 mapping.
+    Exact canonical outputs and exact 422 messages are checked per case so that
+    every asset type keeps its happy and sad path.
     """
 
-    def test_validate_ip_happy_v4_is_canonicalized(self) -> None:
+    @pytest.mark.parametrize(
+        ("asset_type", "value", "expected"),
+        [
+            pytest.param("ip", "192.0.2.42", "192.0.2.42", id="ipv4-canonical"),
+            pytest.param("ip", "2001:0db8::1", "2001:db8::1", id="ipv6-canonicalized"),
+            pytest.param(
+                "subnet",
+                "192.168.0.5/24",
+                "192.168.0.0/24",
+                id="subnet-host-bits-dropped",
+            ),
+            pytest.param(
+                "cloud_resource",
+                "arn:aws:s3:::my-bucket",
+                "arn:aws:s3:::my-bucket",
+                id="arn-simple",
+            ),
+            pytest.param(
+                "domain",
+                "Example.COM.",
+                "example.com",
+                id="domain-lowercased-trailing-dot",
+            ),
+            pytest.param("domain", "EXAMPLE.COM", "example.com", id="domain-uppercase"),
+            pytest.param(
+                "hostname",
+                "App.Example.COM",
+                "app.example.com",
+                id="hostname-mixed-case",
+            ),
+            pytest.param(
+                "hostname",
+                "app.example.com",
+                "app.example.com",
+                id="hostname-already-lowercase",
+            ),
+            pytest.param(
+                "subnet",
+                "192.168.0.0/24",
+                "192.168.0.0/24",
+                id="subnet-network-address",
+            ),
+            pytest.param(
+                "subnet",
+                "192.168.0.5/24",
+                "192.168.0.0/24",
+                id="subnet-host-bits-dropped-again",
+            ),
+            pytest.param(
+                "cloud_resource",
+                "arn:aws:ec2:us-east-1:123456789012:instance/i-abcd1234",
+                "arn:aws:ec2:us-east-1:123456789012:instance/i-abcd1234",
+                id="arn-full-region-account",
+            ),
+        ],
+    )
+    def test_validate_asset_value_canonicalizes(
+        self, asset_type: str, value: str, expected: str
+    ) -> None:
         from app.modules.assets.service import _validate_asset_value
 
-        # '192.0.2.42' canonicalizes to itself.
-        result = _validate_asset_value("ip", "192.0.2.42")
-        assert result == "192.0.2.42"
+        assert _validate_asset_value(asset_type, value) == expected
 
-    def test_validate_ip_happy_v6_is_canonicalized(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # '2001:0db8::1' MUST canonicalize to '2001:db8::1'.
-        result = _validate_asset_value("ip", "2001:0db8::1")
-        assert result == "2001:db8::1"
-
-    def test_validate_ip_sad_raises_exact_422_message(self) -> None:
+    @pytest.mark.parametrize(
+        ("asset_type", "value", "message"),
+        [
+            pytest.param(
+                "ip",
+                "999.999.999.1",
+                "value must be a valid IPv4 or IPv6 address",
+                id="ip-out-of-range",
+            ),
+            pytest.param(
+                "ip",
+                "not-an-ip",
+                "value must be a valid IPv4 or IPv6 address",
+                id="ip-garbage",
+            ),
+            pytest.param(
+                "subnet",
+                "192.168.0.0/40",
+                "value must be a valid CIDR",
+                id="subnet-prefix-out-of-range",
+            ),
+            pytest.param(
+                "subnet",
+                "192.168.0.0/abc",
+                "value must be a valid CIDR",
+                id="subnet-garbage-prefix",
+            ),
+            pytest.param(
+                "cloud_resource",
+                "arn:aws:s3::us-west-2",
+                "value must be a valid ARN",
+                id="arn-missing-resource",
+            ),
+            pytest.param(
+                "domain",
+                "-bad-.com",
+                "value must be a valid FQDN",
+                id="domain-leading-dash-label",
+            ),
+            pytest.param(
+                "domain",
+                "espacio .com",
+                "value must be a valid FQDN",
+                id="domain-embedded-space",
+            ),
+            pytest.param(
+                "hostname",
+                "bad host",
+                "value must be a valid hostname",
+                id="hostname-embedded-space",
+            ),
+            pytest.param(
+                "web_app",
+                "ftp://x",
+                "value must be a valid http(s) URL",
+                id="web-app-ftp-scheme",
+            ),
+            pytest.param(
+                "cloud_resource",
+                "arn:aws:s3:::",
+                "value must be a valid ARN",
+                id="arn-empty-resource",
+            ),
+        ],
+    )
+    def test_validate_asset_value_rejects_with_exact_message(
+        self, asset_type: str, value: str, message: str
+    ) -> None:
         from app.modules.assets.service import _validate_asset_value
 
         with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("ip", "999.999.999.1")
-        assert str(exc_info.value) == "value must be a valid IPv4 or IPv6 address"
-
-    def test_validate_ip_sad_garbage_raises_exact_message(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("ip", "not-an-ip")
-        assert str(exc_info.value) == "value must be a valid IPv4 or IPv6 address"
-
-    def test_validate_subnet_happy_canonicalizes(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # '192.168.0.5/24' normalizes to the network address '192.168.0.0/24'.
-        result = _validate_asset_value("subnet", "192.168.0.5/24")
-        assert result == "192.168.0.0/24"
-
-    def test_validate_subnet_sad_prefix_out_of_range(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("subnet", "192.168.0.0/40")
-        assert str(exc_info.value) == "value must be a valid CIDR"
-
-    def test_validate_subnet_sad_garbage_prefix(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("subnet", "192.168.0.0/abc")
-        assert str(exc_info.value) == "value must be a valid CIDR"
-
-    def test_validate_cloud_resource_happy_arn(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        result = _validate_asset_value("cloud_resource", "arn:aws:s3:::my-bucket")
-        assert result == "arn:aws:s3:::my-bucket"
-
-    def test_validate_cloud_resource_sad_missing_resource_segment(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # No ':resource' segment after the trailing ':' — ARN is incomplete.
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("cloud_resource", "arn:aws:s3::us-west-2")
-        assert str(exc_info.value) == "value must be a valid ARN"
+            _validate_asset_value(asset_type, value)
+        assert str(exc_info.value) == message
 
 
 class TestAssetSchemas:
@@ -1786,59 +1837,8 @@ def test_require_any_role_is_re_exported_from_dependencies_package() -> None:
 # web_app. The contract for each type is taken verbatim from
 # design.md D-004 and spec.md ("Tipos de asset soportados").
 class TestAssetValidatorsFullMatrix:
-    """RED tests completing the ``_validate_asset_value`` matrix.
+    """Validator cases that are not exact-value rows (see TestAssetValidators)."""
 
-    Covers every happy + sad path required by T10.1:
-    * ``ip`` — IPv4 + IPv6 happy; ``not-an-ip`` + out-of-range octets sad.
-    * ``domain`` — FQDN happy; leading-dash label + embedded space sad.
-    * ``hostname`` — RFC-1123-ish happy; embedded space sad.
-    * ``web_app`` — http(s) URL happy; ftp:// sad.
-    * ``subnet`` — canonical network address happy; out-of-range + alpha
-      prefix sad.
-    * ``cloud_resource`` — AWS ARN happy; empty resource segment sad.
-    """
-
-    # ----- domain -----------------------------------------------------------
-    def test_validate_domain_happy_normalizes_lowercase_and_strips_trailing_dot(
-        self,
-    ) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # The validator MUST lowercase + strip the trailing dot.
-        assert _validate_asset_value("domain", "Example.COM.") == "example.com"
-        assert _validate_asset_value("domain", "EXAMPLE.COM") == "example.com"
-
-    def test_validate_domain_sad_leading_dash_label_rejects(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("domain", "-bad-.com")
-        assert str(exc_info.value) == "value must be a valid FQDN"
-
-    def test_validate_domain_sad_embedded_space_rejects(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("domain", "espacio .com")
-        assert str(exc_info.value) == "value must be a valid FQDN"
-
-    # ----- hostname ---------------------------------------------------------
-    def test_validate_hostname_happy_lowercases(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # The validator MUST lowercase (case-insensitive acceptance) but
-        # otherwise preserve the canonical hostname shape.
-        assert _validate_asset_value("hostname", "App.Example.COM") == "app.example.com"
-        assert _validate_asset_value("hostname", "app.example.com") == "app.example.com"
-
-    def test_validate_hostname_sad_embedded_space_rejects(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("hostname", "bad host")
-        assert str(exc_info.value) == "value must be a valid hostname"
-
-    # ----- web_app ----------------------------------------------------------
     def test_validate_web_app_happy_accepts_https_url_with_path_and_query(
         self,
     ) -> None:
@@ -1850,46 +1850,6 @@ class TestAssetValidatorsFullMatrix:
         # input is accepted and returns a valid http(s) string.
         assert canonical.startswith("https://app.example.com")
         assert "?" not in canonical or "q=1" in canonical
-
-    def test_validate_web_app_sad_ftp_scheme_rejects(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("web_app", "ftp://x")
-        assert str(exc_info.value) == "value must be a valid http(s) URL"
-
-    # ----- subnet (additional happy path coverage) --------------------------
-    def test_validate_subnet_happy_canonicalizes_to_network_address(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # '192.168.0.0/24' canonicalizes to itself.
-        assert _validate_asset_value("subnet", "192.168.0.0/24") == "192.168.0.0/24"
-        # '192.168.0.5/24' canonicalizes to the network address (host bits
-        # dropped by ipaddress.ip_network(..., strict=False)).
-        assert _validate_asset_value("subnet", "192.168.0.5/24") == "192.168.0.0/24"
-
-    # ----- cloud_resource (additional ARN contract coverage) ----------------
-    def test_validate_cloud_resource_happy_arn_with_region_account_resource(
-        self,
-    ) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # Six-segment ARN with all segments populated.
-        canonical = _validate_asset_value(
-            "cloud_resource",
-            "arn:aws:ec2:us-east-1:123456789012:instance/i-abcd1234",
-        )
-        assert canonical == "arn:aws:ec2:us-east-1:123456789012:instance/i-abcd1234"
-
-    def test_validate_cloud_resource_sad_empty_resource_segment_rejects(self) -> None:
-        from app.modules.assets.service import _validate_asset_value
-
-        # The regex requires at least one character in the resource
-        # segment. ``arn:aws:s3:::`` ends with an empty resource part
-        # before the final colon.
-        with pytest.raises(ValueError) as exc_info:
-            _validate_asset_value("cloud_resource", "arn:aws:s3:::")
-        assert str(exc_info.value) == "value must be a valid ARN"
 
 
 # ---------------------------------------------------------------------------

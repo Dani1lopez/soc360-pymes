@@ -27,8 +27,17 @@ class TestReadNewUsesBlockingXreadgroup:
     """Verify read_new() passes block=5000 to xreadgroup()."""
 
     @pytest.mark.asyncio
-    async def test_read_new_passes_block_5000_to_xreadgroup(self):
-        """read_new() MUST call xreadgroup with block=5000 by default."""
+    @pytest.mark.parametrize(
+        ("read_kwargs", "expected_block"),
+        [
+            pytest.param({}, 5000, id="default-block-5000"),
+            pytest.param({"block": 1000}, 1000, id="custom-block-override"),
+        ],
+    )
+    async def test_read_new_passes_block_timeout_to_xreadgroup(
+        self, read_kwargs: dict, expected_block: int
+    ):
+        """read_new() MUST pass block=5000 by default and honour an explicit override."""
         from app.event_bus import EventConsumer
 
         mock_redis = AsyncMock()
@@ -42,13 +51,13 @@ class TestReadNewUsesBlockingXreadgroup:
             group_name="soc360-consumers",
         )
 
-        await consumer.read_new()
+        await consumer.read_new(**read_kwargs)
 
         mock_redis.xreadgroup.assert_awaited_once()
         call_kwargs = mock_redis.xreadgroup.call_args.kwargs
         assert (
-            call_kwargs.get("block") == 5000
-        ), f"xreadgroup must be called with block=5000, got {call_kwargs.get('block')}"
+            call_kwargs.get("block") == expected_block
+        ), f"xreadgroup must be called with block={expected_block}, got {call_kwargs.get('block')}"
 
     @pytest.mark.asyncio
     async def test_read_new_uses_greater_than_id_for_new_messages(self):
@@ -128,27 +137,6 @@ class TestReadNewUsesBlockingXreadgroup:
         assert result[0]["data"]["user_id"] == "u1"
         assert result[1]["message_id"] == "101-0"
         assert result[1]["data"]["user_id"] == "u2"
-
-    @pytest.mark.asyncio
-    async def test_read_new_accepts_custom_block_value(self):
-        """read_new() MUST allow overriding the block timeout."""
-        from app.event_bus import EventConsumer
-
-        mock_redis = AsyncMock()
-        mock_redis.xreadgroup = AsyncMock(return_value=None)
-        mock_redis.xgroup_create = AsyncMock()
-
-        consumer = EventConsumer(
-            redis_client=mock_redis,
-            event_type="auth.login",
-            consumer_name="worker-1",
-            group_name="soc360-consumers",
-        )
-
-        await consumer.read_new(block=1000)
-
-        call_kwargs = mock_redis.xreadgroup.call_args.kwargs
-        assert call_kwargs.get("block") == 1000
 
 
 # ---------------------------------------------------------------------------

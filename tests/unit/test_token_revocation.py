@@ -1,261 +1,23 @@
+"""Bulk and per-user access-token revocation through Redis."""
+
 # fmt: off
 from __future__ import annotations
 
-import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import uuid4
 
 import pytest
 from fakeredis.aioredis import FakeRedis
-from pydantic import ValidationError
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.security import (
-    can_assign_role,
-    has_minimum_role,
-    is_token_revoked,
     get_active_jtis,
+    is_token_revoked,
     revoke_access_token,
     revoke_all_user_access_tokens,
     revoke_tokens_by_jtis,
-    secure_compare,
     track_jti,
     untrack_jti,
 )
-from app.modules.auth.schemas import ChangePasswordRequest
-from app.modules.users.schemas import RoleEnum, UserCreate
-
-
-class TestUserCreatePasswordSchema:
-    """Pydantic-level validation of password length and policy (issue #130, L4)."""
-
-    def test_rejects_password_shorter_than_12_characters(self):
-        with pytest.raises(ValidationError) as exc:
-            UserCreate(
-                email="a@b.com",
-                password="Aa1bcdefghi",  # 11 characters
-                full_name="Test User",
-                role=RoleEnum.admin,
-                tenant_id=uuid4(),
-            )
-
-        assert any(e["loc"] == ("password",) for e in exc.value.errors())
-
-    @pytest.mark.parametrize(
-        "password",
-        [
-            # 71 ASCII chars = 71 bytes UTF-8
-            pytest.param("Aa1" + ("b" * 68), id="71-bytes-ok"),
-            # 72 ASCII chars = 72 bytes UTF-8 (the boundary)
-            pytest.param("Aa1" + ("b" * 69), id="72-bytes-boundary-ok"),
-            # "Aa1b" (4 bytes) + 34 "ñ"s (68 bytes) = 72 bytes (boundary)
-            pytest.param("Aa1b" + ("ñ" * 34), id="multibyte-72-bytes-boundary-ok"),
-        ],
-    )
-    def test_password_within_72_byte_limit_is_accepted(self, password):
-        user = UserCreate(
-            email="a@b.com",
-            password=password,
-            full_name="Test User",
-            role=RoleEnum.admin,
-            tenant_id=uuid4(),
-        )
-
-        assert user.password == password
-
-    def test_73_bytes_raises_validation_error(self):
-        # 73 ASCII chars = 73 bytes UTF-8 (just over the limit)
-        with pytest.raises(ValidationError) as exc:
-            UserCreate(
-                email="a@b.com",
-                password="Aa1" + ("b" * 70),
-                full_name="Test User",
-                role=RoleEnum.admin,
-                tenant_id=uuid4(),
-            )
-
-        assert "password" in str(exc.value).lower() or "72" in str(exc.value)
-
-    @pytest.mark.parametrize(
-        ("password", "message"),
-        [
-            # "Aa1" (3 bytes) + 35 "ñ"s (70 bytes) = 73 bytes (over the limit)
-            pytest.param("Aa1" + ("ñ" * 35), None, id="multibyte-73-bytes-over-limit"),
-            pytest.param("lowercase1234", "mayuscula", id="missing-uppercase"),
-            pytest.param("UPPERCASE1234", "minuscula", id="missing-lowercase"),
-        ],
-    )
-    def test_rejects_invalid_password(self, password, message):
-        with pytest.raises(ValidationError, match=message):
-            UserCreate(
-                email="a@b.com",
-                password=password,
-                full_name="Test User",
-                role=RoleEnum.admin,
-                tenant_id=uuid4(),
-            )
-
-    def test_rejects_missing_digit(self):
-        with pytest.raises(ValidationError, match="numero"):
-            UserCreate(
-                email="a@b.com",
-                password="NoNumbersHere!",
-                full_name="Test User",
-                role=RoleEnum.admin,
-                tenant_id=uuid4(),
-            )
-
-
-class TestChangePasswordRequestPasswordSchema:
-    """Pydantic-level validation of changed password byte length."""
-
-    def test_72_bytes_ok(self):
-        # Includes uppercase, lowercase, and digit for strength validation.
-        password = "Aa1" + ("b" * 69)
-        request = ChangePasswordRequest(
-            current_password="OldPassword123!",
-            new_password=password,
-        )
-
-        assert request.new_password == password
-
-    def test_multibyte_over_boundary_raises(self):
-        # 3 ASCII bytes + 35 "ñ" chars * 2 bytes = 73 bytes.
-        password = "Aa1" + ("ñ" * 35)
-
-        with pytest.raises(ValidationError):
-            ChangePasswordRequest(
-                current_password="OldPassword123!",
-                new_password=password,
-            )
-
-
-class TestPasswordLengthBoundaryDefenseInDepth:
-    """Service-level validation of password length (issue #130 backstop)."""
-
-    def test_72_bytes_hash_ok(self):
-        from app.core.security import validate_password_length
-
-        validate_password_length("a" * 72)
-
-    def test_73_bytes_service_raises(self):
-        from app.core.exceptions import UserError
-        from app.core.security import validate_password_length
-
-        with pytest.raises(UserError) as exc:
-            validate_password_length("a" * 73)
-
-        assert exc.value.status_code == 400
-
-
-class TestSecureCompare:
-    """Unit coverage for constant-time string comparisons."""
-
-    def test_equal_strings_return_true(self):
-        assert secure_compare("same-token", "same-token") is True
-
-    def test_unequal_strings_return_false(self):
-        assert secure_compare("same-token", "other-token") is False
-
-    def test_different_lengths_return_false(self):
-        assert secure_compare("short", "short-but-longer") is False
-
-    def test_empty_strings_return_true(self):
-        assert secure_compare("", "") is True
-
-
-class TestBcryptShim:
-    """Coverage for password hashing with 72-byte limit (now built-in)."""
-
-    @pytest.mark.parametrize("password_length", [71, 72])
-    def test_hashes_up_to_72_byte_password(self, password_length):
-        from app.core.security import hash_password, verify_password
-
-        password = "a" * password_length
-        hashed = hash_password(password)
-
-        assert verify_password(password, hashed) is True
-
-    @pytest.mark.parametrize("password_length", [73, 200])
-    def test_passwords_over_72_bytes_are_truncated(
-        self,
-        password_length: int,
-    ):
-        from app.core.security import hash_password, verify_password
-
-        password = "a" * password_length
-        truncated = "a" * 72
-
-        # Full password and truncated must both be hashable
-        hashed = hash_password(password)
-
-        # Verify with truncated version must succeed
-        assert verify_password(truncated, hashed) is True
-        # Verify with full version must also succeed (verify also truncates)
-        assert verify_password(password, hashed) is True
-
-
-class TestRoleHelpers:
-    """Matrix coverage for role hierarchy helpers."""
-
-    @pytest.mark.parametrize(
-        ("user_role", "required_role", "expected"),
-        [
-            ("viewer", "viewer", True),
-            ("viewer", "analyst", False),
-            ("viewer", "admin", False),
-            ("viewer", "superadmin", False),
-            ("analyst", "viewer", True),
-            ("analyst", "analyst", True),
-            ("analyst", "admin", False),
-            ("analyst", "superadmin", False),
-            ("admin", "viewer", True),
-            ("admin", "analyst", True),
-            ("admin", "admin", True),
-            ("admin", "superadmin", False),
-            ("superadmin", "viewer", True),
-            ("superadmin", "analyst", True),
-            ("superadmin", "admin", True),
-            ("superadmin", "superadmin", True),
-        ],
-    )
-    def test_has_minimum_role_matrix(
-        self,
-        user_role: str,
-        required_role: str,
-        expected: bool,
-    ):
-        assert has_minimum_role(user_role, required_role) is expected
-
-    @pytest.mark.parametrize("user_role", ["viewer", "unknown-user"])
-    def test_has_minimum_role_rejects_unknown_required_role(self, user_role: str):
-        with pytest.raises(ValueError, match="unknown-required"):
-            has_minimum_role(user_role, "unknown-required")
-
-    @pytest.mark.parametrize("required_role", ["viewer", "analyst", "admin", "superadmin"])
-    def test_has_minimum_role_denies_unknown_user_role(self, required_role: str):
-        assert has_minimum_role("unknown-user", required_role) is False
-
-    @pytest.mark.parametrize(
-        ("assigner_role", "target_role", "expected"),
-        [
-            ("admin", "viewer", True),
-            ("admin", "analyst", True),
-            ("admin", "admin", False),
-            ("viewer", "admin", False),
-            ("superadmin", "admin", True),
-            ("superadmin", "superadmin", False),
-            ("analyst", "viewer", True),
-            ("unknown", "viewer", False),
-        ],
-    )
-    def test_can_assign_role_matrix(
-        self,
-        assigner_role: str,
-        target_role: str,
-        expected: bool,
-    ):
-        assert can_assign_role(assigner_role, target_role) is expected
 
 
 class TestBulkRevocation:
@@ -476,53 +238,6 @@ class TestRevokeAllUserAccessTokensBatch:
             await redis.aclose()
 
 
-class TestBcryptAsyncWrappers:
-    """Verify async wrappers offload bcrypt to threadpool (issue #195)."""
-
-    @pytest.mark.asyncio
-    async def test_hash_password_async_produces_valid_hash(self):
-        """hash_password_async must return a bcrypt hash string."""
-        from app.core.security import hash_password_async
-
-        result = await hash_password_async("testpassword123")
-
-        assert result.startswith("$2")
-        assert len(result) > 0
-
-    @pytest.mark.asyncio
-    async def test_verify_password_async_correct(self):
-        """verify_password_async returns True for matching passwords."""
-        from app.core.security import hash_password, verify_password_async
-
-        h = hash_password("testpassword123")
-
-        assert await verify_password_async("testpassword123", h) is True
-
-    @pytest.mark.asyncio
-    async def test_verify_password_async_wrong(self):
-        """verify_password_async returns False for mismatched passwords."""
-        from app.core.security import hash_password, verify_password_async
-
-        h = hash_password("testpassword123")
-
-        assert await verify_password_async("wrongpassword", h) is False
-
-    @pytest.mark.asyncio
-    async def test_concurrent_bcrypt_does_not_block_event_loop(self):
-        """10 concurrent verifications must complete faster than sequential."""
-        from app.core.security import hash_password, verify_password_async
-
-        h = hash_password("testpassword123")
-        tasks = [verify_password_async("testpassword123", h) for _ in range(10)]
-
-        # If these run sequentially: ~10 × 200 ms = 2 s+
-        # If offloaded to threadpool: all run in parallel < 1 s
-        results = await asyncio.wait_for(
-            asyncio.gather(*tasks), timeout=1.5
-        )
-        assert all(results)
-
-
 class TestRevokeAllUserAccessTokensOrdered:
     """REQ-140-R05: Ordered token revocation with fail-closed cleanup."""
 
@@ -571,8 +286,8 @@ class TestRevokeAllUserAccessTokensOrdered:
     @pytest.mark.asyncio
     async def test_delete_failure_is_typed_and_logs(self):
         """DELETE failure after successful denylist must remain recoverable."""
-        from app.core.security import revoke_all_user_access_tokens
         from app.core.exceptions import RedisUnreachableError
+        from app.core.security import revoke_all_user_access_tokens
 
         redis = AsyncMock()
         redis.smembers = AsyncMock(return_value={b"jti-1", b"jti-2"})

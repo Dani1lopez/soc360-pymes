@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-import subprocess
 import time
 from pathlib import Path
 
@@ -20,6 +19,13 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.pool import NullPool
+
+from tests.helpers.db_bootstrap import (
+    SAFE_IDENTIFIER,
+    assert_safe_test_database,
+    run_alembic,
+    worker_scoped_db_url,
+)
 
 os.environ.setdefault("ENVIRONMENT", "development")
 
@@ -189,43 +195,9 @@ os.environ.setdefault(
     "ci-test-lock-secret-key-32bytes-min-do-not-use-in-prod",
 )
 
-_SAFE_IDENTIFIER = re.compile(r"^[A-Za-z0-9_]+$")
-
-
-
-def _worker_scoped_db_url(url: str, worker_id: str) -> str:
-    """Append the xdist worker id to the URL's database name.
-
-    Every pytest-xdist worker is a separate process running the full suite
-    against the SAME Postgres instance. Without a distinct database per
-    worker, two workers would concurrently ``alembic downgrade base`` /
-    ``upgrade head`` the same physical database, corrupting each other's
-    schema and data mid-test-run.
-    """
-    if not worker_id:
-        return url
-    parsed = make_url(url)
-    if (parsed.database or "").endswith(f"_{worker_id}"):
-        # Already scoped (e.g. the env was exported by this module and the
-        # module is evaluated again in the same process): never double-scope.
-        return url
-    if not parsed.database or not _SAFE_IDENTIFIER.match(worker_id):
-        raise RuntimeError(
-            "Cannot derive a worker-scoped database name from "
-            f"{parsed.render_as_string(hide_password=True)!r} and worker id "
-            f"{worker_id!r}."
-        )
-    # render_as_string(hide_password=False) is required: str(url) masks the
-    # password as "***" by default, which would silently break every
-    # connection made with this worker-scoped URL.
-    return parsed.set(database=f"{parsed.database}_{worker_id}").render_as_string(
-        hide_password=False
-    )
-
-
 _XDIST_WORKER_ID = _xdist_worker_id()
-TEST_DATABASE_URL = _worker_scoped_db_url(os.environ["DATABASE_URL"], _XDIST_WORKER_ID)
-MIGRATION_DATABASE_URL = _worker_scoped_db_url(
+TEST_DATABASE_URL = worker_scoped_db_url(os.environ["DATABASE_URL"], _XDIST_WORKER_ID)
+MIGRATION_DATABASE_URL = worker_scoped_db_url(
     os.environ["DATABASE_URL_MIGRATION"], _XDIST_WORKER_ID
 )
 if _XDIST_WORKER_ID:
@@ -334,7 +306,7 @@ async def _ensure_database_exists(conn, dbname: str) -> None:
     inside a transaction block, and the target database itself may not
     exist yet, so no other connection target works here.
     """
-    if not _SAFE_IDENTIFIER.match(dbname):
+    if not SAFE_IDENTIFIER.match(dbname):
         raise RuntimeError(f"Refusing to create database with unsafe name: {dbname!r}")
 
     exists = await conn.fetchval(
@@ -442,21 +414,8 @@ async def _bootstrap_worker_database() -> None:
 
 
 def _assert_safe_test_database() -> None:
-    """Fail closed before any destructive migration reset.
-
-    Guards against a misconfigured MIGRATION_DATABASE_URL wiping a real
-    database: the environment must not be production/staging and the target
-    DB name must look like a test database.
-    """
-    env = os.environ.get("ENVIRONMENT", "").lower()
-    if env in {"production", "prod", "staging"}:
-        raise RuntimeError(f"Refusing destructive DB reset in ENVIRONMENT={env!r}")
-    db_name = (make_url(MIGRATION_DATABASE_URL).database or "").lower()
-    if "test" not in db_name:
-        raise RuntimeError(
-            f"Refusing 'alembic downgrade base': database {db_name!r} does not "
-            "look like a test database (name must contain 'test')."
-        )
+    """Fail closed before any destructive migration reset (see db_bootstrap)."""
+    assert_safe_test_database(os.environ.get("ENVIRONMENT", ""), MIGRATION_DATABASE_URL)
 
 
 def _seed_password_hash(password: str) -> str:
@@ -465,24 +424,11 @@ def _seed_password_hash(password: str) -> str:
 
 def _run_alembic(*args: str) -> None:
     """Run alembic command with MIGRATION_DATABASE_URL env."""
-    env = {
-        **os.environ,
-        "DATABASE_URL_MIGRATION": MIGRATION_DATABASE_URL,
-    }
-    result = subprocess.run(
-        ["uv", "run", "alembic", *args],
-        cwd=Path(__file__).resolve().parent.parent,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        env=env,
+    run_alembic(
+        args,
+        database_url=MIGRATION_DATABASE_URL,
+        project_root=Path(__file__).resolve().parent.parent,
     )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"alembic {' '.join(args)} failed:\n"
-            f"stdout: {result.stdout}\n"
-            f"stderr: {result.stderr}"
-        )
 
 
 # ✅ SYNC fixture — usa asyncio.run() para no contaminar ningún loop de test

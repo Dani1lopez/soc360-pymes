@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from unittest.mock import AsyncMock, patch
@@ -9,6 +10,9 @@ from app.core.redis import get_redis
 from app.event_bus import EventBus
 from fakeredis.aioredis import FakeRedis
 from redis.exceptions import RedisError
+
+
+pytestmark = pytest.mark.integration
 
 
 @pytest_asyncio.fixture(autouse=True)

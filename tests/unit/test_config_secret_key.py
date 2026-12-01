@@ -1,4 +1,5 @@
 """Tests for app/core/config.py — SECRET_KEY strength validation (issue #250)."""
+
 from __future__ import annotations
 
 import pytest
@@ -31,59 +32,55 @@ class TestSecretKeyMinimumLength:
                 **_REQUIRED,
             )
 
-    def test_128_char_key_accepted(self):
-        """A 128-character key with sufficient entropy must be accepted."""
+    @pytest.mark.parametrize(
+        "key",
+        [
+            pytest.param(
+                "".join(chr(ord("a") + (i % 26)) for i in range(128)),
+                id="128-chars-diverse",
+            ),
+            pytest.param(_VALID_KEY, id="valid-random-like"),
+            pytest.param(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_",
+                id="token-urlsafe-style",
+            ),
+        ],
+    )
+    def test_strong_key_accepted(self, key):
+        """High-entropy keys of at least 128 characters must be accepted unchanged."""
         from app.core.config import Settings
 
-        key = "abcdefghijklmnopqrstuvwxyz" * 5  # 130 chars > 128
-        # Trim to exactly 128 with diverse chars
-        key = "".join(chr(ord("a") + (i % 26)) for i in range(128))
         s = Settings(
             _env_file=None,
             SECRET_KEY=key,
             LLM_PROVIDER="ollama",
             **_REQUIRED,
         )
-        assert len(s.SECRET_KEY) >= 128
+        assert s.SECRET_KEY == key
 
 
 class TestSecretKeyEntropy:
     """SECRET_KEY must have sufficient entropy."""
 
-    def test_repeated_single_char_rejected(self):
-        """A 128+ key consisting of a single repeated char must be rejected."""
+    @pytest.mark.parametrize(
+        "key",
+        [
+            # 128 identical characters: max freq ratio = 1.0 > 0.5
+            pytest.param("x" * 128, id="single-repeated-char"),
+            # 65 identical 'x' out of 128: max freq ratio ≈ 0.508 > 0.5
+            pytest.param(
+                "x" * 65 + "".join(chr(ord("a") + (i % 26)) for i in range(63)),
+                id="mostly-repeated-char",
+            ),
+            # 128 chars, only 4 unique, Shannon entropy = 2.0 bits/char < 3.0
+            pytest.param("abcd" * 32, id="low-shannon-entropy"),
+        ],
+    )
+    def test_low_entropy_key_rejected(self, key):
+        """Keys with a dominant character or low Shannon entropy MUST be rejected."""
         from app.core.config import Settings
 
-        # 128 identical characters — max freq ratio = 1.0 > 0.5
-        with pytest.raises(ValueError, match="entropía|entrop"):
-            Settings(
-                _env_file=None,
-                SECRET_KEY="x" * 128,
-                LLM_PROVIDER="ollama",
-                **_REQUIRED,
-            )
-
-    def test_mostly_repeated_char_rejected(self):
-        """A key where >50% of chars are the same must be rejected."""
-        from app.core.config import Settings
-
-        # 65 identical 'x' out of 128 — max freq ratio ≈ 0.508 > 0.5
-        key = "x" * 65 + "".join(chr(ord("a") + (i % 26)) for i in range(63))
-        with pytest.raises(ValueError, match="entropía|entrop"):
-            Settings(
-                _env_file=None,
-                SECRET_KEY=key,
-                LLM_PROVIDER="ollama",
-                **_REQUIRED,
-            )
-
-    def test_low_shannon_entropy_rejected(self):
-        """A key with Shannon entropy below 3.0 bits/char must be rejected."""
-        from app.core.config import Settings
-
-        # 128 chars with only 4 unique chars, each appearing 32 times
-        # Shannon entropy = -4 * (32/128) * log2(32/128) = -1 * log2(0.25) = 2.0 bits/char
-        key = "abcd" * 32  # 128 chars, only a/b/c/d
         with pytest.raises(ValueError, match="entropía|entrop"):
             Settings(
                 _env_file=None,
@@ -91,37 +88,3 @@ class TestSecretKeyEntropy:
                 LLM_PROVIDER="ollama",
                 **_REQUIRED,
             )
-
-
-class TestSecretKeyValidKeys:
-    """Valid SECRET_KEY values must be accepted."""
-
-    def test_valid_random_like_key_accepted(self):
-        """A high-entropy key must pass validation."""
-        from app.core.config import Settings
-
-        s = Settings(
-            _env_file=None,
-            SECRET_KEY=_VALID_KEY,
-            LLM_PROVIDER="ollama",
-            **_REQUIRED,
-        )
-        assert s.SECRET_KEY == _VALID_KEY
-
-    def test_token_urlsafe_style_accepted(self):
-        """A key resembling secrets.token_urlsafe(64) output must be accepted."""
-        from app.core.config import Settings
-
-        # URL-safe base64-like alphabet (A-Z, a-z, 0-9, -, _) with 86 unique chars
-        # 96 chars * 2 = 192 chars, well above 128, with high entropy
-        key = (
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-        )
-        s = Settings(
-            _env_file=None,
-            SECRET_KEY=key,
-            LLM_PROVIDER="ollama",
-            **_REQUIRED,
-        )
-        assert len(s.SECRET_KEY) >= 128

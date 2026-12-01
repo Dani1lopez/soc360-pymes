@@ -194,14 +194,6 @@ async def test_cancellation(setup):
     s.session.rollback.assert_awaited_once()
 
 
-async def test_cancellation_before_claim_leaves_scan_untouched(setup):
-    s = setup
-    s.load.side_effect = asyncio.CancelledError()
-    with pytest.raises(asyncio.CancelledError):
-        await execute(s)
-    s.transition.assert_not_awaited()
-
-
 async def test_cancellation_during_failure_cleanup_still_marks_failed(setup):
     s = setup
     s.run.side_effect = NmapRunError("timeout")
@@ -225,10 +217,23 @@ async def test_cancellation_during_failure_cleanup_still_marks_failed(setup):
     assert done == ["timeout"]
 
 
-async def test_unexpected_error_before_claim_does_not_touch_the_scan(setup):
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        pytest.param(
+            asyncio.CancelledError(),
+            asyncio.CancelledError,
+            id="cancellation-before-claim",
+        ),
+        pytest.param(
+            RuntimeError("db down"), RuntimeError, id="unexpected-error-before-claim"
+        ),
+    ],
+)
+async def test_failure_before_claim_leaves_scan_untouched(setup, error, expected):
     s = setup
-    s.load.side_effect = RuntimeError("db down")
-    with pytest.raises(RuntimeError):
+    s.load.side_effect = error
+    with pytest.raises(expected):
         await execute(s)
     s.transition.assert_not_awaited()
 

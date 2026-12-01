@@ -1,4 +1,5 @@
 """Tests for event_schemas.py (T2.1) — Pydantic models for auth.login event."""
+
 from __future__ import annotations
 
 import uuid
@@ -11,89 +12,53 @@ from pydantic import ValidationError
 class TestBaseEvent:
     """Validate BaseEvent Pydantic model."""
 
-    def test_base_event_requires_event_id(self):
-        """BaseEvent MUST require event_id field."""
+    @pytest.mark.parametrize("missing", ["event_id", "event_type", "tenant_id"])
+    def test_base_event_requires_field(self, missing: str):
+        """BaseEvent MUST require event_id, event_type and tenant_id."""
         from app.event_schemas import BaseEvent
 
+        fields = {
+            "event_id": uuid.uuid4(),
+            "event_type": "auth.login",
+            "tenant_id": uuid.uuid4(),
+            "timestamp": datetime.now(timezone.utc),
+        }
+        del fields[missing]
         with pytest.raises(ValidationError) as exc_info:
-            BaseEvent(
-                event_type="auth.login",
-                tenant_id=uuid.uuid4(),
-                timestamp=datetime.now(timezone.utc),
-            )
+            BaseEvent(**fields)
         errors = exc_info.value.errors()
-        assert any(e["loc"] == ("event_id",) for e in errors)
+        assert any(e["loc"] == (missing,) for e in errors)
 
-    def test_base_event_requires_event_type(self):
-        """BaseEvent MUST require event_type field."""
-        from app.event_schemas import BaseEvent
-
-        with pytest.raises(ValidationError) as exc_info:
-            BaseEvent(
-                event_id=uuid.uuid4(),
-                tenant_id=uuid.uuid4(),
-                timestamp=datetime.now(timezone.utc),
-            )
-        errors = exc_info.value.errors()
-        assert any(e["loc"] == ("event_type",) for e in errors)
-
-    def test_base_event_requires_tenant_id(self):
-        """BaseEvent MUST require tenant_id field."""
-        from app.event_schemas import BaseEvent
-
-        with pytest.raises(ValidationError) as exc_info:
-            BaseEvent(
-                event_id=uuid.uuid4(),
-                event_type="auth.login",
-                timestamp=datetime.now(timezone.utc),
-            )
-        errors = exc_info.value.errors()
-        assert any(e["loc"] == ("tenant_id",) for e in errors)
 
 class TestAuthLoginEvent:
     """Validate AuthLoginEvent Pydantic model."""
 
-    def test_auth_login_event_requires_user_id(self):
-        """AuthLoginEvent MUST require user_id field."""
+    @pytest.mark.parametrize(
+        ("field", "user_id", "email_hash"),
+        [
+            pytest.param("user_id", "", "a" * 32, id="user-id-empty"),
+            pytest.param("email_hash", "user-123", "", id="email-hash-empty"),
+            pytest.param(
+                "email_hash", "user-123", "", id="email-hash-must-be-non-empty"
+            ),
+        ],
+    )
+    def test_auth_login_event_rejects_empty_identity_field(
+        self, field: str, user_id: str, email_hash: str
+    ):
+        """AuthLoginEvent MUST reject an empty user_id or email_hash."""
         from app.event_schemas import AuthLoginEvent
 
         with pytest.raises(ValidationError) as exc_info:
             AuthLoginEvent(
-                user_id="",  # empty string should fail
-                email_hash="a" * 32,
+                user_id=user_id,
+                email_hash=email_hash,
                 ip_prefix="192.168.1.0/24",
                 user_agent="Mozilla/5.0",
             )
         errors = exc_info.value.errors()
-        assert any(e["loc"] == ("user_id",) for e in errors)
+        assert any(e["loc"] == (field,) for e in errors)
 
-    def test_auth_login_event_requires_email_hash(self):
-        """AuthLoginEvent MUST require email_hash field."""
-        from app.event_schemas import AuthLoginEvent
-
-        with pytest.raises(ValidationError) as exc_info:
-            AuthLoginEvent(
-                user_id="user-123",
-                email_hash="",  # empty should fail
-                ip_prefix="192.168.1.0/24",
-                user_agent="Mozilla/5.0",
-            )
-        errors = exc_info.value.errors()
-        assert any(e["loc"] == ("email_hash",) for e in errors)
-
-    def test_auth_login_event_email_hash_must_be_non_empty(self):
-        """AuthLoginEvent email_hash MUST be non-empty."""
-        from app.event_schemas import AuthLoginEvent
-
-        with pytest.raises(ValidationError) as exc_info:
-            AuthLoginEvent(
-                user_id="user-123",
-                email_hash="",  # empty should fail min_length
-                ip_prefix="192.168.1.0/24",
-                user_agent="Mozilla/5.0",
-            )
-        errors = exc_info.value.errors()
-        assert any(e["loc"] == ("email_hash",) for e in errors)
 
 class TestAuthLoginEventSerialization:
     """Validate serialization/deserialization of AuthLoginEvent."""
@@ -168,6 +133,7 @@ class TestAuthSuperadminLoginEvent:
         assert event.event_type == "system.auth.login"
         assert event.is_superadmin is True
         assert event.tenant_id is None
+
 
 class TestAuthSuperadminLoginEventSerialization:
     """Validate serialization of AuthSuperadminLoginEvent."""

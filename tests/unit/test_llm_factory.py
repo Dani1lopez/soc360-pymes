@@ -5,6 +5,7 @@ These tests verify that:
 2. Provider instances are cached (singleton pattern) within a process
 3. Unknown provider names raise LLMResponseError with a safe (no key) message
 """
+
 from __future__ import annotations
 
 import pytest
@@ -13,66 +14,24 @@ import pytest
 class TestProviderFactorySelection:
     """Verify factory maps provider names to correct provider classes."""
 
-    def test_factory_returns_openai_compat_for_groq(self):
-        """groq → OpenAICompatProvider."""
+    @pytest.mark.parametrize(
+        "provider_name",
+        [
+            pytest.param("groq", id="groq"),
+            pytest.param("ollama", id="ollama"),
+            pytest.param("openai", id="openai"),
+            pytest.param("mistral", id="mistral"),
+            pytest.param("cohere", id="cohere"),
+            pytest.param("together", id="together"),
+            pytest.param("huggingface", id="huggingface"),
+        ],
+    )
+    def test_factory_returns_openai_compat_provider(self, provider_name: str):
+        """Each OpenAI-compatible provider name maps to OpenAICompatProvider."""
         from app.core.llm import _create_provider
-
-        provider = _create_provider("groq")
         from app.core.llm import OpenAICompatProvider
 
-        assert isinstance(provider, OpenAICompatProvider)
-
-    def test_factory_returns_openai_compat_for_ollama(self):
-        """ollama → OpenAICompatProvider."""
-        from app.core.llm import _create_provider
-
-        provider = _create_provider("ollama")
-        from app.core.llm import OpenAICompatProvider
-
-        assert isinstance(provider, OpenAICompatProvider)
-
-    def test_factory_returns_openai_compat_for_openai(self):
-        """openai → OpenAICompatProvider."""
-        from app.core.llm import _create_provider
-
-        provider = _create_provider("openai")
-        from app.core.llm import OpenAICompatProvider
-
-        assert isinstance(provider, OpenAICompatProvider)
-
-    def test_factory_returns_openai_compat_for_mistral(self):
-        """mistral → OpenAICompatProvider."""
-        from app.core.llm import _create_provider
-
-        provider = _create_provider("mistral")
-        from app.core.llm import OpenAICompatProvider
-
-        assert isinstance(provider, OpenAICompatProvider)
-
-    def test_factory_returns_openai_compat_for_cohere(self):
-        """cohere → OpenAICompatProvider."""
-        from app.core.llm import _create_provider
-
-        provider = _create_provider("cohere")
-        from app.core.llm import OpenAICompatProvider
-
-        assert isinstance(provider, OpenAICompatProvider)
-
-    def test_factory_returns_openai_compat_for_together(self):
-        """together → OpenAICompatProvider."""
-        from app.core.llm import _create_provider
-
-        provider = _create_provider("together")
-        from app.core.llm import OpenAICompatProvider
-
-        assert isinstance(provider, OpenAICompatProvider)
-
-    def test_factory_returns_openai_compat_for_huggingface(self):
-        """huggingface → OpenAICompatProvider."""
-        from app.core.llm import _create_provider
-
-        provider = _create_provider("huggingface")
-        from app.core.llm import OpenAICompatProvider
+        provider = _create_provider(provider_name)
 
         assert isinstance(provider, OpenAICompatProvider)
 
@@ -140,7 +99,9 @@ class TestProviderSingletonCache:
 
         # Second call with SAME provider name → same object (cached)
         provider_a2 = get_llm_provider()
-        assert provider_a is provider_a2, "Same provider name must return the same cached instance"
+        assert (
+            provider_a is provider_a2
+        ), "Same provider name must return the same cached instance"
 
         # Third call: LLM_PROVIDER="anthropic" → different singleton slot
         monkeypatch.setattr("app.core.llm.settings.LLM_PROVIDER", "anthropic")
@@ -188,13 +149,28 @@ class TestFactoryUsesCorrectConfig:
 class TestOllamaProviderConfig:
     """Verify ollama provider is wired with correct Ollama-specific settings."""
 
-    def test_ollama_provider_uses_ollama_base_url(self):
-        """Ollama provider must normalize the base URL to the v1 API root."""
+    @pytest.mark.parametrize(
+        ("attr", "expected"),
+        [
+            pytest.param(
+                "_base_url", "http://localhost:11434/v1", id="base-url-v1-root"
+            ),
+            pytest.param("_model", lambda s: s.OLLAMA_MODEL, id="model-from-settings"),
+            pytest.param("_api_key", "", id="no-auth-empty-key"),
+            pytest.param(
+                "_timeout", lambda s: s.LLM_TIMEOUT, id="timeout-from-settings"
+            ),
+        ],
+    )
+    def test_ollama_provider_config(self, attr: str, expected: object) -> None:
+        """Ollama provider is wired with Ollama-specific settings (callables read settings at test time)."""
         from app.core.llm import _create_provider
+        from app.core.config import settings
 
         provider = _create_provider("ollama")
+        wanted = expected(settings) if callable(expected) else expected
 
-        assert provider._base_url == "http://localhost:11434/v1"
+        assert getattr(provider, attr) == wanted
 
     def test_ollama_provider_does_not_use_openai_base_url(self):
         """Ollama provider must NOT inherit https://api.openai.com/v1 as base_url."""
@@ -211,33 +187,10 @@ class TestOllamaProviderConfig:
 
         provider = _create_provider("ollama")
 
-        assert f"{provider._base_url}{provider.ENDPOINT}" == "http://localhost:11434/v1/chat/completions"
-
-    def test_ollama_provider_uses_ollama_model(self):
-        """Ollama provider model is taken from settings.OLLAMA_MODEL."""
-        from app.core.llm import _create_provider
-        from app.core.config import settings
-
-        provider = _create_provider("ollama")
-
-        assert provider._model == settings.OLLAMA_MODEL
-
-    def test_ollama_provider_uses_empty_api_key(self):
-        """Ollama has no auth — api_key must be empty string."""
-        from app.core.llm import _create_provider
-
-        provider = _create_provider("ollama")
-
-        assert provider._api_key == ""
-
-    def test_ollama_provider_uses_llm_timeout(self):
-        """Ollama provider timeout is taken from settings.LLM_TIMEOUT."""
-        from app.core.llm import _create_provider
-        from app.core.config import settings
-
-        provider = _create_provider("ollama")
-
-        assert provider._timeout == settings.LLM_TIMEOUT
+        assert (
+            f"{provider._base_url}{provider.ENDPOINT}"
+            == "http://localhost:11434/v1/chat/completions"
+        )
 
 
 class TestGetLlmProviderDependency:
@@ -302,33 +255,35 @@ class TestEdgeCases:
         provider = _create_provider("anthropic")
         assert provider._base_url == "https://custom.anthropic.example.com"
 
-    def test_ollama_url_normalize_adds_v1(self):
-        """URL without /v1 gets it appended (spec R08)."""
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            pytest.param(
+                "http://localhost:11434", "http://localhost:11434/v1", id="adds-v1"
+            ),
+            pytest.param(
+                "http://localhost:11434/v1",
+                "http://localhost:11434/v1",
+                id="passthrough",
+            ),
+            pytest.param(
+                "http://localhost:11434/",
+                "http://localhost:11434/v1",
+                id="strips-trailing-slash",
+            ),
+            pytest.param(
+                "http://localhost:11434/v1/",
+                "http://localhost:11434/v1",
+                id="v1-trailing-slash",
+            ),
+        ],
+    )
+    def test_ollama_url_normalize(self, raw: str, expected: str) -> None:
+        """Ollama base URL is normalized to a single /v1 API root (spec R08)."""
         from app.core.llm import OpenAICompatProvider
 
-        result = OpenAICompatProvider._normalize_ollama_url("http://localhost:11434")
-        assert result == "http://localhost:11434/v1"
-
-    def test_ollama_url_normalize_passthrough(self):
-        """Already-correct URL passes through unchanged (spec R08)."""
-        from app.core.llm import OpenAICompatProvider
-
-        result = OpenAICompatProvider._normalize_ollama_url("http://localhost:11434/v1")
-        assert result == "http://localhost:11434/v1"
-
-    def test_ollama_url_normalize_trailing_slash(self):
-        """Trailing slash is stripped before /v1 append (spec R08)."""
-        from app.core.llm import OpenAICompatProvider
-
-        result = OpenAICompatProvider._normalize_ollama_url("http://localhost:11434/")
-        assert result == "http://localhost:11434/v1"
-
-    def test_ollama_url_normalize_already_has_v1_trailing_slash(self):
-        """URL ending with /v1/ is normalized to /v1 (no double slash)."""
-        from app.core.llm import OpenAICompatProvider
-
-        result = OpenAICompatProvider._normalize_ollama_url("http://localhost:11434/v1/")
-        assert result == "http://localhost:11434/v1"
+        result = OpenAICompatProvider._normalize_ollama_url(raw)
+        assert result == expected
 
 
 class TestOpenAICompatBaseURLs:

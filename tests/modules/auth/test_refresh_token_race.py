@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from uuid import UUID
 
+import pytest
 from fakeredis.aioredis import FakeRedis
 from httpx import AsyncClient, ASGITransport, Response
 from sqlalchemy import func, select, text, update
@@ -46,25 +47,37 @@ async def _refresh_with_cookie(client: AsyncClient, refresh_token: str) -> Respo
 
 async def _count_refresh_tokens(db_session: AsyncSession, user_id: UUID) -> int:
     await db_session.execute(text("SET LOCAL app.is_superadmin = 'true'"))
-    return await db_session.scalar(
-        select(func.count()).select_from(RefreshToken).where(RefreshToken.user_id == user_id)
-    ) or 0
+    return (
+        await db_session.scalar(
+            select(func.count())
+            .select_from(RefreshToken)
+            .where(RefreshToken.user_id == user_id)
+        )
+        or 0
+    )
 
 
 async def _count_active_refresh_tokens(db_session: AsyncSession, user_id: UUID) -> int:
     await db_session.execute(text("SET LOCAL app.is_superadmin = 'true'"))
-    return await db_session.scalar(
-        select(func.count())
-        .select_from(RefreshToken)
-        .where(RefreshToken.user_id == user_id)
-        .where(RefreshToken.revoked_at.is_(None))
-        .where(RefreshToken.expires_at > datetime.now(timezone.utc))
-    ) or 0
+    return (
+        await db_session.scalar(
+            select(func.count())
+            .select_from(RefreshToken)
+            .where(RefreshToken.user_id == user_id)
+            .where(RefreshToken.revoked_at.is_(None))
+            .where(RefreshToken.expires_at > datetime.now(timezone.utc))
+        )
+        or 0
+    )
 
 
-async def _get_refresh_record(db_session: AsyncSession, raw_token: str) -> RefreshToken | None:
+async def _get_refresh_record(
+    db_session: AsyncSession, raw_token: str
+) -> RefreshToken | None:
     return await db_session.scalar(
-        select(RefreshToken).where(RefreshToken.token_hash == _hash_refresh_token(raw_token))
+        select(RefreshToken).where(
+            RefreshToken.token_hash == _hash_refresh_token(raw_token)
+        )
     )
 
 
@@ -84,10 +97,16 @@ async def _ensure_user_exists(db: AsyncSession) -> None:
     )
     if not tenant_exists:
         await db.execute(
-            pg_insert(Tenant).values(
-                id=UUID(TENANT_A_ID), name="Empresa Alpha", slug="empresa-alpha",
-                plan="starter", is_active=True, max_assets=50,
-            ).on_conflict_do_nothing(index_elements=["id"])
+            pg_insert(Tenant)
+            .values(
+                id=UUID(TENANT_A_ID),
+                name="Empresa Alpha",
+                slug="empresa-alpha",
+                plan="starter",
+                is_active=True,
+                max_assets=50,
+            )
+            .on_conflict_do_nothing(index_elements=["id"])
         )
         await db.flush()
 
@@ -96,11 +115,18 @@ async def _ensure_user_exists(db: AsyncSession) -> None:
     )
     if not user_exists:
         await db.execute(
-            pg_insert(User).values(
-                id=UUID(ADMIN_A_ID), tenant_id=UUID(TENANT_A_ID),
-                email=ADMIN_A_EMAIL, hashed_password=hash_password(ADMIN_A_PASSWORD),
-                full_name="Admin Alpha", role="admin", is_active=True, is_superadmin=False,
-            ).on_conflict_do_nothing(index_elements=["id"])
+            pg_insert(User)
+            .values(
+                id=UUID(ADMIN_A_ID),
+                tenant_id=UUID(TENANT_A_ID),
+                email=ADMIN_A_EMAIL,
+                hashed_password=hash_password(ADMIN_A_PASSWORD),
+                full_name="Admin Alpha",
+                role="admin",
+                is_active=True,
+                is_superadmin=False,
+            )
+            .on_conflict_do_nothing(index_elements=["id"])
         )
         await db.flush()
 
@@ -184,7 +210,9 @@ async def test_refresh_token_concurrent_race(isolated_db_session):
     successful = [r for r in responses if r.status_code == 200]
     unauthorized = [r for r in responses if r.status_code == 401]
 
-    assert len(successful) == 1, f"Expected 1 success, got {len(successful)}: {[r.status_code for r in responses]}"
+    assert (
+        len(successful) == 1
+    ), f"Expected 1 success, got {len(successful)}: {[r.status_code for r in responses]}"
     assert len(unauthorized) == 1, f"Expected 1 unauthorized, got {len(unauthorized)}"
 
     # Verify final state: login token + rotated token = 2 total. Under the
@@ -195,8 +223,12 @@ async def test_refresh_token_concurrent_race(isolated_db_session):
         after_total = await _count_refresh_tokens(verify, user_id)
         after_active = await _count_active_refresh_tokens(verify, user_id)
 
-    assert after_total == 2, f"Expected 2 total tokens (login + rotated), got {after_total}"
-    assert after_active == 0, f"Expected 0 active tokens after replay revocation, got {after_active}"
+    assert (
+        after_total == 2
+    ), f"Expected 2 total tokens (login + rotated), got {after_total}"
+    assert (
+        after_active == 0
+    ), f"Expected 0 active tokens after replay revocation, got {after_active}"
 
     # The winner's fresh credentials are dead too: the replay revoked the
     # family, so its refresh cookie and its access JWT are both rejected.
@@ -211,16 +243,20 @@ async def test_refresh_token_concurrent_race(isolated_db_session):
             "/api/v1/users/me",
             headers={"Authorization": f"Bearer {winner_access}"},
         )
-        assert me.status_code == 401, (
-            "winner's access JWT must be rejected after the replay revocation"
+        assert (
+            me.status_code == 401
+        ), "winner's access JWT must be rejected after the replay revocation"
+        winner_refresh_response = await _refresh_with_cookie(
+            winner_client, winner_refresh
         )
-        winner_refresh_response = await _refresh_with_cookie(winner_client, winner_refresh)
-    assert winner_refresh_response.status_code == 401, (
-        "winner's rotated refresh cookie must be rejected after the replay revocation"
-    )
+    assert (
+        winner_refresh_response.status_code == 401
+    ), "winner's rotated refresh cookie must be rejected after the replay revocation"
 
 
-async def test_replay_cleanup_preserves_jwt_tracked_after_replay_commit(isolated_db_session):
+async def test_replay_cleanup_preserves_jwt_tracked_after_replay_commit(
+    isolated_db_session,
+):
     """The post-commit Redis cleanup of a replay must not touch newer JWTs.
 
     The replay's revocation commit releases the per-user advisory lock, so a
@@ -286,7 +322,9 @@ async def test_replay_cleanup_preserves_jwt_tracked_after_replay_commit(isolated
 
     # A fresh login DURING the pause: it acquires the just-released lock,
     # mints a current-version JWT and tracks its JTI after the snapshot.
-    concurrent_client = _make_client_with_session(isolated_db_session, redis=shared_redis)
+    concurrent_client = _make_client_with_session(
+        isolated_db_session, redis=shared_redis
+    )
     async with concurrent_client:
         concurrent_login = await concurrent_client.post(
             "/api/v1/auth/login",
@@ -328,30 +366,31 @@ async def test_replay_cleanup_preserves_jwt_tracked_after_replay_commit(isolated
         assert await shared_redis.exists(f"revoked:{new_jti}") == 0
 
 
-async def test_refresh_token_revoked_after_lock(client: AsyncClient, seed_data, db_session: AsyncSession):
-    refresh_token = await _login_and_get_refresh_token(client)
-    user_id = UUID(ADMIN_A_ID)
-    before_total = await _count_refresh_tokens(db_session, user_id)
-
-    record = await _get_refresh_record(db_session, refresh_token)
-    assert record is not None
+def _mark_revoked(record) -> None:
     record.revoked_at = datetime.now(timezone.utc)
-    await db_session.flush()
-
-    response = await _refresh_with_cookie(client, refresh_token)
-
-    assert response.status_code == 401
-    assert await _count_refresh_tokens(db_session, user_id) == before_total
 
 
-async def test_refresh_token_expired(client: AsyncClient, seed_data, db_session: AsyncSession):
+def _mark_expired(record) -> None:
+    record.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+
+
+@pytest.mark.parametrize(
+    "make_unusable",
+    [
+        pytest.param(_mark_revoked, id="revoked"),
+        pytest.param(_mark_expired, id="expired"),
+    ],
+)
+async def test_unusable_refresh_token_is_rejected_without_new_rows(
+    client: AsyncClient, seed_data, db_session: AsyncSession, make_unusable
+):
     refresh_token = await _login_and_get_refresh_token(client)
     user_id = UUID(ADMIN_A_ID)
     before_total = await _count_refresh_tokens(db_session, user_id)
 
     record = await _get_refresh_record(db_session, refresh_token)
     assert record is not None
-    record.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    make_unusable(record)
     await db_session.flush()
 
     response = await _refresh_with_cookie(client, refresh_token)
@@ -360,7 +399,9 @@ async def test_refresh_token_expired(client: AsyncClient, seed_data, db_session:
     assert await _count_refresh_tokens(db_session, user_id) == before_total
 
 
-async def test_refresh_token_happy_path_preserved(client: AsyncClient, seed_data, db_session: AsyncSession):
+async def test_refresh_token_happy_path_preserved(
+    client: AsyncClient, seed_data, db_session: AsyncSession
+):
     from sqlalchemy import text as sa_text
 
     from app.core.database import set_tenant_context

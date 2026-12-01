@@ -1,4 +1,5 @@
 """Tests for app/dependencies.py — T3.1: EventBus dependency injection."""
+
 from __future__ import annotations
 
 from uuid import uuid4
@@ -59,19 +60,35 @@ class TestGetCurrentUserTenantContext:
         return mock_db, mock_user, mock_tenant
 
     @pytest.mark.asyncio
-    async def test_superadmin_sets_tenant_context_with_is_superadmin_true(
-        self, valid_token_payload, mock_db_and_row
+    @pytest.mark.parametrize(
+        "is_superadmin", [True, False], ids=["superadmin", "normal-user"]
+    )
+    async def test_get_current_user_sets_tenant_context(
+        self, valid_token_payload, mock_db_and_row, is_superadmin
     ):
-        """T2: Superadmin → set_tenant_context called with is_superadmin=True."""
+        """T2/T3: set_tenant_context receives the user's tenant_id and the superadmin flag."""
         mock_db, mock_user, _ = mock_db_and_row
-        mock_user.is_superadmin = True
+        mock_user.is_superadmin = is_superadmin
         mock_user.tenant_id = uuid4()
 
-        with patch("app.dependencies.auth.decode_access_token", return_value=valid_token_payload), \
-             patch("app.dependencies.auth.check_redis_healthy", AsyncMock(return_value=True)), \
-             patch("app.dependencies.auth.is_token_revoked", AsyncMock(return_value=False)), \
-             patch("app.dependencies.auth.set_tenant_context", AsyncMock()) as mock_set_ctx:
+        with (
+            patch(
+                "app.dependencies.auth.decode_access_token",
+                return_value=valid_token_payload,
+            ),
+            patch(
+                "app.dependencies.auth.check_redis_healthy",
+                AsyncMock(return_value=True),
+            ),
+            patch(
+                "app.dependencies.auth.is_token_revoked", AsyncMock(return_value=False)
+            ),
+            patch(
+                "app.dependencies.auth.set_tenant_context", AsyncMock()
+            ) as mock_set_ctx,
+        ):
             from app.dependencies import get_current_user
+
             result = await get_current_user(
                 token="Bearer token",
                 db=mock_db,
@@ -79,32 +96,7 @@ class TestGetCurrentUserTenantContext:
             )
 
         mock_set_ctx.assert_awaited_once_with(
-            mock_db, mock_user.tenant_id, True
-        )
-        assert result is mock_user
-
-    @pytest.mark.asyncio
-    async def test_normal_user_sets_tenant_context_with_tenant_id(
-        self, valid_token_payload, mock_db_and_row
-    ):
-        """T3: Normal user → set_tenant_context called with correct tenant_id."""
-        mock_db, mock_user, _ = mock_db_and_row
-        mock_user.is_superadmin = False
-        mock_user.tenant_id = uuid4()
-
-        with patch("app.dependencies.auth.decode_access_token", return_value=valid_token_payload), \
-             patch("app.dependencies.auth.check_redis_healthy", AsyncMock(return_value=True)), \
-             patch("app.dependencies.auth.is_token_revoked", AsyncMock(return_value=False)), \
-             patch("app.dependencies.auth.set_tenant_context", AsyncMock()) as mock_set_ctx:
-            from app.dependencies import get_current_user
-            result = await get_current_user(
-                token="Bearer token",
-                db=mock_db,
-                redis=AsyncMock(),
-            )
-
-        mock_set_ctx.assert_awaited_once_with(
-            mock_db, mock_user.tenant_id, False
+            mock_db, mock_user.tenant_id, is_superadmin
         )
         assert result is mock_user
 
@@ -117,11 +109,24 @@ class TestGetCurrentUserTenantContext:
         mock_user.is_superadmin = False
         mock_user.tenant_id = None
 
-        with patch("app.dependencies.auth.decode_access_token", return_value=valid_token_payload), \
-             patch("app.dependencies.auth.check_redis_healthy", AsyncMock(return_value=True)), \
-             patch("app.dependencies.auth.is_token_revoked", AsyncMock(return_value=False)), \
-             patch("app.dependencies.auth.set_tenant_context", AsyncMock()) as mock_set_ctx:
+        with (
+            patch(
+                "app.dependencies.auth.decode_access_token",
+                return_value=valid_token_payload,
+            ),
+            patch(
+                "app.dependencies.auth.check_redis_healthy",
+                AsyncMock(return_value=True),
+            ),
+            patch(
+                "app.dependencies.auth.is_token_revoked", AsyncMock(return_value=False)
+            ),
+            patch(
+                "app.dependencies.auth.set_tenant_context", AsyncMock()
+            ) as mock_set_ctx,
+        ):
             from app.dependencies import get_current_user
+
             with pytest.raises(HTTPException) as exc_info:
                 await get_current_user(
                     token="Bearer token",
@@ -140,7 +145,10 @@ class TestGetEventBus:
     async def test_get_event_bus_returns_singleton_with_redis_client(self):
         """get_event_bus() MUST return the same EventBus instance with the redis client."""
         mock_redis = FakeRedis()
-        with patch("app.dependencies.event_deps.get_redis_client", AsyncMock(return_value=mock_redis)):
+        with patch(
+            "app.dependencies.event_deps.get_redis_client",
+            AsyncMock(return_value=mock_redis),
+        ):
             from app.dependencies import get_event_bus
             from app.event_bus import EventBus
 
@@ -156,7 +164,10 @@ class TestGetEventBus:
     async def test_get_event_bus_singleton_across_multiple_calls(self):
         """get_event_bus() singleton MUST hold across >2 calls."""
         mock_redis = FakeRedis()
-        with patch("app.dependencies.event_deps.get_redis_client", AsyncMock(return_value=mock_redis)):
+        with patch(
+            "app.dependencies.event_deps.get_redis_client",
+            AsyncMock(return_value=mock_redis),
+        ):
             from app.dependencies import get_event_bus
 
             instances = [await get_event_bus() for _ in range(5)]
@@ -239,10 +250,16 @@ class TestGetUserForAdmin:
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.execute = AsyncMock()
         # set_tenant_context is awaited in the finally block.
-        with patch("app.dependencies.cross_tenant.set_tenant_context", AsyncMock()) as mock_set_ctx:
+        with patch(
+            "app.dependencies.cross_tenant.set_tenant_context", AsyncMock()
+        ) as mock_set_ctx:
             mock_db.execute.return_value = mock_result
             row = await _get_user_for_admin(
-                user_id, mock_caller, mock_db, method="GET", endpoint=f"/users/{user_id}"
+                user_id,
+                mock_caller,
+                mock_db,
+                method="GET",
+                endpoint=f"/users/{user_id}",
             )
 
         assert row is mock_user
@@ -270,12 +287,20 @@ class TestGetUserForAdmin:
 
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.execute = AsyncMock()
-        with patch("app.dependencies.cross_tenant.set_tenant_context", AsyncMock()), \
-             patch("app.dependencies.cross_tenant._log_cross_tenant_attempt") as mock_log:
+        with (
+            patch("app.dependencies.cross_tenant.set_tenant_context", AsyncMock()),
+            patch(
+                "app.dependencies.cross_tenant._log_cross_tenant_attempt"
+            ) as mock_log,
+        ):
             mock_db.execute.return_value = mock_result
             with pytest.raises(HTTPException) as exc_info:
                 await _get_user_for_admin(
-                    user_id, mock_caller, mock_db, method="GET", endpoint=f"/users/{user_id}"
+                    user_id,
+                    mock_caller,
+                    mock_db,
+                    method="GET",
+                    endpoint=f"/users/{user_id}",
                 )
 
         assert exc_info.value.status_code == 403
@@ -308,7 +333,11 @@ class TestGetUserForAdmin:
         with patch("app.dependencies.cross_tenant.set_tenant_context", AsyncMock()):
             mock_db.execute.return_value = mock_result
             row = await _get_user_for_admin(
-                user_id, mock_caller, mock_db, method="GET", endpoint=f"/users/{user_id}"
+                user_id,
+                mock_caller,
+                mock_db,
+                method="GET",
+                endpoint=f"/users/{user_id}",
             )
 
         assert row is mock_user
@@ -327,12 +356,20 @@ class TestGetUserForAdmin:
 
         mock_db = MagicMock(spec=AsyncSession)
         mock_db.execute = AsyncMock()
-        with patch("app.dependencies.cross_tenant.set_tenant_context", AsyncMock()), \
-             patch("app.dependencies.cross_tenant._log_cross_tenant_attempt") as mock_log:
+        with (
+            patch("app.dependencies.cross_tenant.set_tenant_context", AsyncMock()),
+            patch(
+                "app.dependencies.cross_tenant._log_cross_tenant_attempt"
+            ) as mock_log,
+        ):
             mock_db.execute.return_value = mock_result
             with pytest.raises(HTTPException) as exc_info:
                 await _get_user_for_admin(
-                    user_id, mock_caller, mock_db, method="GET", endpoint=f"/users/{user_id}"
+                    user_id,
+                    mock_caller,
+                    mock_db,
+                    method="GET",
+                    endpoint=f"/users/{user_id}",
                 )
 
         assert exc_info.value.status_code == 404
@@ -364,7 +401,11 @@ class TestGetTenantForAdmin:
         mock_db.execute = AsyncMock()
         mock_db.execute.return_value = mock_result
         row = await _get_tenant_for_admin(
-            tenant_id, mock_caller, mock_db, method="GET", endpoint=f"/tenants/{tenant_id}"
+            tenant_id,
+            mock_caller,
+            mock_db,
+            method="GET",
+            endpoint=f"/tenants/{tenant_id}",
         )
 
         assert row is mock_tenant
@@ -381,10 +422,16 @@ class TestGetTenantForAdmin:
         mock_caller.tenant_id = uuid4()  # different
 
         mock_db = MagicMock(spec=AsyncSession)
-        with patch("app.dependencies.cross_tenant._log_cross_tenant_attempt") as mock_log:
+        with patch(
+            "app.dependencies.cross_tenant._log_cross_tenant_attempt"
+        ) as mock_log:
             with pytest.raises(HTTPException) as exc_info:
                 await _get_tenant_for_admin(
-                    tenant_id, mock_caller, mock_db, method="GET", endpoint=f"/tenants/{tenant_id}"
+                    tenant_id,
+                    mock_caller,
+                    mock_db,
+                    method="GET",
+                    endpoint=f"/tenants/{tenant_id}",
                 )
 
         assert exc_info.value.status_code == 403
@@ -417,13 +464,19 @@ class TestGetTenantForAdmin:
         mock_db.execute = AsyncMock()
         mock_db.execute.return_value = mock_result
         row = await _get_tenant_for_admin(
-            tenant_id, mock_caller, mock_db, method="GET", endpoint=f"/tenants/{tenant_id}"
+            tenant_id,
+            mock_caller,
+            mock_db,
+            method="GET",
+            endpoint=f"/tenants/{tenant_id}",
         )
 
         assert row is mock_tenant
 
     @pytest.mark.asyncio
-    async def test_get_tenant_for_admin_raises_404_on_missing_row_when_same_tenant(self):
+    async def test_get_tenant_for_admin_raises_404_on_missing_row_when_same_tenant(
+        self,
+    ):
         """Same-tenant caller: row genuinely absent returns 404."""
         from app.dependencies import _get_tenant_for_admin
 
@@ -440,7 +493,11 @@ class TestGetTenantForAdmin:
         mock_db.execute.return_value = mock_result
         with pytest.raises(HTTPException) as exc_info:
             await _get_tenant_for_admin(
-                tenant_id, mock_caller, mock_db, method="GET", endpoint=f"/tenants/{tenant_id}"
+                tenant_id,
+                mock_caller,
+                mock_db,
+                method="GET",
+                endpoint=f"/tenants/{tenant_id}",
             )
 
         assert exc_info.value.status_code == 404

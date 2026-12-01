@@ -10,7 +10,7 @@ from uuid import uuid4
 
 class TestUserSchemas:
     """Test user schema validation."""
-    
+
     def test_user_create_validates_superadmin_consistency(self):
         """Test public and internal user create schema boundaries."""
         from app.modules.users.schemas import RoleEnum, UserCreate, UserInternalCreate
@@ -62,14 +62,14 @@ class TestUserSchemas:
                 tenant_id=None,
                 is_superadmin=True,
             )
-    
+
     def test_user_update_prevents_superadmin_assignment(self):
         """Test UserUpdate prevents assigning superadmin role."""
         from app.modules.users.schemas import UserUpdate, RoleEnum
-        
+
         with pytest.raises(ValueError, match="superadmin"):
             UserUpdate(role=RoleEnum.superadmin)
-        
+
         # Valid update
         valid = UserUpdate(full_name="New Name")
         assert valid.full_name == "New Name"
@@ -126,7 +126,9 @@ class TestUserApiValidation:
         app.dependency_overrides[get_current_user] = override_get_current_user
         app.dependency_overrides[get_db_with_tenant] = override_get_db_with_tenant
 
-        with patch.object(service, "create_user", new=AsyncMock(return_value=created_user)) as mock_create_user:
+        with patch.object(
+            service, "create_user", new=AsyncMock(return_value=created_user)
+        ) as mock_create_user:
             async with AsyncClient(
                 transport=ASGITransport(app=app),
                 base_url="http://test",
@@ -149,7 +151,7 @@ class TestUserApiValidation:
 
 class TestUserService:
     """Test user service functions."""
-    
+
     @pytest.mark.asyncio
     async def test_create_user_email_taken(self):
         """Test creating user with taken email fails."""
@@ -163,6 +165,7 @@ class TestUserService:
         mock_db.execute.return_value = mock_result
 
         from app.modules.users.schemas import UserCreate, RoleEnum
+
         data = UserCreate(
             email="taken@test.com",
             password="ValidPass123!",
@@ -306,8 +309,10 @@ class TestUserService:
         # Call #1: two execute results (pre-check + tenant lookup) + flush raises.
         # Call #2: two execute results + flush succeeds.
         mock_db.execute.side_effect = [
-            empty_count, empty_count,   # call 1: pre-check, tenant lookup
-            empty_count, empty_count,   # call 2: pre-check, tenant lookup
+            empty_count,
+            empty_count,  # call 1: pre-check, tenant lookup
+            empty_count,
+            empty_count,  # call 2: pre-check, tenant lookup
         ]
         mock_db.flush.side_effect = [integrity_exc, None]
 
@@ -336,7 +341,7 @@ class TestUserService:
         # No manual rollback — session.begin() context manager handles it.
         mock_db.rollback.assert_not_awaited()
         assert mock_db.flush.await_count == 2
-    
+
     @pytest.mark.asyncio
     async def test_update_user_not_found(self):
         """Test updating with a target that vanished post pre-check fails.
@@ -365,8 +370,16 @@ class TestUserService:
         mock_caller = MagicMock()
         data = UserUpdate(full_name="New Name")
 
-        with patch("app.modules.users.service._revoke_all_user_tokens", new_callable=AsyncMock) as mock_revoke_refresh, \
-             patch("app.modules.users.service.revoke_all_user_access_tokens", new_callable=AsyncMock) as mock_revoke_access:
+        with (
+            patch(
+                "app.modules.users.service._revoke_all_user_tokens",
+                new_callable=AsyncMock,
+            ) as mock_revoke_refresh,
+            patch(
+                "app.modules.users.service.revoke_all_user_access_tokens",
+                new_callable=AsyncMock,
+            ) as mock_revoke_access,
+        ):
             result = await service.update_user(
                 current_user=mock_caller,
                 target=target,
@@ -454,7 +467,9 @@ class TestUserService:
 
         called_stmt = mock_db.execute.call_args[0][0]
         compiled = " ".join(
-            str(called_stmt.compile(compile_kwargs={"literal_binds": True})).lower().split()
+            str(called_stmt.compile(compile_kwargs={"literal_binds": True}))
+            .lower()
+            .split()
         )
         assert " where " in compiled, f"Expected WHERE clause in SQL: {compiled}"
         where_clause = compiled.split(" where ", 1)[1]
@@ -507,11 +522,11 @@ class TestUserService:
 
 class TestUserRoleHierarchy:
     """Test role hierarchy logic."""
-    
+
     def test_role_enum_values(self):
         """Test RoleEnum has expected values."""
         from app.modules.users.schemas import RoleEnum
-        
+
         assert RoleEnum.viewer == "viewer"
         assert RoleEnum.analyst == "analyst"
         assert RoleEnum.admin == "admin"
@@ -520,13 +535,13 @@ class TestUserRoleHierarchy:
 
 class TestUserResponseSchema:
     """Test UserResponse schema."""
-    
+
     def test_user_response_from_attributes(self):
         """Test UserResponse can be created from ORM object."""
         from app.modules.users.schemas import UserResponse, RoleEnum
         from datetime import datetime
         from uuid import UUID
-        
+
         # Simulate ORM object
         class MockUser:
             id = UUID("12345678-1234-1234-1234-123456789abc")
@@ -538,7 +553,7 @@ class TestUserResponseSchema:
             is_superadmin = False
             created_at = datetime.now()
             updated_at = datetime.now()
-        
+
         response = UserResponse.model_validate(MockUser())
         assert response.email == "test@example.com"
         assert response.role == RoleEnum.admin
@@ -574,8 +589,16 @@ class TestUpdateUserTokenRevocation:
 
         data = UserUpdate(is_active=False)
 
-        with patch("app.modules.users.service._revoke_all_user_tokens", new_callable=AsyncMock) as mock_revoke_refresh, \
-             patch("app.modules.users.service.revoke_all_user_access_tokens", new_callable=AsyncMock) as mock_revoke_access:
+        with (
+            patch(
+                "app.modules.users.service._revoke_all_user_tokens",
+                new_callable=AsyncMock,
+            ) as mock_revoke_refresh,
+            patch(
+                "app.modules.users.service.revoke_all_user_access_tokens",
+                new_callable=AsyncMock,
+            ) as mock_revoke_access,
+        ):
             await service.update_user(
                 current_user=mock_caller,
                 target=target,
@@ -591,8 +614,21 @@ class TestUpdateUserTokenRevocation:
             assert call_kwargs["redis"] == mock_redis
 
     @pytest.mark.asyncio
-    async def test_update_user_deactivate_already_inactive_no_revocation(self):
-        """update_user con is_active=False sobre usuario ya inactivo NO revoca tokens."""
+    @pytest.mark.parametrize(
+        ("initially_active", "data_kwargs"),
+        [
+            # already inactive, is_active=False again
+            pytest.param(False, {"is_active": False}, id="deactivate-already-inactive"),
+            # inactive -> active (reactivation)
+            pytest.param(False, {"is_active": True}, id="reactivate"),
+            # no is_active in the patch at all
+            pytest.param(True, {"full_name": "New Name"}, id="patch-without-is-active"),
+        ],
+    )
+    async def test_update_user_without_token_revocation(
+        self, initially_active, data_kwargs
+    ):
+        """update_user NO revoca tokens cuando no hay desactivacion efectiva del usuario."""
         from app.modules.users import service
         from app.modules.users.schemas import UserUpdate
         from uuid import uuid4
@@ -600,7 +636,7 @@ class TestUpdateUserTokenRevocation:
         user_id = uuid4()
         target = MagicMock()
         target.id = user_id
-        target.is_active = False  # ya inactivo
+        target.is_active = initially_active
 
         mock_caller = MagicMock()
         mock_db = MagicMock(spec=AsyncSession)
@@ -609,78 +645,18 @@ class TestUpdateUserTokenRevocation:
 
         mock_redis = AsyncMock()
 
-        data = UserUpdate(is_active=False)
+        data = UserUpdate(**data_kwargs)
 
-        with patch("app.modules.users.service._revoke_all_user_tokens", new_callable=AsyncMock) as mock_revoke_refresh, \
-             patch("app.modules.users.service.revoke_all_user_access_tokens", new_callable=AsyncMock) as mock_revoke_access:
-            await service.update_user(
-                current_user=mock_caller,
-                target=target,
-                data=data,
-                db=mock_db,
-                redis=mock_redis,
-            )
-
-            mock_revoke_refresh.assert_not_awaited()
-            mock_revoke_access.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_update_user_reactivate_no_revocation(self):
-        """update_user con is_active=False→True NO revoca tokens (reactivacion)."""
-        from app.modules.users import service
-        from app.modules.users.schemas import UserUpdate
-        from uuid import uuid4
-
-        user_id = uuid4()
-        target = MagicMock()
-        target.id = user_id
-        target.is_active = False  # inactivo, se va a reactivar
-
-        mock_caller = MagicMock()
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-
-        mock_redis = AsyncMock()
-
-        data = UserUpdate(is_active=True)
-
-        with patch("app.modules.users.service._revoke_all_user_tokens", new_callable=AsyncMock) as mock_revoke_refresh, \
-             patch("app.modules.users.service.revoke_all_user_access_tokens", new_callable=AsyncMock) as mock_revoke_access:
-            await service.update_user(
-                current_user=mock_caller,
-                target=target,
-                data=data,
-                db=mock_db,
-                redis=mock_redis,
-            )
-
-            mock_revoke_refresh.assert_not_awaited()
-            mock_revoke_access.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_update_user_patch_without_is_active_no_revocation(self):
-        """update_user sin cambio de is_active NO revoca tokens."""
-        from app.modules.users import service
-        from app.modules.users.schemas import UserUpdate
-        from uuid import uuid4
-
-        user_id = uuid4()
-        target = MagicMock()
-        target.id = user_id
-        target.is_active = True
-
-        mock_caller = MagicMock()
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.flush = AsyncMock()
-        mock_db.refresh = AsyncMock()
-
-        mock_redis = AsyncMock()
-
-        data = UserUpdate(full_name="New Name")
-
-        with patch("app.modules.users.service._revoke_all_user_tokens", new_callable=AsyncMock) as mock_revoke_refresh, \
-             patch("app.modules.users.service.revoke_all_user_access_tokens", new_callable=AsyncMock) as mock_revoke_access:
+        with (
+            patch(
+                "app.modules.users.service._revoke_all_user_tokens",
+                new_callable=AsyncMock,
+            ) as mock_revoke_refresh,
+            patch(
+                "app.modules.users.service.revoke_all_user_access_tokens",
+                new_callable=AsyncMock,
+            ) as mock_revoke_access,
+        ):
             await service.update_user(
                 current_user=mock_caller,
                 target=target,

@@ -1,4 +1,5 @@
 """Tests for app/core/middleware.py — SecurityHeadersMiddleware."""
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock
@@ -37,8 +38,22 @@ class TestSecurityHeadersMiddleware:
         return SecurityHeadersMiddleware(mock_app)
 
     @pytest.mark.asyncio
-    async def test_injects_x_content_type_options_nosniff(self, middleware):
-        """Response MUST include X-Content-Type-Options: nosniff."""
+    @pytest.mark.parametrize(
+        ("header", "expected"),
+        [
+            pytest.param("x-content-type-options", "nosniff", id="nosniff"),
+            pytest.param("x-frame-options", "DENY", id="frame-deny"),
+            pytest.param(
+                "content-security-policy",
+                "default-src 'self'",
+                id="csp-default-src-self",
+            ),
+        ],
+    )
+    async def test_injects_hardening_header(
+        self, middleware, header: str, expected: str
+    ):
+        """Response MUST include each hardening header with its exact value."""
         calls = []
 
         async def _send(message):
@@ -52,46 +67,12 @@ class TestSecurityHeadersMiddleware:
 
         start = calls[0]
         headers = {k.decode().lower(): v.decode() for k, v in start["headers"]}
-        assert headers["x-content-type-options"] == "nosniff"
+        assert headers[header] == expected
 
     @pytest.mark.asyncio
-    async def test_injects_x_frame_options_deny(self, middleware):
-        """Response MUST include X-Frame-Options: DENY."""
-        calls = []
-
-        async def _send(message):
-            calls.append(message)
-
-        await middleware(
-            {"type": "http", "method": "GET", "path": "/", "headers": []},
-            AsyncMock(),
-            _send,
-        )
-
-        start = calls[0]
-        headers = {k.decode().lower(): v.decode() for k, v in start["headers"]}
-        assert headers["x-frame-options"] == "DENY"
-
-    @pytest.mark.asyncio
-    async def test_injects_csp_default_src_self(self, middleware):
-        """Response MUST include Content-Security-Policy: default-src 'self'."""
-        calls = []
-
-        async def _send(message):
-            calls.append(message)
-
-        await middleware(
-            {"type": "http", "method": "GET", "path": "/", "headers": []},
-            AsyncMock(),
-            _send,
-        )
-
-        start = calls[0]
-        headers = {k.decode().lower(): v.decode() for k, v in start["headers"]}
-        assert headers["content-security-policy"] == "default-src 'self'"
-
-    @pytest.mark.asyncio
-    async def test_injects_hsts_in_production(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_injects_hsts_in_production(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """Response MUST include Strict-Transport-Security when ENVIRONMENT=production."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "production")
 
@@ -111,7 +92,9 @@ class TestSecurityHeadersMiddleware:
         assert "strict-transport-security" in headers
 
     @pytest.mark.asyncio
-    async def test_no_hsts_in_development(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_no_hsts_in_development(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """Response MUST NOT include Strict-Transport-Security when ENVIRONMENT=development."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "development")
 

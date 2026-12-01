@@ -45,7 +45,11 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import AsyncSessionLocal, get_session_with_tenant, set_tenant_context
+from app.core.database import (
+    AsyncSessionLocal,
+    get_session_with_tenant,
+    set_tenant_context,
+)
 from app.dependencies import get_db, get_db_with_tenant
 from app.dependencies.auth import get_current_user
 from app.modules.assets.models import Asset
@@ -394,9 +398,7 @@ class TestRBACMatrix:
             _own_a_2,
             _own_b_2,
             cross_for_b_id,
-        ) = await _seed_rbac_assets(
-            db_session, TENANT_A_ID, TENANT_B_ID
-        )
+        ) = await _seed_rbac_assets(db_session, TENANT_A_ID, TENANT_B_ID)
 
         # Resolve the URL placeholder.
         url = extra["url"]
@@ -968,44 +970,30 @@ class TestPagination:
     """T11.6 — limit/offset behaviour + limit validation."""
 
     @pytest.mark.asyncio
-    async def test_pagination_with_150_assets_returns_50_of_150(
+    async def test_first_page_returns_limit_items_out_of_seeded_total(
         self, tenant_client: AsyncClient, admin_a_headers, db_session, seed_data
     ) -> None:
         from app.modules.assets.models import Asset
 
-        # Bulk-insert 150 assets directly into the test DB.
-        rows = [
-            Asset(
-                tenant_id=TENANT_A_ID,
-                asset_type="ip",
-                value=f"10.0.0.{i % 254 + 1}",  # avoid duplicates by varying
+        # Seed 7 distinct assets directly into the test DB; a page of 3 must cut them.
+        for i in range(7):
+            db_session.add(
+                Asset(tenant_id=TENANT_A_ID, asset_type="ip", value=f"10.0.1.{i + 1}")
             )
-            for i in range(150)
-        ]
-        # Avoid uniqueness collisions by using unique values.
-        seen: set[str] = set()
-        for i, row in enumerate(rows):
-            value = f"10.0.{i // 254}.{i % 254 + 1}"
-            while value in seen:
-                i += 1
-                value = f"10.0.{i // 254}.{i % 254 + 1}"
-            seen.add(value)
-            row.value = value
-            db_session.add(row)
         await db_session.flush()
         await db_session.commit()
 
         resp = await tenant_client.get(
-            "/api/v1/assets/?limit=50&offset=0", headers=admin_a_headers
+            "/api/v1/assets/?limit=3&offset=0", headers=admin_a_headers
         )
         assert resp.status_code == 200
         body = resp.json()
         assert (
-            body["total"] >= 150
-        ), f"total MUST be at least 150 (seeded); got {body['total']}"
-        assert body["limit"] == 50
+            body["total"] >= 7
+        ), f"total MUST be at least 7 (seeded); got {body['total']}"
+        assert body["limit"] == 3
         assert body["offset"] == 0
-        assert len(body["items"]) == 50
+        assert len(body["items"]) == 3
 
     @pytest.mark.asyncio
     async def test_limit_500_returns_422(
@@ -1022,7 +1010,6 @@ class TestPagination:
         assert (
             "limit" in str(body).lower()
         ), f"422 message MUST mention 'limit'; got {resp.text}"
-
 
 
 # ---------------------------------------------------------------------------
@@ -1062,7 +1049,9 @@ class TestSearch:
     ) -> None:
         await set_tenant_context(db_session, None, True)
         for value in ["percent%sign.example", "plain-sign.example"]:
-            db_session.add(Asset(tenant_id=TENANT_A_ID, asset_type="domain", value=value))
+            db_session.add(
+                Asset(tenant_id=TENANT_A_ID, asset_type="domain", value=value)
+            )
         await db_session.flush()
         await db_session.commit()
 
@@ -1071,7 +1060,9 @@ class TestSearch:
         )
 
         assert resp.status_code == 200, resp.text
-        assert [item["value"] for item in resp.json()["items"]] == ["percent%sign.example"]
+        assert [item["value"] for item in resp.json()["items"]] == [
+            "percent%sign.example"
+        ]
 
     @pytest.mark.asyncio
     async def test_q_longer_than_100_characters_returns_422(
@@ -1114,6 +1105,7 @@ class TestSearch:
 
         assert blank.status_code == unfiltered.status_code == 200
         assert blank.json() == unfiltered.json()
+
 
 # ---------------------------------------------------------------------------
 # T11.7 — Events spy
@@ -1393,52 +1385,36 @@ class TestSemanticValidation422:
     """T11.9 — Per-type semantic validation MUST map to 422 with the contract message."""
 
     @pytest.mark.asyncio
-    async def test_post_invalid_ip_returns_422(
-        self, tenant_client: AsyncClient, admin_a_headers, seed_data
+    @pytest.mark.parametrize(
+        ("asset_type", "value", "message"),
+        [
+            pytest.param(
+                "ip", "not-an-ip", "value must be a valid IPv4 or IPv6 address", id="ip"
+            ),
+            pytest.param(
+                "subnet", "192.168.0.0/40", "value must be a valid CIDR", id="subnet"
+            ),
+            pytest.param(
+                "domain", "-bad-.com", "value must be a valid FQDN", id="domain"
+            ),
+        ],
+    )
+    async def test_post_invalid_value_returns_422(
+        self,
+        tenant_client: AsyncClient,
+        admin_a_headers,
+        seed_data,
+        asset_type: str,
+        value: str,
+        message: str,
     ) -> None:
         resp = await tenant_client.post(
             "/api/v1/assets/",
             headers=admin_a_headers,
-            json={
-                "tenant_id": TENANT_A_ID,
-                "type": "ip",
-                "value": "not-an-ip",
-            },
+            json={"tenant_id": TENANT_A_ID, "type": asset_type, "value": value},
         )
         assert resp.status_code == 422, resp.text
-        assert "value must be a valid IPv4 or IPv6 address" in resp.text
-
-    @pytest.mark.asyncio
-    async def test_post_invalid_subnet_returns_422(
-        self, tenant_client: AsyncClient, admin_a_headers, seed_data
-    ) -> None:
-        resp = await tenant_client.post(
-            "/api/v1/assets/",
-            headers=admin_a_headers,
-            json={
-                "tenant_id": TENANT_A_ID,
-                "type": "subnet",
-                "value": "192.168.0.0/40",
-            },
-        )
-        assert resp.status_code == 422, resp.text
-        assert "value must be a valid CIDR" in resp.text
-
-    @pytest.mark.asyncio
-    async def test_post_invalid_domain_returns_422(
-        self, tenant_client: AsyncClient, admin_a_headers, seed_data
-    ) -> None:
-        resp = await tenant_client.post(
-            "/api/v1/assets/",
-            headers=admin_a_headers,
-            json={
-                "tenant_id": TENANT_A_ID,
-                "type": "domain",
-                "value": "-bad-.com",
-            },
-        )
-        assert resp.status_code == 422, resp.text
-        assert "value must be a valid FQDN" in resp.text
+        assert message in resp.text
 
 
 # ---------------------------------------------------------------------------

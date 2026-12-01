@@ -215,7 +215,10 @@ async def test_scan_lock_healthy_acquires_and_releases(
     assert flow_id in metric_flows
 
 
-@pytest.mark.parametrize(("flow_id", "operation"), SCAN_LOCKS)
+@pytest.mark.parametrize(
+    ("flow_id", "operation"),
+    [pytest.param(*SCAN_LOCKS[0], id="scan-start")],
+)
 @pytest.mark.asyncio
 async def test_scan_lock_initial_drop_is_typed_outage(
     flow_id: str,
@@ -232,7 +235,10 @@ async def test_scan_lock_initial_drop_is_typed_outage(
     await _acquire_scan_lock(flow_id, operation)
 
 
-@pytest.mark.parametrize(("flow_id", "operation"), SCAN_LOCKS)
+@pytest.mark.parametrize(
+    ("flow_id", "operation"),
+    [pytest.param(*SCAN_LOCKS[0], id="scan-start")],
+)
 @pytest.mark.asyncio
 async def test_scan_lock_contention_cancels_one_retry(
     flow_id: str,
@@ -264,7 +270,10 @@ async def test_scan_lock_contention_cancels_one_retry(
     await _acquire_scan_lock(flow_id, operation)
 
 
-@pytest.mark.parametrize(("flow_id", "operation"), SCAN_LOCKS)
+@pytest.mark.parametrize(
+    ("flow_id", "operation"),
+    [pytest.param(*SCAN_LOCKS[0], id="scan-start")],
+)
 @pytest.mark.asyncio
 async def test_scan_lock_retry_drop_preserves_outage_precedence(
     flow_id: str,

@@ -108,15 +108,6 @@ class TestTransitionMap:
 
 
 class TestValueErrorGuards:
-    async def test_reason_length_bound(self) -> None:
-        session = _RecordingSession()
-        with pytest.raises(ValueError, match="64"):
-            await transition_scan(
-                _as_session(session), uuid.uuid4(), to="failed", failure_reason="x" * 65
-            )
-        assert session.statements == []
-        assert session.commit_count == 0
-
     @pytest.mark.parametrize("target", ["pending", "running", "cancelled"])
     async def test_raw_output_forbidden(self, target: str) -> None:
         session = _RecordingSession()
@@ -127,35 +118,37 @@ class TestValueErrorGuards:
         assert session.statements == []
         assert session.commit_count == 0
 
-    async def test_unknown_target_raises_before_touching_db(self) -> None:
+    @pytest.mark.parametrize(
+        ("target", "extra", "match"),
+        [
+            pytest.param(
+                "failed", {"failure_reason": "x" * 65}, "64", id="reason-length-bound"
+            ),
+            pytest.param("archived", {}, "unknown scan status", id="unknown-target"),
+            # ``pending`` is a valid status but only an initial state: nothing may
+            # ever transition into it, so it is rejected like an invalid target.
+            pytest.param("pending", {}, "cannot be reached", id="unreachable-target"),
+            pytest.param(
+                "failed", {}, "failure_reason is required", id="failed-requires-reason"
+            ),
+            pytest.param(
+                "failed",
+                {"failure_reason": ""},
+                "failure_reason is required",
+                id="failed-rejects-empty-reason",
+            ),
+        ],
+    )
+    async def test_invalid_transition_rejected_before_db(
+        self, target: str, extra: dict[str, str], match: str
+    ) -> None:
         session = _RecordingSession()
-        with pytest.raises(ValueError, match="unknown scan status"):
-            await transition_scan(_as_session(session), uuid.uuid4(), to="archived")
-        assert session.statements == []
-        assert session.commit_count == 0
-
-    async def test_unreachable_target_raises_before_touching_db(self) -> None:
-        # ``pending`` is a valid status but only an initial state: nothing may
-        # ever transition into it, so it is rejected like an invalid target.
-        session = _RecordingSession()
-        with pytest.raises(ValueError, match="cannot be reached"):
-            await transition_scan(_as_session(session), uuid.uuid4(), to="pending")
-        assert session.statements == []
-        assert session.commit_count == 0
-
-    async def test_failed_requires_failure_reason(self) -> None:
-        session = _RecordingSession()
-        with pytest.raises(ValueError, match="failure_reason is required"):
-            await transition_scan(_as_session(session), uuid.uuid4(), to="failed")
-        assert session.statements == []
-
-    async def test_failed_rejects_empty_failure_reason(self) -> None:
-        session = _RecordingSession()
-        with pytest.raises(ValueError, match="failure_reason is required"):
+        with pytest.raises(ValueError, match=match):
             await transition_scan(
-                _as_session(session), uuid.uuid4(), to="failed", failure_reason=""
+                _as_session(session), uuid.uuid4(), to=target, **extra
             )
         assert session.statements == []
+        assert session.commit_count == 0
 
     @pytest.mark.parametrize("target", ["running", "completed", "cancelled"])
     async def test_failure_reason_forbidden_for_non_failed_targets(

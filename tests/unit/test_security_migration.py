@@ -5,6 +5,7 @@ password hashing/verification. After migrating python-jose → PyJWT and
 passlib → direct bcrypt, these tests MUST still pass — they assert the
 externally observable contract, not the internal library used.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -27,6 +28,7 @@ from app.core.config import settings
 # ---------------------------------------------------------------------------
 # JWT approval tests (contract: HS256 tokens, same claims, same errors)
 # ---------------------------------------------------------------------------
+
 
 class TestJWTApproval:
     """Capture the current JWT contract before migrating python-jose → PyJWT."""
@@ -112,6 +114,7 @@ class TestJWTApproval:
 
         # exp should be roughly ~3600 seconds from now
         import time as _time
+
         now_ts = int(_time.time())
         assert payload["exp"] - now_ts > 3500  # at least ~58 min
         assert payload["exp"] - now_ts < 3700  # at most ~62 min
@@ -158,26 +161,20 @@ class TestJWTApproval:
             payload = decode_access_token(token)
             assert payload["role"] == role
 
-    def test_decode_invalid_token_raises(self):
-        """A completely invalid string MUST raise InvalidTokenError."""
+    @pytest.mark.parametrize(
+        "malformed_token",
+        [
+            pytest.param("not.a.valid.jwt", id="invalid-string"),
+            pytest.param("", id="empty-string"),
+            pytest.param("abc.def", id="malformed-two-segments"),
+        ],
+    )
+    def test_decode_malformed_token_raises(self, malformed_token):
+        """Invalid, empty, or malformed tokens MUST raise InvalidTokenError."""
         import jwt
 
         with pytest.raises(jwt.InvalidTokenError):
-            decode_access_token("not.a.valid.jwt")
-
-    def test_decode_empty_token_raises(self):
-        """An empty string MUST raise InvalidTokenError."""
-        import jwt
-
-        with pytest.raises(jwt.InvalidTokenError):
-            decode_access_token("")
-
-    def test_decode_malformed_token_raises(self):
-        """Malformed JWT MUST raise InvalidTokenError."""
-        import jwt
-
-        with pytest.raises(jwt.InvalidTokenError):
-            decode_access_token("abc.def")
+            decode_access_token(malformed_token)
 
     def test_various_algorithms_work(self):
         """Ensure the algorithm from settings is honored.
@@ -195,7 +192,22 @@ class TestJWTApproval:
         payload = decode_access_token(token)
         assert payload["sub"] == user_id
 
-    def test_rejects_missing_typ_claim(self):
+    @pytest.mark.parametrize(
+        "mutate",
+        [
+            pytest.param(lambda payload: payload.pop("typ"), id="missing-typ"),
+            pytest.param(
+                lambda payload: payload.__setitem__("typ", "refresh"), id="wrong-typ"
+            ),
+            pytest.param(lambda payload: payload.pop("aud"), id="missing-aud"),
+            pytest.param(
+                lambda payload: payload.__setitem__("aud", "other-service"),
+                id="wrong-aud",
+            ),
+        ],
+    )
+    def test_rejects_forged_typ_or_aud_claim(self, mutate):
+        """Tokens with a missing or wrong typ/aud claim MUST raise InvalidTokenError."""
         token, _ = create_access_token(
             user_id=str(uuid.uuid4()),
             tenant_id=str(uuid.uuid4()),
@@ -203,58 +215,14 @@ class TestJWTApproval:
             is_superadmin=False,
         )
         payload = decode_access_token(token)
-        payload.pop("typ")
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-
-        with pytest.raises(InvalidTokenError):
-            decode_access_token(forged)
-
-    def test_rejects_wrong_typ_claim(self):
-        token, _ = create_access_token(
-            user_id=str(uuid.uuid4()),
-            tenant_id=str(uuid.uuid4()),
-            role="viewer",
-            is_superadmin=False,
+        mutate(payload)
+        forged = jwt.encode(
+            payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
         )
-        payload = decode_access_token(token)
-        payload["typ"] = "refresh"
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
         with pytest.raises(InvalidTokenError):
             decode_access_token(forged)
 
-    def test_rejects_missing_aud_claim(self):
-        token, _ = create_access_token(
-            user_id=str(uuid.uuid4()),
-            tenant_id=str(uuid.uuid4()),
-            role="viewer",
-            is_superadmin=False,
-        )
-        payload = decode_access_token(token)
-        payload.pop("aud")
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-
-        with pytest.raises(InvalidTokenError):
-            decode_access_token(forged)
-
-    def test_rejects_wrong_aud_claim(self):
-        token, _ = create_access_token(
-            user_id=str(uuid.uuid4()),
-            tenant_id=str(uuid.uuid4()),
-            role="viewer",
-            is_superadmin=False,
-        )
-        payload = decode_access_token(token)
-        payload["aud"] = "other-service"
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-
-        with pytest.raises(InvalidTokenError):
-            decode_access_token(forged)
-
-
-# ---------------------------------------------------------------------------
-# Password hashing approval tests (contract: bcrypt, 72-byte limit)
-# ---------------------------------------------------------------------------
 
 class TestPasswordHashingApproval:
     """Capture the current password hashing contract before migrating passlib → direct bcrypt."""
@@ -302,6 +270,7 @@ class TestPasswordHashingApproval:
 # ---------------------------------------------------------------------------
 # Validation boundary defense
 # ---------------------------------------------------------------------------
+
 
 class TestPasswordLengthValidationApproval:
     """Service-level validation must still work post-migration."""

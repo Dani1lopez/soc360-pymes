@@ -1,6 +1,8 @@
 """Tests for app/core/pii.py — PII sanitization helpers."""
+
 from __future__ import annotations
 
+import pytest
 
 from app.core.pii import hash_email, mask_ip, sanitize_user_agent
 
@@ -15,13 +17,13 @@ class TestHashEmail:
         assert len(result) == 32
         assert int(result, 16) >= 0  # valid hex
 
-    def test_hash_email_with_none_returns_none(self):
-        """hash_email MUST return None when input is None."""
-        assert hash_email(None) is None
-
-    def test_hash_email_with_empty_string_returns_none(self):
-        """hash_email MUST return None when input is empty string."""
-        assert hash_email("") is None
+    @pytest.mark.parametrize(
+        "value",
+        [pytest.param(None, id="none"), pytest.param("", id="empty-string")],
+    )
+    def test_hash_email_with_missing_value_returns_none(self, value):
+        """hash_email MUST return None when input is None or the empty string."""
+        assert hash_email(value) is None
 
 
 class TestMaskIp:
@@ -37,13 +39,13 @@ class TestMaskIp:
         result = mask_ip("2001:db8::1")
         assert result == "2001:db8::/64"
 
-    def test_mask_ip_with_none_returns_none(self):
-        """mask_ip MUST return None when input is None."""
-        assert mask_ip(None) is None
-
-    def test_mask_ip_with_empty_string_returns_none(self):
-        """mask_ip MUST return None when input is empty string."""
-        assert mask_ip("") is None
+    @pytest.mark.parametrize(
+        "value",
+        [pytest.param(None, id="none"), pytest.param("", id="empty-string")],
+    )
+    def test_mask_ip_with_missing_value_returns_none(self, value):
+        """mask_ip MUST return None when input is None or the empty string."""
+        assert mask_ip(value) is None
 
     def test_mask_ip_non_ipv4_returns_original(self):
         """mask_ip MUST return original string for non-IPv4 input."""
@@ -53,17 +55,17 @@ class TestMaskIp:
 class TestSanitizeUserAgent:
     """Validate sanitize_user_agent behaviour (REQ-140-R08)."""
 
-    def test_none_returns_none(self):
-        """sanitize_user_agent MUST return None when input is None."""
-        assert sanitize_user_agent(None) is None
-
-    def test_empty_string_returns_none(self):
-        """sanitize_user_agent MUST return None for empty string."""
-        assert sanitize_user_agent("") is None
-
-    def test_whitespace_only_returns_none(self):
-        """sanitize_user_agent MUST return None for whitespace-only input."""
-        assert sanitize_user_agent("   \t  \n  ") is None
+    @pytest.mark.parametrize(
+        "value",
+        [
+            pytest.param(None, id="none"),
+            pytest.param("", id="empty-string"),
+            pytest.param("   \t  \n  ", id="whitespace-only"),
+        ],
+    )
+    def test_blank_user_agent_returns_none(self, value):
+        """sanitize_user_agent MUST return None for None, empty, or whitespace-only input."""
+        assert sanitize_user_agent(value) is None
 
     def test_control_chars_are_replaced(self):
         """Control characters MUST be replaced with space."""

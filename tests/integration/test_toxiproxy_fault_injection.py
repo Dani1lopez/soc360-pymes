@@ -204,12 +204,16 @@ async def test_current_user_token_outage_sanitized_503(
 
 
 @pytest.mark.parametrize(
-    ("target_id", "current_user_key"),
-    [(ANALYST_A_ID, "admin_a")],
-    ids=["user-deactivation"],
+    ("resource", "target_id", "current_user_key"),
+    [
+        ("users", ANALYST_A_ID, "admin_a"),
+        ("tenants", TENANT_B_ID, "superadmin"),
+    ],
+    ids=["user-deactivation", "tenant-deactivation"],
 )
 @pytest.mark.asyncio
-async def test_user_deactivation_lock_transport_503(
+async def test_deactivation_lock_transport_failure_is_sanitized_503(
+    resource: str,
     target_id: str,
     current_user_key: str,
     seed_data,
@@ -217,42 +221,9 @@ async def test_user_deactivation_lock_transport_503(
     toxiproxy_client: ToxiproxyTransportController,
     lock_test_overrides,
 ):
-    """User deactivation lock transport failure stays a sanitized 503."""
+    """Deactivation lock transport failure stays a sanitized 503, then recovers."""
     lock_test_overrides(app_via_proxy, seed_data[current_user_key])
-    path = f"/api/v1/users/{target_id}"
-
-    async with _connection_drop(toxiproxy_client):
-        response = await asyncio.wait_for(
-            app_via_proxy.delete(path),
-            timeout=REQUEST_TIMEOUT_SECONDS,
-        )
-
-    _assert_lock_outage(response)
-
-    recovered = await asyncio.wait_for(
-        app_via_proxy.delete(path),
-        timeout=REQUEST_TIMEOUT_SECONDS,
-    )
-    assert recovered.status_code == 204, recovered.text
-
-
-@pytest.mark.parametrize(
-    ("target_id", "current_user_key"),
-    [(TENANT_B_ID, "superadmin")],
-    ids=["tenant-deactivation"],
-)
-@pytest.mark.asyncio
-async def test_tenant_deactivation_lock_transport_503(
-    target_id: str,
-    current_user_key: str,
-    seed_data,
-    app_via_proxy: AsyncClient,
-    toxiproxy_client: ToxiproxyTransportController,
-    lock_test_overrides,
-):
-    """Tenant deactivation lock transport failure stays a sanitized 503."""
-    lock_test_overrides(app_via_proxy, seed_data[current_user_key])
-    path = f"/api/v1/tenants/{target_id}"
+    path = f"/api/v1/{resource}/{target_id}"
 
     async with _connection_drop(toxiproxy_client):
         response = await asyncio.wait_for(

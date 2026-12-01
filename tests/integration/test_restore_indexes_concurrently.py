@@ -173,12 +173,12 @@ def _load_migration_module():
 # ---------------------------------------------------------------------------
 
 
-def test_scn_1_1_empty_upgrade_creates_four_indexes() -> None:
-    """Empty DB at c1d2e3f4a5b6 → upgrade head → all four target indexes exist."""
+def test_scn_1_1_and_5_1_round_trip_creates_then_drops_four_indexes() -> None:
+    """SCN-1.1 + SCN-5.1: upgrade head creates the four indexes; downgrade to the parent drops them."""
     _assert_safe_test_database()
     _run_alembic("downgrade", "c1d2e3f4a5b6")
     try:
-        # Confirm the precondition: at the parent revision, none of the four exist.
+        # Precondition: at the parent revision, none of the four exist.
         pre = _list_target_indexes()
         assert not (pre.keys() & FOUR_INDEX_NAMES), (
             f"Precondition failed: target indexes already exist: "
@@ -186,10 +186,16 @@ def test_scn_1_1_empty_upgrade_creates_four_indexes() -> None:
         )
 
         _run_alembic("upgrade", "head")
-
         post = _list_target_indexes()
         missing = FOUR_INDEX_NAMES - post.keys()
         assert not missing, f"SCN-1.1 failed — missing indexes after upgrade: {missing}"
+
+        # Downgrade explicitly across the restore-indexes migration (DROP CONCURRENTLY).
+        _run_alembic("downgrade", "c1d2e3f4a5b6")
+        leftover = FOUR_INDEX_NAMES & _list_target_indexes().keys()
+        assert (
+            not leftover
+        ), f"SCN-5.1 failed — indexes still present after downgrade: {leftover}"
     finally:
         # Always restore head state for the rest of the test session.
         _run_alembic("upgrade", "head")
@@ -447,8 +453,7 @@ def test_scn_3_4_auto_recovery_drops_invalid_index_and_rebuilds() -> None:
         # indisvalid=false through the same UPDATE pg_index trick SCN-3.2
         # uses to mark the catalog row invalid.
         _sync_execute(
-            f"CREATE INDEX {target} ON public.users "
-            "(lower((email)::text))"
+            f"CREATE INDEX {target} ON public.users " "(lower((email)::text))"
         )
         _set_index_validity(target, False)
 
@@ -484,33 +489,6 @@ def test_scn_3_4_auto_recovery_drops_invalid_index_and_rebuilds() -> None:
 # ---------------------------------------------------------------------------
 # SCN-5.1 — concurrent downgrade drops all four indexes
 # ---------------------------------------------------------------------------
-
-
-def test_scn_5_1_concurrent_downgrade_drops_all_four() -> None:
-    """Downgrade to the restore-indexes parent removes the four indexes
-    (DROP CONCURRENTLY)."""
-    _assert_safe_test_database()
-    _run_alembic("upgrade", "head")
-    try:
-        # Sanity: confirm all four exist before the downgrade.
-        pre = _list_target_indexes()
-        assert FOUR_INDEX_NAMES.issubset(pre.keys()), (
-            f"Precondition failed — missing before downgrade: "
-            f"{FOUR_INDEX_NAMES - pre.keys()}"
-        )
-
-        # Downgrade explicitly across the restore-indexes migration
-        # (head e0eafdf389fc -> c1d2e3f4a5b6) instead of a relative -1.
-        _run_alembic("downgrade", "c1d2e3f4a5b6")
-
-        post = _list_target_indexes()
-        leftover = FOUR_INDEX_NAMES & post.keys()
-        assert (
-            not leftover
-        ), f"SCN-5.1 failed — indexes still present after downgrade: {leftover}"
-    finally:
-        # Restore head for the rest of the session.
-        _run_alembic("upgrade", "head")
 
 
 # ---------------------------------------------------------------------------

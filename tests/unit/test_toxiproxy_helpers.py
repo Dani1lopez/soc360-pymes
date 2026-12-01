@@ -30,22 +30,32 @@ def _assert_toxic(request: httpx.Request, name: str, toxic_type: str, attributes
 
 
 @pytest.mark.asyncio
-async def test_add_latency_payload_uses_downstream_toxic():
+@pytest.mark.parametrize(
+    ("add_toxic", "name", "toxic_type", "attributes"),
+    [
+        pytest.param(
+            lambda c: c.add_latency(125, jitter_ms=25),
+            "latency_downstream",
+            "latency",
+            {"latency": 125, "jitter": 25},
+            id="latency-with-jitter",
+        ),
+        pytest.param(
+            lambda c: c.add_timeout(150),
+            "timeout_downstream",
+            "timeout",
+            {"timeout": 150},
+            id="timeout",
+        ),
+    ],
+)
+async def test_add_toxic_payload_uses_downstream_stream(
+    add_toxic, name, toxic_type, attributes
+):
     requests: list[httpx.Request] = []
-    await _controller(requests, {"name": "latency_downstream"}).add_latency(
-        125, jitter_ms=25
-    )
+    await add_toxic(_controller(requests, {"name": name}))
     assert requests[0].url.path == "/proxies/redis/toxics"
-    _assert_toxic(
-        requests[0], "latency_downstream", "latency", {"latency": 125, "jitter": 25}
-    )
-
-
-@pytest.mark.asyncio
-async def test_add_timeout_payload_uses_timeout_toxic():
-    requests: list[httpx.Request] = []
-    await _controller(requests, {"name": "timeout_downstream"}).add_timeout(150)
-    _assert_toxic(requests[0], "timeout_downstream", "timeout", {"timeout": 150})
+    _assert_toxic(requests[0], name, toxic_type, attributes)
 
 
 @pytest.mark.asyncio

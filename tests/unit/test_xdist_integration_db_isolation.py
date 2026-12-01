@@ -12,6 +12,7 @@ would let every worker drop/migrate the SAME shared database while
 - the destructive-cleanup allowlist is applied to the worker-scoped name;
 - nothing here touches a live database: asyncpg and subprocess are mocked.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -114,23 +115,38 @@ class TestPrepareDatabaseFlow:
             mock.AsyncMock(side_effect=lambda: calls.append("bootstrap")),
         )
         monkeypatch.setattr(integ, "_clean_database", lambda: calls.append("clean"))
-        monkeypatch.setattr(integ, "_run_alembic_upgrade", lambda **kw: calls.append("upgrade"))
+        monkeypatch.setattr(
+            integ, "_run_alembic_upgrade", lambda **kw: calls.append("upgrade")
+        )
         _fake_asyncpg(monkeypatch)
         gen = integ.prepare_database.__wrapped__()
         next(gen)
         return calls
 
-    def test_xdist_bootstraps_worker_db_before_clean_and_migrate(
+    @pytest.mark.parametrize(
+        ("worker_fixture", "expected"),
+        [
+            pytest.param(
+                "xdist_worker",
+                ["bootstrap", "clean", "upgrade"],
+                id="xdist-bootstraps-first",
+            ),
+            pytest.param("serial", ["clean", "upgrade"], id="serial-never-bootstraps"),
+        ],
+    )
+    def test_prepare_database_call_order(
+        self, request, worker_fixture: str, expected: list[str], monkeypatch
+    ):
+        request.getfixturevalue(worker_fixture)
+        assert self._drive(monkeypatch) == expected
+
+    def test_xdist_connectivity_check_uses_worker_app_db(
         self, xdist_worker, monkeypatch
     ):
-        assert self._drive(monkeypatch) == ["bootstrap", "clean", "upgrade"]
-
-    def test_serial_never_bootstraps(self, serial, monkeypatch):
-        assert self._drive(monkeypatch) == ["clean", "upgrade"]
-
-    def test_xdist_connectivity_check_uses_worker_app_db(self, xdist_worker, monkeypatch):
         connect_holder = {}
-        monkeypatch.setattr(root_conftest, "_bootstrap_worker_database", mock.AsyncMock())
+        monkeypatch.setattr(
+            root_conftest, "_bootstrap_worker_database", mock.AsyncMock()
+        )
         monkeypatch.setattr(integ, "_clean_database", lambda: None)
         monkeypatch.setattr(integ, "_run_alembic_upgrade", lambda **kw: None)
         connect_holder["m"] = _fake_asyncpg(monkeypatch)
@@ -144,7 +160,9 @@ class TestBootstrapHelper:
         order: list[str] = []
         lock_conn = mock.AsyncMock()
         monkeypatch.setattr(
-            root_conftest, "_maintenance_connection", mock.AsyncMock(return_value=lock_conn)
+            root_conftest,
+            "_maintenance_connection",
+            mock.AsyncMock(return_value=lock_conn),
         )
         monkeypatch.setattr(
             root_conftest,

@@ -17,6 +17,7 @@ import uuid
 from datetime import datetime, timezone
 from uuid import UUID
 
+import pytest
 from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -120,46 +121,34 @@ async def test_running_to_completed_sets_completed_at(db_session, seed_data) -> 
     assert row.failure_reason is None
 
 
-async def test_pending_dispatch_lost_fails_without_starting(
-    db_session, seed_data
+@pytest.mark.parametrize(
+    ("dispatched", "started_first", "reason"),
+    [
+        pytest.param(False, False, "dispatch_lost", id="dispatch-lost-without-start"),
+        pytest.param(True, True, "timeout", id="timeout-after-running"),
+    ],
+)
+async def test_failed_transition_stores_reason_and_is_terminal(
+    db_session, seed_data, dispatched: bool, started_first: bool, reason: str
 ) -> None:
-    scan = await _seed_pending_scan(db_session, dispatched=False)
+    scan = await _seed_pending_scan(db_session, dispatched=dispatched)
+    if started_first:
+        assert await transition_scan(db_session, scan.id, to="running") is True
 
     assert (
-        await transition_scan(
-            db_session, scan.id, to="failed", failure_reason="dispatch_lost"
-        )
+        await transition_scan(db_session, scan.id, to="failed", failure_reason=reason)
         is True
     )
 
     row = await _reread(db_session, scan.id)
     assert row.status == "failed"
     assert row.completed_at is not None
-    assert row.started_at is None
-    assert row.failure_reason == "dispatch_lost"
+    assert row.failure_reason == reason
+    assert (row.started_at is not None) is started_first
     assert (
-        await transition_scan(
-            db_session, scan.id, to="failed", failure_reason="dispatch_lost"
-        )
+        await transition_scan(db_session, scan.id, to="failed", failure_reason=reason)
         is False
     )
-
-
-async def test_failed_stores_failure_reason(db_session, seed_data) -> None:
-    scan = await _seed_pending_scan(db_session)
-    assert await transition_scan(db_session, scan.id, to="running") is True
-
-    assert (
-        await transition_scan(
-            db_session, scan.id, to="failed", failure_reason="timeout"
-        )
-        is True
-    )
-
-    row = await _reread(db_session, scan.id)
-    assert row.status == "failed"
-    assert row.failure_reason == "timeout"
-    assert row.completed_at is not None
 
 
 async def test_transition_from_terminal_returns_false_and_leaves_row_unchanged(

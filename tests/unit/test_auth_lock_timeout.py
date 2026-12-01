@@ -9,9 +9,11 @@ Verifies that _acquire_session_cap_lock:
 6. Handles generic DBAPIError wrappers (asyncpg maps LockNotAvailableError
    through DBAPIError, not OperationalError).
 """
+
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID
 
@@ -278,102 +280,106 @@ class TestLockTimeoutErrorConversion:
 
 
 # ---------------------------------------------------------------------------
-# Robust detection tests (unit-level, no PG required)
+# Dialect detection helpers and table (unit-level, no PG required)
+
+
+def _orig_with(message: str, **attrs: str) -> Exception:
+    """Build a driver-level exception carrying dialect attributes (sqlstate, pgcode, code)."""
+    orig = Exception(message)
+    for name, value in attrs.items():
+        setattr(orig, name, value)
+    return orig
+
+
+def _asyncpg_hidden() -> patch:
+    """Force the asyncpg import to fail so the attribute/string paths are exercised."""
+    return patch.dict("sys.modules", {"asyncpg": None})
+
+
 # ---------------------------------------------------------------------------
 
 
 class TestIsLockTimeoutErrorDetection:
     """_is_lock_timeout_error must detect 55P03 across dialect wrappers."""
 
-    def test_asyncpg_isinstance_match(self):
-        """asyncpg.LockNotAvailableError is detected via isinstance."""
-        orig = _FakeLockNotAvailableError("lock timeout")
-        exc = _make_op_error(orig)
-        with patch("asyncpg.LockNotAvailableError", _FakeLockNotAvailableError):
-            assert _is_lock_timeout_error(exc) is True
-
-    def test_sqlstate_attribute_on_orig(self):
-        """orig.sqlstate == '55P03' is detected (asyncpg dialect attribute)."""
-
-        class FakeOrig(Exception):
-            sqlstate = "55P03"
-
-        exc = _make_op_error(FakeOrig("lock timeout"))
-        # Force asyncpg import to "fail" so we exercise the attribute path.
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is True
-
-    def test_pgcode_attribute_on_orig(self):
-        """orig.pgcode == '55P03' is detected (psycopg2 dialect attribute)."""
-
-        class FakeOrig(Exception):
-            pgcode = "55P03"
-
-        exc = _make_op_error(FakeOrig("lock timeout"))
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is True
-
-    def test_code_attribute_on_orig(self):
-        """orig.code == '55P03' is detected (generic dialect attribute)."""
-
-        class FakeOrig(Exception):
-            code = "55P03"
-
-        exc = _make_op_error(FakeOrig("lock timeout"))
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is True
-
-    def test_string_fallback_55p03(self):
-        """String representation containing '55P03' is detected as fallback."""
-        fake_orig = Exception("ERROR: 55P03 lock_not_available")
-        exc = _make_op_error(fake_orig)
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is True
-
-    def test_string_fallback_case_insensitive_not_required(self):
-        """SQLSTATE is uppercase; we match the exact code."""
-        fake_orig = Exception("ERROR: 55p03 lowercase")
-        exc = _make_op_error(fake_orig)
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            # Our detection is case-sensitive for the standard SQLSTATE code.
-            assert _is_lock_timeout_error(exc) is False
-
-    def test_unrelated_operational_error_not_matched(self):
-        """Non-lock OperationalError is NOT detected as lock timeout."""
-        fake_orig = Exception("connection refused")
-        exc = _make_op_error(fake_orig)
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is False
-
-    def test_none_orig_not_matched(self):
-        """OperationalError with orig=None is not a lock timeout."""
-        exc = OperationalError(statement="stmt", params={}, orig=None)
-        assert _is_lock_timeout_error(exc) is False
-
-    def test_wrong_sqlstate_not_matched(self):
-        """A different SQLSTATE (e.g. 40001 serialization failure) is not matched."""
-
-        class FakeOrig(Exception):
-            sqlstate = "40001"
-
-        exc = _make_op_error(FakeOrig("serialization failure"))
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is False
-
-    def test_dbapi_error_with_55p03_detected(self):
-        """Generic DBAPIError (not OperationalError) with 55P03 is detected."""
-
-        class FakeOrig(Exception):
-            sqlstate = "55P03"
-
-        exc = _make_dbapi_error(FakeOrig("lock timeout"))
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is True
-
-    def test_dbapi_error_non_lock_not_matched(self):
-        """Generic DBAPIError without 55P03 is NOT detected as lock timeout."""
-        fake_orig = Exception("connection refused")
-        exc = _make_dbapi_error(fake_orig)
-        with patch.dict("sys.modules", {"asyncpg": None}):
-            assert _is_lock_timeout_error(exc) is False
-
+    @pytest.mark.parametrize(
+        ("build_exc", "context", "expected"),
+        [
+            pytest.param(
+                lambda: _make_op_error(_FakeLockNotAvailableError("lock timeout")),
+                lambda: patch(
+                    "asyncpg.LockNotAvailableError", _FakeLockNotAvailableError
+                ),
+                True,
+                id="asyncpg-isinstance",
+            ),
+            pytest.param(
+                lambda: _make_op_error(_orig_with("lock timeout", sqlstate="55P03")),
+                _asyncpg_hidden,
+                True,
+                id="sqlstate-attribute",
+            ),
+            pytest.param(
+                lambda: _make_op_error(_orig_with("lock timeout", pgcode="55P03")),
+                _asyncpg_hidden,
+                True,
+                id="pgcode-attribute",
+            ),
+            pytest.param(
+                lambda: _make_op_error(_orig_with("lock timeout", code="55P03")),
+                _asyncpg_hidden,
+                True,
+                id="code-attribute",
+            ),
+            pytest.param(
+                lambda: _make_op_error(Exception("ERROR: 55P03 lock_not_available")),
+                _asyncpg_hidden,
+                True,
+                id="string-fallback-55p03",
+            ),
+            pytest.param(
+                # SQLSTATE is uppercase; detection matches the exact code.
+                lambda: _make_op_error(Exception("ERROR: 55p03 lowercase")),
+                _asyncpg_hidden,
+                False,
+                id="string-fallback-lowercase-not-matched",
+            ),
+            pytest.param(
+                lambda: _make_op_error(Exception("connection refused")),
+                _asyncpg_hidden,
+                False,
+                id="unrelated-operational-error-not-matched",
+            ),
+            pytest.param(
+                lambda: OperationalError(statement="stmt", params={}, orig=None),
+                nullcontext,
+                False,
+                id="none-orig-not-matched",
+            ),
+            pytest.param(
+                lambda: _make_op_error(
+                    _orig_with("serialization failure", sqlstate="40001")
+                ),
+                _asyncpg_hidden,
+                False,
+                id="wrong-sqlstate-not-matched",
+            ),
+            pytest.param(
+                lambda: _make_dbapi_error(_orig_with("lock timeout", sqlstate="55P03")),
+                _asyncpg_hidden,
+                True,
+                id="dbapi-error-55p03-detected",
+            ),
+            pytest.param(
+                lambda: _make_dbapi_error(Exception("connection refused")),
+                _asyncpg_hidden,
+                False,
+                id="dbapi-error-non-lock-not-matched",
+            ),
+        ],
+    )
+    def test_is_lock_timeout_error_matches_expected(self, build_exc, context, expected):
+        """Each dialect shape is classified as a lock timeout (or not) as expected."""
+        exc = build_exc()
+        with context():
+            assert _is_lock_timeout_error(exc) is expected

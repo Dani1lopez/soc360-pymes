@@ -84,14 +84,24 @@ class TestCeleryConfig:
         assert NMAP_TIMEOUT_SECONDS < soft < hard < visibility
 
 
-def test_reaper_schedule_and_threshold():
+@pytest.mark.parametrize(
+    ("task", "schedule"),
+    [
+        pytest.param("scans.reap", 300, id="reaper"),
+        pytest.param("scans.pump", 60, id="pump"),
+    ],
+)
+def test_beat_schedule_entry(task, schedule):
+    assert build_celery_config(_stub())["beat_schedule"][task] == {
+        "task": task,
+        "schedule": schedule,
+    }
+
+
+def test_stale_scan_threshold_exceeds_task_time_limit():
     from app.worker.celery_app import STALE_SCAN_SECONDS
 
     config = build_celery_config(_stub())
-    assert config["beat_schedule"]["scans.reap"] == {
-        "task": "scans.reap",
-        "schedule": 300,
-    }
     assert STALE_SCAN_SECONDS > config["task_time_limit"]
 
 
@@ -114,13 +124,6 @@ def test_broker_socket_timeouts():
     options = build_celery_config(_stub())["broker_transport_options"]
     assert options["socket_timeout"] == 5
     assert options["socket_connect_timeout"] == 5
-
-
-def test_pump_schedule():
-    assert build_celery_config(_stub())["beat_schedule"]["scans.pump"] == {
-        "task": "scans.pump",
-        "schedule": 60,
-    }
 
 
 class TestCreateCeleryApp:

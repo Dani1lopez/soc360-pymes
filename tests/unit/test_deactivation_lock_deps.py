@@ -62,12 +62,12 @@ def test_deactivation_routers_use_specialized_db_aliases() -> None:
 
 
 @pytest.mark.asyncio
-async def test_user_deactivation_commits_before_lock_exit(monkeypatch) -> None:
+@pytest.mark.parametrize("dependency", ["user", "tenant"])
+async def test_deactivation_commits_before_lock_exit(monkeypatch, dependency) -> None:
     from app.dependencies import lock_deps
 
     events: list[str] = []
     db = RecordingSession(events)
-    target = _user()
     lock = RecordingLock(events)
     captured: dict[str, object] = {}
 
@@ -76,86 +76,58 @@ async def test_user_deactivation_commits_before_lock_exit(monkeypatch) -> None:
         return lock
 
     monkeypatch.setattr(lock_deps, "acquire_dist_lock", acquire)
-    generator = lock_deps.get_user_deactivation_db(
-        db=db,
-        target=target,
-        redis=object(),
-    )
+    if dependency == "user":
+        target = _user()
+        generator = lock_deps.get_user_deactivation_db(
+            db=db,
+            target=target,
+            redis=object(),
+        )
+        expected_tenant_id, expected_asset_id = (
+            str(target.tenant_id),
+            f"user:{target.id}",
+        )
+    else:
+        tenant_id = uuid4()
+        generator = lock_deps.get_tenant_deactivation_db(
+            db=db,
+            tenant_id=tenant_id,
+            redis=object(),
+        )
+        expected_tenant_id, expected_asset_id = str(tenant_id), f"tenant:{tenant_id}"
 
     assert await generator.__anext__() is db
     with pytest.raises(StopAsyncIteration):
         await generator.asend(None)
 
     assert events == ["lock_enter", "commit", "lock_exit"]
-    assert captured["tenant_id"] == str(target.tenant_id)
-    assert captured["asset_id"] == f"user:{target.id}"
+    assert captured["tenant_id"] == expected_tenant_id
+    assert captured["asset_id"] == expected_asset_id
 
 
 @pytest.mark.asyncio
-async def test_user_deactivation_rolls_back_before_lock_exit(monkeypatch) -> None:
+@pytest.mark.parametrize("dependency", ["user", "tenant"])
+async def test_deactivation_rolls_back_before_lock_exit(
+    monkeypatch, dependency
+) -> None:
     from app.dependencies import lock_deps
 
     events: list[str] = []
     db = RecordingSession(events)
     lock = RecordingLock(events)
     monkeypatch.setattr(lock_deps, "acquire_dist_lock", lambda **_kwargs: lock)
-    generator = lock_deps.get_user_deactivation_db(
-        db=db,
-        target=_user(),
-        redis=object(),
-    )
-    await generator.__anext__()
-
-    error = RuntimeError("mutation failed")
-    with pytest.raises(RuntimeError, match="mutation failed"):
-        await generator.athrow(error)
-
-    assert events == ["lock_enter", "rollback", "lock_exit"]
-
-
-@pytest.mark.asyncio
-async def test_tenant_deactivation_commits_before_lock_exit(monkeypatch) -> None:
-    from app.dependencies import lock_deps
-
-    events: list[str] = []
-    db = RecordingSession(events)
-    tenant_id = uuid4()
-    lock = RecordingLock(events)
-    captured: dict[str, object] = {}
-
-    def acquire(**kwargs):
-        captured.update(kwargs)
-        return lock
-
-    monkeypatch.setattr(lock_deps, "acquire_dist_lock", acquire)
-    generator = lock_deps.get_tenant_deactivation_db(
-        db=db,
-        tenant_id=tenant_id,
-        redis=object(),
-    )
-
-    assert await generator.__anext__() is db
-    with pytest.raises(StopAsyncIteration):
-        await generator.asend(None)
-
-    assert events == ["lock_enter", "commit", "lock_exit"]
-    assert captured["tenant_id"] == str(tenant_id)
-    assert captured["asset_id"] == f"tenant:{tenant_id}"
-
-
-@pytest.mark.asyncio
-async def test_tenant_deactivation_rolls_back_before_lock_exit(monkeypatch) -> None:
-    from app.dependencies import lock_deps
-
-    events: list[str] = []
-    db = RecordingSession(events)
-    lock = RecordingLock(events)
-    monkeypatch.setattr(lock_deps, "acquire_dist_lock", lambda **_kwargs: lock)
-    generator = lock_deps.get_tenant_deactivation_db(
-        db=db,
-        tenant_id=uuid4(),
-        redis=object(),
-    )
+    if dependency == "user":
+        generator = lock_deps.get_user_deactivation_db(
+            db=db,
+            target=_user(),
+            redis=object(),
+        )
+    else:
+        generator = lock_deps.get_tenant_deactivation_db(
+            db=db,
+            tenant_id=uuid4(),
+            redis=object(),
+        )
     await generator.__anext__()
 
     error = RuntimeError("mutation failed")

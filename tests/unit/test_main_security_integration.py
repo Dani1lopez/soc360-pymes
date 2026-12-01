@@ -1,4 +1,5 @@
 """Tests for app/main.py — security integration guards."""
+
 from __future__ import annotations
 
 import pytest
@@ -10,34 +11,37 @@ from app.main import create_app
 class TestMainSecurityIntegration:
     """Validate production vs development guards in FastAPI bootstrap."""
 
-    def test_docs_url_none_in_production(self, monkeypatch: pytest.MonkeyPatch):
-        """docs_url MUST be None when ENVIRONMENT=production."""
-        monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    @pytest.mark.parametrize(
+        ("environment", "attr", "expected"),
+        [
+            pytest.param(
+                "production", "docs_url", None, id="docs-hidden-in-production"
+            ),
+            pytest.param(
+                "development", "docs_url", "/api/docs", id="docs-kept-in-development"
+            ),
+            pytest.param(
+                "production", "redoc_url", None, id="redoc-hidden-in-production"
+            ),
+            pytest.param(
+                "production", "openapi_url", None, id="openapi-hidden-in-production"
+            ),
+            pytest.param(
+                "development",
+                "openapi_url",
+                "/api/openapi.json",
+                id="openapi-kept-in-development",
+            ),
+        ],
+    )
+    def test_docs_routes_follow_environment(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        environment: str,
+        attr: str,
+        expected: str | None,
+    ):
+        """Interactive docs and the OpenAPI schema are exposed only outside production."""
+        monkeypatch.setattr(settings, "ENVIRONMENT", environment)
         app = create_app()
-        assert app.docs_url is None
-
-    def test_docs_url_present_in_development(self, monkeypatch: pytest.MonkeyPatch):
-        """docs_url MUST retain its configured value when ENVIRONMENT=development."""
-        monkeypatch.setattr(settings, "ENVIRONMENT", "development")
-        app = create_app()
-        assert app.docs_url == "/api/docs"
-
-    def test_redoc_url_none_in_production(self, monkeypatch: pytest.MonkeyPatch):
-        """redoc_url MUST be None when ENVIRONMENT=production."""
-        monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-        app = create_app()
-        assert app.redoc_url is None
-
-    def test_openapi_url_none_in_production(self, monkeypatch: pytest.MonkeyPatch):
-        """openapi_url MUST be None when ENVIRONMENT=production."""
-        monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-        app = create_app()
-        assert app.openapi_url is None
-
-    def test_openapi_url_present_in_development(self, monkeypatch: pytest.MonkeyPatch):
-        """openapi_url MUST retain its configured value when ENVIRONMENT=development."""
-        monkeypatch.setattr(settings, "ENVIRONMENT", "development")
-        app = create_app()
-        assert app.openapi_url == "/api/openapi.json"
-
-
+        assert getattr(app, attr) == expected

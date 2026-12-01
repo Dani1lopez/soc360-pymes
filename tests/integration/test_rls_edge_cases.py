@@ -140,37 +140,31 @@ async def test_malicious_tenant_id_update(
 
 
 @pytest.mark.asyncio
-async def test_no_context_returns_zero(
+@pytest.mark.parametrize(
+    ("tenant_guc", "superadmin_guc"),
+    [
+        pytest.param("", "", id="no-context"),
+        pytest.param("", "false", id="empty-tenant"),
+        pytest.param("malicious", "false", id="invalid-tenant"),
+    ],
+)
+async def test_missing_or_invalid_context_returns_zero_rows(
     db_session: AsyncSession,
     seed_two_tenants: dict,
+    tenant_guc: str,
+    superadmin_guc: str,
 ):
-    """Without SET LOCAL, any query returns zero rows.
+    """Without a valid tenant context, any query fails closed and returns zero rows.
 
     The seed_two_tenants fixture runs inside the same transaction and sets
-    is_superadmin=True via SET LOCAL (transaction-scoped GUC). Override
-    both GUCs to empty to simulate a fresh session without context.
+    is_superadmin=True via SET LOCAL (transaction-scoped GUC). Each case
+    overrides both GUCs to simulate a session with that context.
     """
-    await db_session.execute(text("SELECT set_config('app.is_superadmin', '', true)"))
-    await db_session.execute(text("SELECT set_config('app.current_tenant', '', true)"))
-    result = await db_session.execute(
-        text("SELECT id FROM assets WHERE tenant_id = :tid"),
-        {"tid": UUID(TENANT_A_ID)},
-    )
-    rows = result.fetchall()
-    assert len(rows) == 0, (
-        f"No-context query returned {len(rows)} rows — " "should fail closed"
-    )
-
-
-@pytest.mark.asyncio
-async def test_empty_context_returns_zero(
-    db_session: AsyncSession,
-    seed_two_tenants: dict,
-):
-    """SET LOCAL app.current_tenant = '' → zero rows."""
-    await db_session.execute(text("SELECT set_config('app.current_tenant', '', true)"))
     await db_session.execute(
-        text("SELECT set_config('app.is_superadmin', 'false', true)")
+        text("SELECT set_config('app.is_superadmin', :v, true)"), {"v": superadmin_guc}
+    )
+    await db_session.execute(
+        text("SELECT set_config('app.current_tenant', :v, true)"), {"v": tenant_guc}
     )
     result = await db_session.execute(
         text("SELECT id FROM assets WHERE tenant_id = :tid"),
@@ -178,29 +172,8 @@ async def test_empty_context_returns_zero(
     )
     rows = result.fetchall()
     assert len(rows) == 0, (
-        f"Empty-context query returned {len(rows)} rows — " "should fail closed"
-    )
-
-
-@pytest.mark.asyncio
-async def test_invalid_context_returns_zero(
-    db_session: AsyncSession,
-    seed_two_tenants: dict,
-):
-    """SET LOCAL app.current_tenant = 'malicious' → zero rows."""
-    await db_session.execute(
-        text("SELECT set_config('app.current_tenant', 'malicious', true)")
-    )
-    await db_session.execute(
-        text("SELECT set_config('app.is_superadmin', 'false', true)")
-    )
-    result = await db_session.execute(
-        text("SELECT id FROM assets WHERE tenant_id = :tid"),
-        {"tid": UUID(TENANT_A_ID)},
-    )
-    rows = result.fetchall()
-    assert len(rows) == 0, (
-        f"Invalid-context query returned {len(rows)} rows — " "should fail closed"
+        f"context {tenant_guc!r}/{superadmin_guc!r} returned {len(rows)} rows — "
+        "should fail closed"
     )
 
 

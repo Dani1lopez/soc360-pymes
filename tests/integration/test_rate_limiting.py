@@ -22,64 +22,54 @@ from app.core.redis import get_redis
 # ---------------------------------------------------------------------------
 
 
+_LOCKOUT_TABLE = [
+    (0, 0),
+    (1, 0),
+    (4, 0),
+    (5, 0),  # below or at threshold: no lockout yet
+    (6, 3 * 60),
+    (10, 3 * 60),
+    (11, 15 * 60),
+    (15, 15 * 60),
+    (16, 60 * 60),
+    (20, 60 * 60),
+    (21, 4 * 60 * 60),
+    (25, 4 * 60 * 60),
+    (26, 24 * 60 * 60),
+    (100, 24 * 60 * 60),
+]
+
+
 class TestLockoutEscalation:
     """Test the lockout threshold → duration mapping."""
 
-    def test_no_lockout_below_threshold(self):
-        """No lockout when failures are below the first threshold."""
-        assert _get_lockout_seconds(0) == 0
-        assert _get_lockout_seconds(1) == 0
-        assert _get_lockout_seconds(4) == 0
-
-    def test_lockout_at_threshold(self):
-        """Lockout starts when failures EXCEED the threshold (not at it)."""
-        # At threshold: no lockout yet (allows one more attempt)
-        assert _get_lockout_seconds(5) == 0
-        # Exceeding threshold: lockout applies
-        assert _get_lockout_seconds(6) == 3 * 60  # 3 min
-
-    def test_escalation_table(self):
-        """Verify all escalation levels."""
-        # Below 5: no lockout
-        assert _get_lockout_seconds(4) == 0
-
-        # 5-10: 3 min (after exceeding 5)
-        assert _get_lockout_seconds(6) == 3 * 60
-        assert _get_lockout_seconds(10) == 3 * 60
-
-        # 10-15: 15 min (after exceeding 10)
-        assert _get_lockout_seconds(11) == 15 * 60
-        assert _get_lockout_seconds(15) == 15 * 60
-
-        # 15-20: 1 hour (after exceeding 15)
-        assert _get_lockout_seconds(16) == 60 * 60
-        assert _get_lockout_seconds(20) == 60 * 60
-
-        # 20-25: 4 hours (after exceeding 20)
-        assert _get_lockout_seconds(21) == 4 * 60 * 60
-        assert _get_lockout_seconds(25) == 4 * 60 * 60
-
-        # 25+: 24 hours (after exceeding 25)
-        assert _get_lockout_seconds(26) == 24 * 60 * 60
-        assert _get_lockout_seconds(100) == 24 * 60 * 60
+    @pytest.mark.parametrize(
+        ("failures", "expected_seconds"),
+        [pytest.param(f, s, id=f"failures-{f}") for f, s in _LOCKOUT_TABLE],
+    )
+    def test_lockout_seconds_escalate_after_each_threshold(
+        self, failures, expected_seconds
+    ):
+        """Lockout starts when failures EXCEED the threshold (not at it), then escalates."""
+        assert _get_lockout_seconds(failures) == expected_seconds
 
 
 class TestEmailHashing:
     """Test that emails are properly hashed for Redis keys."""
 
-    def test_hash_is_deterministic(self):
-        """Same email always produces the same hash."""
-        h1 = _hash_email("user@example.com")
-        h2 = _hash_email("user@example.com")
-        assert h1 == h2
-
-    def test_hash_is_case_insensitive(self):
-        """Email hashing normalizes case."""
-        assert _hash_email("User@Example.COM") == _hash_email("user@example.com")
-
-    def test_hash_strips_whitespace(self):
-        """Email hashing strips whitespace."""
-        assert _hash_email("  user@example.com  ") == _hash_email("user@example.com")
+    @pytest.mark.parametrize(
+        ("first", "second"),
+        [
+            pytest.param("user@example.com", "user@example.com", id="deterministic"),
+            pytest.param("User@Example.COM", "user@example.com", id="case-insensitive"),
+            pytest.param(
+                "  user@example.com  ", "user@example.com", id="strips-whitespace"
+            ),
+        ],
+    )
+    def test_equivalent_emails_hash_equal(self, first, second):
+        """Same email, modulo case and surrounding whitespace, produces the same hash."""
+        assert _hash_email(first) == _hash_email(second)
 
     def test_hash_length(self):
         """Hash is truncated to 16 chars for readability."""
@@ -255,9 +245,7 @@ class TestRateLimiterIntegration:
         assert second.retry_after <= first.retry_after
         assert second.retry_after <= settings.RATE_LIMIT_IP_THROTTLE_SECONDS
 
-    async def test_per_account_lockout_escalation_unchanged(
-        self, limiter: RateLimiter
-    ):
+    async def test_per_account_lockout_escalation_unchanged(self, limiter: RateLimiter):
         """The canonical per-account lockout still escalates as before."""
         for i in range(6):
             await limiter.record_failure(f"10.0.1.{i}", "victim@test.com")

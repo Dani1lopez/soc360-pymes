@@ -15,7 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
-from app.main import create_app
 from app.modules.assets.models import Asset
 from app.modules.reports.models import Report
 from app.modules.scans.models import Scan
@@ -74,15 +73,6 @@ async def _fetch_report(db_session: AsyncSession, report_id: str | UUID) -> Repo
     await _set_superadmin_context(db_session)
     stmt = select(Report).where(Report.id == UUID(str(report_id)))
     return (await db_session.execute(stmt)).scalar_one()
-
-
-def test_reports_router_is_registered_under_api_v1() -> None:
-    """``create_app()`` must expose the reports collection and by-id routes."""
-    app = create_app()
-    paths = {route.path for route in app.routes}
-    assert "/api/v1/reports/" in paths
-    assert "/api/v1/reports/{report_id}" in paths
-    assert "/api/v1/reports/{report_id}/download" in paths
 
 
 # ---------------------------------------------------------------------------

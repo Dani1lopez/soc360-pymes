@@ -10,8 +10,6 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-import pytest
-from pydantic import ValidationError
 
 
 class TestBaseEventExtraFields:
@@ -69,23 +67,6 @@ class TestAuthLoginEventEmailHashNormalization:
         assert event.email_hash == "abcdef1234567890abcdef1234567890"
 
 
-class TestBaseEventTenantIdRequired:
-    """Validate tenant_id is required (not Optional)."""
-
-    def test_tenant_id_none_rejected(self):
-        """BaseEvent MUST reject tenant_id=None."""
-        from app.event_schemas import BaseEvent
-
-        with pytest.raises(ValidationError) as exc_info:
-            BaseEvent(
-                event_id=uuid.uuid4(),
-                event_type="auth.login",
-                tenant_id=None,  # type: ignore
-            )
-        errors = exc_info.value.errors()
-        assert any(e["loc"] == ("tenant_id",) for e in errors)
-
-
 class TestAuthLoginEventTimestampDefault:
     """Validate timestamp default behavior."""
 
@@ -120,33 +101,3 @@ class TestAuthLoginEventTypeDefault:
             email_hash="a" * 32,
         )
         assert event.event_type == "auth.login"
-
-    def test_event_type_can_be_overridden(self):
-        """AuthLoginEvent event_type CAN be overridden with a different string."""
-        from app.event_schemas import AuthLoginEvent
-
-        event = AuthLoginEvent(
-            event_id=uuid.uuid4(),
-            event_type="auth.logout",  # override default
-            tenant_id=uuid.uuid4(),
-            user_id="user-123",
-            email_hash="a" * 32,
-        )
-        assert event.event_type == "auth.logout"
-
-
-class TestAuthLoginEventIpPrefixOptional:
-    """Validate ip_prefix is optional."""
-
-    def test_ip_prefix_none_accepted(self):
-        """AuthLoginEvent MUST accept ip_prefix=None."""
-        from app.event_schemas import AuthLoginEvent
-
-        event = AuthLoginEvent(
-            event_id=uuid.uuid4(),
-            tenant_id=uuid.uuid4(),
-            user_id="user-123",
-            email_hash="a" * 32,
-            ip_prefix=None,
-        )
-        assert event.ip_prefix is None

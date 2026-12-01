@@ -62,6 +62,15 @@ class TestTenantSchemas:
         # Valid positive value
         valid = TenantUpdate(max_assets=50)
         assert valid.max_assets == 50
+
+    def test_tenant_update_validates_name_not_blank(self):
+        """TenantUpdate rejects a blank name and strips a valid one."""
+        from app.modules.tenants.schemas import TenantUpdate
+
+        with pytest.raises(ValueError, match="vacio"):
+            TenantUpdate(name="   ")
+
+        assert TenantUpdate(name="  Valid Name  ").name == "Valid Name"
     
     def test_tenant_settings_defaults(self):
         """Test TenantSettings has correct defaults."""

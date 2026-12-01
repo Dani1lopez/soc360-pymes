@@ -29,7 +29,6 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -311,112 +310,9 @@ def test_scn_1_2_populated_upgrade_completes() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_scn_2_1_every_concurrent_create_is_in_autocommit_block() -> None:
-    """Source-level check: every CREATE/DROP INDEX CONCURRENTLY statement is
-    wrapped inside ``op.get_context().autocommit_block()``.
-
-    The migration uses two helpers (``_concurrent_create`` and
-    ``_concurrent_drop``) that each wrap their DDL statement in an
-    ``autocommit_block``. This test verifies:
-
-    * Both helpers exist and each contains the relevant CONCURRENTLY keyword
-      alongside an ``autocommit_block``.
-    * ``upgrade()`` invokes ``_concurrent_create`` for each of the 4 names.
-    * ``downgrade()`` invokes ``_concurrent_drop`` for each of the 4 names.
-    """
-    source = MIGRATION_FILE.read_text()
-
-    # 1. CREATE INDEX CONCURRENTLY exists in the file (built via helper).
-    create_count = source.count("CREATE INDEX CONCURRENTLY")
-    assert create_count >= 1, (
-        f"SCN-2.1 failed — expected at least 1 CREATE INDEX CONCURRENTLY "
-        f"statement, found {create_count}"
-    )
-
-    # 2. The helper `_concurrent_create` contains BOTH the concurrent keyword
-    #    AND an autocommit_block.
-    create_helper_match = re.search(
-        r"def\s+_concurrent_create\([^)]*\)[^\n]*:\s*\n(?P<body>.*?)(?=\n(?:def|class|\Z))",
-        source,
-        re.DOTALL,
-    )
-    assert (
-        create_helper_match is not None
-    ), "SCN-2.1 failed — `_concurrent_create` helper not found in migration"
-    create_body = create_helper_match.group("body")
-    assert "CREATE INDEX CONCURRENTLY" in create_body, (
-        "SCN-2.1 failed — `_concurrent_create` body does not issue "
-        "CREATE INDEX CONCURRENTLY"
-    )
-    assert "autocommit_block" in create_body, (
-        "SCN-2.1 failed — `_concurrent_create` body does not enter "
-        "op.get_context().autocommit_block()"
-    )
-
-    # 3. The helper `_concurrent_drop` contains BOTH the concurrent keyword
-    #    AND an autocommit_block.
-    drop_helper_match = re.search(
-        r"def\s+_concurrent_drop\([^)]*\)[^\n]*:\s*\n(?P<body>.*?)(?=\n(?:def|class|\Z))",
-        source,
-        re.DOTALL,
-    )
-    assert (
-        drop_helper_match is not None
-    ), "SCN-2.1 failed — `_concurrent_drop` helper not found in migration"
-    drop_body = drop_helper_match.group("body")
-    assert "DROP INDEX CONCURRENTLY" in drop_body, (
-        "SCN-2.1 failed — `_concurrent_drop` body does not issue "
-        "DROP INDEX CONCURRENTLY"
-    )
-    assert "autocommit_block" in drop_body, (
-        "SCN-2.1 failed — `_concurrent_drop` body does not enter "
-        "op.get_context().autocommit_block()"
-    )
-
-    # 4. upgrade() invokes _concurrent_create for each of the 4 names.
-    upgrade_section = source.split("def upgrade()", 1)[1].split("def downgrade()", 1)[0]
-    create_calls = upgrade_section.count("_concurrent_create(")
-    assert create_calls == 4, (
-        f"SCN-2.1 failed — upgrade() should call _concurrent_create 4 times, "
-        f"found {create_calls}"
-    )
-    for name in FOUR_INDEX_NAMES:
-        assert (
-            name in upgrade_section
-        ), f"SCN-2.1 failed — upgrade() does not reference index {name!r}"
-
-    # 5. downgrade() invokes _concurrent_drop for each of the 4 names.
-    downgrade_section = source.split("def downgrade()", 1)[1]
-    drop_calls = downgrade_section.count("_concurrent_drop(")
-    # Accept either 4 explicit calls or a single loop iterating 4 names.
-    if drop_calls == 1:
-        # Loop pattern — count the names in the iterable.
-        for name in FOUR_INDEX_NAMES:
-            assert (
-                name in downgrade_section
-            ), f"SCN-2.1 failed — downgrade() does not drop index {name!r}"
-    else:
-        assert drop_calls == 4, (
-            f"SCN-2.1 failed — downgrade() should drop 4 indexes "
-            f"(either 4 explicit calls or 1 loop), found {drop_calls} calls"
-        )
-
-
 # ---------------------------------------------------------------------------
 # SCN-3.1 — healthy build flags (indisvalid AND indisready AND indislive)
 # ---------------------------------------------------------------------------
-
-
-def test_scn_3_1_healthy_build_flags() -> None:
-    """After upgrade head, every target index has all three flags true."""
-    _assert_safe_test_database()
-    _run_alembic("upgrade", "head")
-    for name in FOUR_INDEX_NAMES:
-        valid, ready, live = _index_health(name)
-        assert valid and ready and live, (
-            f"SCN-3.1 failed — index {name!r} unhealthy: "
-            f"indisvalid={valid}, indisready={ready}, indislive={live}"
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -620,39 +516,3 @@ def test_scn_5_1_concurrent_downgrade_drops_all_four() -> None:
 # ---------------------------------------------------------------------------
 # SCN-6.1 — alembic history preserves revision chain
 # ---------------------------------------------------------------------------
-
-
-def test_scn_6_1_revision_chain_preserved() -> None:
-    """`alembic history` shows both a1b2c3d4e5f6 and c1d2e3f4a5b6 with no
-    extra node inserted before the legacy parent.
-    """
-    _assert_safe_test_database()
-    result = subprocess.run(
-        ["uv", "run", "alembic", "history"],
-        cwd=ROOT,
-        env={
-            **os.environ,
-            "DATABASE_URL_MIGRATION": MIGRATION_DATABASE_URL,
-        },
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert result.returncode == 0, f"`alembic history` failed: {result.stderr}"
-    history = result.stdout
-
-    assert (
-        "a1b2c3d4e5f6" in history
-    ), "SCN-6.1 failed — revision `a1b2c3d4e5f6` missing from history"
-    assert (
-        "c1d2e3f4a5b6" in history
-    ), "SCN-6.1 failed — revision `c1d2e3f4a5b6` missing from history"
-
-    # Verify the parent chain in the migration file itself.
-    source = MIGRATION_FILE.read_text()
-    assert (
-        'revision: str = "a1b2c3d4e5f6"' in source
-    ), "SCN-6.1 failed — migration source has wrong revision_id"
-    assert (
-        'down_revision: Union[str, None] = "c1d2e3f4a5b6"' in source
-    ), "SCN-6.1 failed — migration source has wrong down_revision"

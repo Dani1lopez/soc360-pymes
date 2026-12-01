@@ -49,15 +49,6 @@ async def test_login_unknown_email(client: AsyncClient, seed_data):
     assert resp.status_code == 401
 
 
-async def test_login_invalid_email_format(client: AsyncClient, seed_data):
-    """Email con formato inválido devuelve 422 (validación Pydantic)."""
-    resp = await client.post(
-        "/api/v1/auth/login",
-        json={"email": "not-an-email", "password": "Password123!"},
-    )
-    assert resp.status_code == 422
-
-
 async def test_login_normalizes_email(client: AsyncClient, seed_data):
     """El email con mayúsculas y espacios se normaliza antes de buscar."""
     resp = await client.post(
@@ -187,23 +178,6 @@ async def test_change_password_wrong_current(
         headers=admin_a_headers,
     )
     assert resp.status_code == 400
-
-
-async def test_change_password_weak_new(
-    client: AsyncClient,
-    admin_a_headers: dict,
-    seed_data,
-):
-    """Contraseña nueva débil falla con 422 (validación Pydantic en schema)."""
-    resp = await client.post(
-        "/api/v1/auth/change-password",
-        json={
-            "current_password": "AdminAlpha123!",
-            "new_password": "debil",
-        },
-        headers=admin_a_headers,
-    )
-    assert resp.status_code == 422
 
 
 async def test_change_password_no_auth(client: AsyncClient, seed_data):

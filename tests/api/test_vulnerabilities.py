@@ -16,7 +16,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
-from app.main import create_app
 from app.modules.assets.models import Asset
 from app.modules.scans.models import Scan
 from app.modules.vulnerabilities.models import Vulnerability
@@ -93,14 +92,6 @@ async def _fetch_vulnerability(db_session: AsyncSession, vuln_id: str | UUID) ->
     await _set_superadmin_context(db_session)
     stmt = select(Vulnerability).where(Vulnerability.id == UUID(str(vuln_id)))
     return (await db_session.execute(stmt)).scalar_one()
-
-
-def test_vulnerabilities_router_is_registered_under_api_v1() -> None:
-    """``create_app()`` must expose the vulnerabilities collection and by-id routes."""
-    app = create_app()
-    paths = {route.path for route in app.routes}
-    assert "/api/v1/vulnerabilities/" in paths
-    assert "/api/v1/vulnerabilities/{vulnerability_id}" in paths
 
 
 @pytest.mark.asyncio

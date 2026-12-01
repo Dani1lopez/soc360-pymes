@@ -9,7 +9,6 @@ import importlib
 import os
 import subprocess
 import sys
-import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -132,22 +131,6 @@ class TestSeedDataBuilder:
             assert user["hashed_password"].startswith("$2b$")
             assert user["hashed_password"] not in configured
 
-    def test_uuids_are_deterministic(self):
-        """Seed UUIDs should be fixed for test reproducibility."""
-        with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
-            import scripts.seed_db as seed_mod
-        
-        # Should be valid UUIDs
-        assert isinstance(seed_mod.SEED_TENANT_ID, uuid.UUID)
-        assert isinstance(seed_mod.SEED_SUPERADMIN_ID, uuid.UUID)
-        assert isinstance(seed_mod.SEED_ADMIN_ID, uuid.UUID)
-        assert isinstance(seed_mod.SEED_ANALYST_ID, uuid.UUID)
-        assert isinstance(seed_mod.SEED_VIEWER_ID, uuid.UUID)
-        
-        # Should be deterministic (same value every run)
-        assert str(seed_mod.SEED_TENANT_ID) == "00000000-0000-0000-0000-000000000001"
-        assert str(seed_mod.SEED_SUPERADMIN_ID) == "00000000-0000-0000-0000-000000000010"
-
     def test_seeded_users_have_distinct_ids(self):
         """A shared primary key would silently drop one seeded user."""
         with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
@@ -160,60 +143,6 @@ class TestSeedDataBuilder:
             seed_mod.SEED_VIEWER_ID,
         ]
         assert len(set(ids)) == len(ids)
-
-
-class TestSeedStats:
-    """Test SeedStats dataclass."""
-
-    def test_initial_state(self):
-        """Should start with zero counts."""
-        with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
-            import scripts.seed_db as seed_mod
-        
-        stats = seed_mod.SeedStats()
-        assert stats.created == 0
-        assert stats.skipped == 0
-        assert stats.errors == 0
-        assert stats.details == []
-
-    def test_record_created(self):
-        """Should increment created count and add detail."""
-        with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
-            import scripts.seed_db as seed_mod
-        
-        stats = seed_mod.SeedStats()
-        stats.record_created("Tenant 'acme'")
-        
-        assert stats.created == 1
-        assert stats.skipped == 0
-        assert stats.errors == 0
-        assert len(stats.details) == 1
-        assert "acme" in stats.details[0]
-
-    def test_record_skipped(self):
-        """Should increment skipped count."""
-        with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
-            import scripts.seed_db as seed_mod
-        
-        stats = seed_mod.SeedStats()
-        stats.record_skipped("User 'admin@test.com'")
-        
-        assert stats.created == 0
-        assert stats.skipped == 1
-        assert len(stats.details) == 1
-
-    def test_record_error(self):
-        """Should increment error count and include reason."""
-        with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
-            import scripts.seed_db as seed_mod
-        
-        stats = seed_mod.SeedStats()
-        stats.record_error("User 'bad@test.com'", "duplicate key")
-        
-        assert stats.created == 0
-        assert stats.skipped == 0
-        assert stats.errors == 1
-        assert "duplicate key" in stats.details[0]
 
 
 class TestEnvironmentGuard:

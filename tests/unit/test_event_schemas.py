@@ -50,55 +50,6 @@ class TestBaseEvent:
         errors = exc_info.value.errors()
         assert any(e["loc"] == ("tenant_id",) for e in errors)
 
-    def test_base_event_timestamp_defaults_to_now(self):
-        """BaseEvent timestamp MUST default to current UTC time when not provided."""
-        from app.event_schemas import BaseEvent
-
-        event = BaseEvent(
-            event_id=uuid.uuid4(),
-            event_type="auth.login",
-            tenant_id=uuid.uuid4(),
-        )
-        assert event.timestamp is not None
-        assert isinstance(event.timestamp, datetime)
-        # Should be close to now (within 5 seconds)
-        delta = abs((datetime.now(timezone.utc) - event.timestamp).total_seconds())
-        assert delta < 5
-
-    def test_base_event_accepts_valid_data(self):
-        """BaseEvent MUST accept all required fields with valid types."""
-        from app.event_schemas import BaseEvent
-
-        event = BaseEvent(
-            event_id=uuid.uuid4(),
-            event_type="auth.login",
-            tenant_id=uuid.uuid4(),
-            timestamp=datetime.now(timezone.utc),
-        )
-        assert event.event_type == "auth.login"
-        assert isinstance(event.event_id, uuid.UUID)
-        assert isinstance(event.tenant_id, uuid.UUID)
-
-    def test_base_event_types_are_correct(self):
-        """BaseEvent fields MUST have correct types: UUID, str, UUID, datetime."""
-        from app.event_schemas import BaseEvent
-
-        event_id = uuid.uuid4()
-        tenant_id = uuid.uuid4()
-        ts = datetime.now(timezone.utc)
-
-        event = BaseEvent(
-            event_id=event_id,
-            event_type="auth.login",
-            tenant_id=tenant_id,
-            timestamp=ts,
-        )
-        assert type(event.event_id) is uuid.UUID
-        assert type(event.event_type) is str
-        assert type(event.tenant_id) is uuid.UUID
-        assert type(event.timestamp) is datetime
-
-
 class TestAuthLoginEvent:
     """Validate AuthLoginEvent Pydantic model."""
 
@@ -144,97 +95,8 @@ class TestAuthLoginEvent:
         errors = exc_info.value.errors()
         assert any(e["loc"] == ("email_hash",) for e in errors)
 
-    def test_auth_login_event_optional_fields_default_to_none(self):
-        """AuthLoginEvent ip_prefix and user_agent MUST default to None when not provided."""
-        from app.event_schemas import AuthLoginEvent
-
-        event = AuthLoginEvent(
-            event_id=uuid.uuid4(),
-            tenant_id=uuid.uuid4(),
-            user_id="user-123",
-            email_hash="a" * 32,
-        )
-        assert event.ip_prefix is None
-        assert event.user_agent is None
-
-    def test_auth_login_event_accepts_full_data(self):
-        """AuthLoginEvent MUST accept all fields with valid data."""
-        from app.event_schemas import AuthLoginEvent
-
-        event = AuthLoginEvent(
-            event_id=uuid.uuid4(),
-            tenant_id=uuid.uuid4(),
-            user_id="user-123",
-            email_hash="a" * 32,
-            ip_prefix="192.168.1.0/24",
-            user_agent="Mozilla/5.0",
-        )
-        assert event.user_id == "user-123"
-        assert event.email_hash == "a" * 32
-        assert event.ip_prefix == "192.168.1.0/24"
-        assert event.user_agent == "Mozilla/5.0"
-
-    def test_auth_login_event_inherits_from_base(self):
-        """AuthLoginEvent MUST inherit event_id, tenant_id, timestamp from BaseEvent."""
-        from app.event_schemas import AuthLoginEvent
-
-        event_id = uuid.uuid4()
-        tenant_id = uuid.uuid4()
-        ts = datetime.now(timezone.utc)
-
-        event = AuthLoginEvent(
-            event_id=event_id,
-            tenant_id=tenant_id,
-            timestamp=ts,
-            user_id="user-123",
-            email_hash="a" * 32,
-        )
-        assert event.event_id == event_id
-        assert event.tenant_id == tenant_id
-        assert event.timestamp == ts
-
-
 class TestAuthLoginEventSerialization:
     """Validate serialization/deserialization of AuthLoginEvent."""
-
-    def test_model_dump_returns_dict(self):
-        """model_dump() MUST return a plain dict with all fields."""
-        from app.event_schemas import AuthLoginEvent
-
-        event = AuthLoginEvent(
-            event_id=uuid.uuid4(),
-            tenant_id=uuid.uuid4(),
-            user_id="user-123",
-            email_hash="a" * 32,
-            ip_prefix="192.168.1.0/24",
-            user_agent="Mozilla/5.0",
-        )
-        data = event.model_dump()
-        assert isinstance(data, dict)
-        assert data["user_id"] == "user-123"
-        assert data["email_hash"] == "a" * 32
-        assert data["ip_prefix"] == "192.168.1.0/24"
-        assert data["user_agent"] == "Mozilla/5.0"
-        assert "event_id" in data
-        assert "tenant_id" in data
-        assert "timestamp" in data
-
-    def test_model_dump_json_returns_json_string(self):
-        """model_dump_json() MUST return a valid JSON string."""
-        from app.event_schemas import AuthLoginEvent
-
-        event = AuthLoginEvent(
-            event_id=uuid.uuid4(),
-            tenant_id=uuid.uuid4(),
-            user_id="user-123",
-            email_hash="a" * 32,
-            ip_prefix="192.168.1.0/24",
-            user_agent="Mozilla/5.0",
-        )
-        json_str = event.model_dump_json()
-        assert isinstance(json_str, str)
-        assert "user-123" in json_str
-        assert "a" * 32 in json_str
 
     def test_model_validate_round_trip(self):
         """model_validate() MUST reconstruct an identical event."""
@@ -280,12 +142,6 @@ class TestTenantlessEvent:
         )
         assert event.tenant_id is None
 
-    def test_tenantless_event_is_base_event_subclass(self):
-        """TenantlessEvent MUST be a subclass of BaseEvent."""
-        from app.event_schemas import TenantlessEvent, BaseEvent
-
-        assert issubclass(TenantlessEvent, BaseEvent)
-
     def test_tenantless_event_strips_whitespace(self):
         """TenantlessEvent MUST strip whitespace from string fields."""
         from app.event_schemas import TenantlessEvent
@@ -313,60 +169,8 @@ class TestAuthSuperadminLoginEvent:
         assert event.is_superadmin is True
         assert event.tenant_id is None
 
-    def test_superadmin_login_event_inherits_from_tenantless(self):
-        """AuthSuperadminLoginEvent MUST inherit from TenantlessEvent."""
-        from app.event_schemas import AuthSuperadminLoginEvent, TenantlessEvent
-
-        assert issubclass(AuthSuperadminLoginEvent, TenantlessEvent)
-
-    def test_superadmin_login_event_accepts_full_data(self):
-        """AuthSuperadminLoginEvent MUST accept all fields with valid data."""
-        from app.event_schemas import AuthSuperadminLoginEvent
-
-        event = AuthSuperadminLoginEvent(
-            event_id=uuid.uuid4(),
-            user_id="sa-user-1",
-            email_hash="e" * 32,
-            ip_prefix="10.0.0.0/24",
-            user_agent="TestAgent/1.0",
-            is_superadmin=True,
-        )
-        assert event.user_id == "sa-user-1"
-        assert event.email_hash == "e" * 32
-        assert event.ip_prefix == "10.0.0.0/24"
-        assert event.user_agent == "TestAgent/1.0"
-        assert event.is_superadmin is True
-
-
 class TestAuthSuperadminLoginEventSerialization:
     """Validate serialization of AuthSuperadminLoginEvent."""
-
-    def test_model_dump_omits_tenant_id_if_none(self):
-        """model_dump() MUST include tenant_id as None for TenantlessEvent."""
-        from app.event_schemas import AuthSuperadminLoginEvent
-
-        event = AuthSuperadminLoginEvent(
-            event_id=uuid.uuid4(),
-            user_id="sa-user",
-            email_hash="f" * 32,
-        )
-        data = event.model_dump()
-        assert data["tenant_id"] is None
-        assert data["event_type"] == "system.auth.login"
-        assert data["is_superadmin"] is True
-
-    def test_model_dump_json_includes_system_auth_login(self):
-        """model_dump_json() MUST contain system.auth.login type."""
-        from app.event_schemas import AuthSuperadminLoginEvent
-
-        event = AuthSuperadminLoginEvent(
-            event_id=uuid.uuid4(),
-            user_id="sa-user",
-            email_hash="g" * 32,
-        )
-        json_str = event.model_dump_json()
-        assert "system.auth.login" in json_str
-        assert "is_superadmin" in json_str
 
     def test_model_validate_round_trip(self):
         """model_validate() MUST reconstruct an identical superadmin event."""

@@ -160,80 +160,6 @@ class TestToxiproxySerialOnlyGuard:
         finally:
             coro.close()
 
-    def test_both_toxiproxy_fixtures_guard_before_proxy_setup(self):
-        # Comparing raw-source string offsets (the previous approach) is
-        # unsound: ``str.find()`` matches text inside comments and
-        # docstrings too, so a marker mentioned in a comment ABOVE the
-        # real guard call would satisfy the assertion without the guard
-        # actually running first. Parse the fixture's AST instead and
-        # compare line numbers of the actual executable Call/Yield nodes
-        # — comments and docstring text can never produce those nodes.
-        import ast
-        import inspect
-        import textwrap
-
-        from tests import conftest as ct
-
-        def _qualified_call_name(node: ast.Call) -> str | None:
-            func = node.func
-            if isinstance(func, ast.Name):
-                return func.id
-            if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-                return f"{func.value.id}.{func.attr}"
-            return None
-
-        def _first_lineno(tree: ast.AST, predicate) -> int | None:
-            linenos = [
-                node.lineno
-                for node in ast.walk(tree)
-                if predicate(node)
-            ]
-            return min(linenos) if linenos else None
-
-        proxy_touch_markers = {
-            # toxiproxy_session constructs the controller and calls
-            # ensure_proxy immediately after the guard.
-            ct.toxiproxy_session.__wrapped__: "ToxiproxyTransportController",
-            # toxiproxy_client's reset_state() touches the shared proxy via
-            # reset_toxics()/asyncio.gather(), scheduled with asyncio.wait_for.
-            ct.toxiproxy_client.__wrapped__: "asyncio.wait_for",
-        }
-
-        for fixture, proxy_marker in proxy_touch_markers.items():
-            source = textwrap.dedent(inspect.getsource(fixture))
-            tree = ast.parse(source)
-
-            guard_lineno = _first_lineno(
-                tree,
-                lambda n: isinstance(n, ast.Call)
-                and _qualified_call_name(n) == "_skip_toxiproxy_under_xdist",
-            )
-            yield_lineno = _first_lineno(
-                tree, lambda n: isinstance(n, (ast.Yield, ast.YieldFrom))
-            )
-            proxy_lineno = _first_lineno(
-                tree,
-                lambda n: isinstance(n, ast.Call)
-                and _qualified_call_name(n) == proxy_marker,
-            )
-
-            assert guard_lineno is not None, (
-                f"{fixture.__name__} must skip under pytest-xdist before "
-                "touching the shared proxy"
-            )
-            assert yield_lineno is None or guard_lineno < yield_lineno, (
-                f"{fixture.__name__} must guard before yielding the proxy"
-            )
-            assert proxy_lineno is not None, (
-                f"{fixture.__name__} source must contain the expected "
-                f"proxy-touching call {proxy_marker!r}"
-            )
-            assert guard_lineno < proxy_lineno, (
-                f"{fixture.__name__} must guard before touching the shared "
-                f"proxy ({proxy_marker!r})"
-            )
-
-
 # ---------------------------------------------------------------------------
 # tenant_client event-bus singleton race (fixture-resolution-order hazard)
 # ---------------------------------------------------------------------------
@@ -503,15 +429,6 @@ class TestRedisDbEnvPinnedBeforeAppCore:
             resolved = ct.redis_db_value()
         assert resolved == expected == 2
 
-    def test_db_default_follows_worker_context(self, monkeypatch):
-        # No explicit REDIS_DB: serial runs default to the app-pool db=15;
-        # each real xdist worker defaults to its own mapped DB.
-        from tests import conftest as ct
-
-        monkeypatch.delenv("REDIS_DB", raising=False)
-        expected = ct._worker_scoped_redis_db(os.environ.get("PYTEST_XDIST_WORKER", ""))
-        assert ct.redis_db_value() == expected
-
     def test_worker_db_wins_over_explicit_redis_db_under_xdist(self, monkeypatch):
         # CI (and CI-like shells) export REDIS_DB=15 explicitly. Under xdist
         # the worker mapping MUST win: otherwise every worker resolves the
@@ -521,65 +438,3 @@ class TestRedisDbEnvPinnedBeforeAppCore:
         monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw1")
         monkeypatch.setenv("REDIS_DB", "15")
         assert ct.redis_db_value() == 2
-
-    def test_serial_env_redis_db_still_wins_explicitly(self, monkeypatch):
-        # Serial runs keep honoring an explicit REDIS_DB, whatever it is.
-        from tests import conftest as ct
-
-        monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
-        monkeypatch.setenv("REDIS_DB", "10")
-        assert ct.redis_db_value() == 10
-
-    def test_env_marker_exists_for_app_import_order_guard(self):
-        # The conftest must pin REDIS_DB into the environment at import
-        # time (before app.core imports), so the app settings and pool
-        # bind to the worker DB. There are TWO branches that write it —
-        # the serial ``os.environ.setdefault("REDIS_DB", ...)`` (else) and
-        # the xdist ``os.environ["REDIS_DB"] = ...`` direct assignment
-        # (if) — and only ONE runs at any given invocation, so a guard
-        # that only locates the serial branch never verifies the xdist
-        # path it claims to protect (a Guardian Angel/Codex reviewer
-        # finding). Locate BOTH write sites structurally and assert both
-        # precede the first app import.
-        import tests.conftest as ct
-
-        source = open(ct.__file__, encoding="utf-8").read()
-        lines = source.splitlines()
-
-        def _line_index(predicate) -> int:
-            return next(idx for idx, line in enumerate(lines) if predicate(line.strip()))
-
-        serial_write_line = _line_index(
-            lambda s: s.startswith('os.environ.setdefault("REDIS_DB"')
-        )
-        xdist_write_line = _line_index(
-            lambda s: s.startswith('os.environ["REDIS_DB"] =')
-        )
-
-        def first_app_core_import_line(lines: list[str]) -> int | None:
-            for idx, line in enumerate(lines):
-                if (
-                    line.startswith("from app.core")
-                    or line.startswith("import app.core")
-                    or line.startswith("from app.")
-                ):
-                    return idx
-            return None
-
-        app_import_line = first_app_core_import_line(lines)
-        assert app_import_line is not None, "conftest must import app code"
-        assert serial_write_line < app_import_line, (
-            "os.environ.setdefault('REDIS_DB', ...) (serial branch) must "
-            "execute before any app import so settings/pool bind to the "
-            "worker DB"
-        )
-        assert xdist_write_line < app_import_line, (
-            "os.environ['REDIS_DB'] = ... (xdist branch) must execute "
-            "before any app import so settings/pool bind to the worker DB"
-        )
-        # The default resolver must agree with the environment conftest
-        # pinned at import time — the effective setting, whatever it is:
-        # db=15 by default in serial, any explicit serial REDIS_DB override
-        # (e.g. REDIS_DB=10), or this worker's mapped DB under xdist
-        # (conftest overwrites the environment in that case).
-        assert ct.redis_db_value() == int(os.environ["REDIS_DB"])

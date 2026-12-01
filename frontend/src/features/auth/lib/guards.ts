@@ -2,7 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import type { Role, UserResponse } from "@/api/schema";
 import { hasAnyRole } from "./roles";
 
-const FALLBACK = "/";
+const FALLBACK = "/app";
 
 /**
  * Keep a post-login destination only when it stays on this origin. The value is
@@ -33,5 +33,5 @@ export function requireRoles(
   user: Pick<UserResponse, "role"> | null | undefined,
   allowed: readonly Role[],
 ): void {
-  if (!hasAnyRole(user, allowed)) throw redirect({ to: "/forbidden" });
+  if (!hasAnyRole(user, allowed)) throw redirect({ to: "/app/forbidden" });
 }

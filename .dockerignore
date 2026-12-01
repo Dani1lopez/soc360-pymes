@@ -67,6 +67,7 @@ credentials*.json
 # scripts stay out of the build context.
 scripts/*
 !scripts/seed_db.py
+!scripts/demo_dataset.py
 
 # Local demonstration stacks and their fixtures: the images do not need them,
 # and docker/demo-target has its own context.

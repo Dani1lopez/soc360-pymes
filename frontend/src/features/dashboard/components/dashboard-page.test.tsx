@@ -89,7 +89,7 @@ describe("DashboardPage", () => {
     expect(posture).toHaveTextContent("2 hallazgos críticos abiertos requieren acción inmediata.");
     expect(screen.getByRole("link", { name: /Revisar vulnerabilidades/ })).toHaveAttribute(
       "href",
-      "/vulnerabilities",
+      "/app/vulnerabilities",
     );
     expect(
       screen.getByRole("img", { name: /Distribución de hallazgos abiertos: Crítica 2/ }),

@@ -19,7 +19,7 @@ test.each([
   undefined,
   "/login?redirect=/x",
 ])("rejects unsafe redirect %s", (value) => {
-  expect(sanitizeRedirect(value)).toBe("/");
+  expect(sanitizeRedirect(value)).toBe("/app");
 });
 test("preserves a local target", () => {
   expect(sanitizeRedirect("/assets?x=1#top")).toBe("/assets?x=1#top");
@@ -35,7 +35,7 @@ test.each(["viewer", "analyst"] as const)(
     }
     expect(isRedirect(thrown)).toBe(true);
     if (!isRedirect(thrown)) return;
-    expect(thrown.options.to).toBe("/forbidden");
+    expect(thrown.options.to).toBe("/app/forbidden");
   },
 );
 test("allows admin access", () => {

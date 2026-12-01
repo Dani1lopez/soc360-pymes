@@ -26,7 +26,7 @@ test("clears queries without navigating when already on login", () => {
   expect(router.navigate).not.toHaveBeenCalled();
 });
 test("preserves the current destination when navigating", () => {
-  router.state.location = { pathname: "/forbidden", href: "/forbidden?x=1" };
+  router.state.location = { pathname: "/app/forbidden", href: "/forbidden?x=1" };
   mount();
   act(() => window.dispatchEvent(new Event(SESSION_CLEARED_EVENT)));
   expect(router.navigate).toHaveBeenCalledWith({

@@ -71,11 +71,11 @@ COPY --chown=10001:10001 migrations/ ./migrations/
 COPY --chown=10001:10001 alembic.ini ./
 COPY --chown=10001:10001 gunicorn_conf.py ./
 
-# Only the seed script travels with the image: it is the one file the runtime
-# ever executes from scripts/, and it refuses to run outside development. The
-# rest of scripts/ (bootstrap helpers, OpenAPI dump) is host tooling and stays
-# out of the image and out of the build context.
-COPY --chown=10001:10001 scripts/seed_db.py ./scripts/seed_db.py
+# Only the seed script and the demo dataset it imports travel with the image:
+# they are the only files the runtime ever executes from scripts/, and the seed
+# refuses to run outside development. The rest of scripts/ (bootstrap helpers,
+# OpenAPI dump) is host tooling and stays out of the image and the build context.
+COPY --chown=10001:10001 scripts/seed_db.py scripts/demo_dataset.py ./scripts/
 
 # Run as the unprivileged user. `base` set WORKDIR /app, so this only changes
 # identity, and /app stays readable because the copies above are owned by it.

@@ -37,7 +37,7 @@ function renderAt(path: string, focusAssetId?: string, onFocusClosed = () => {})
   const root = createRootRoute();
   const assets = createRoute({
     getParentRoute: () => root,
-    path: "/assets",
+    path: "/app/assets",
     component: () => <FocusHarness initial={focusAssetId} onClosed={onFocusClosed} />,
   });
   const router = createRouter({
@@ -56,7 +56,7 @@ test("opens the asset sheet for the asset chosen in the search", async () => {
   );
 
   const onFocusClosed = vi.fn();
-  renderAt("/assets", "a-77", onFocusClosed);
+  renderAt("/app/assets", "a-77", onFocusClosed);
 
   const sheet = await screen.findByRole("dialog");
   await waitFor(() =>
@@ -73,7 +73,7 @@ test("opens no sheet without a chosen asset", async () => {
     http.get("*/api/v1/assets/", () => HttpResponse.json(assetList([makeAsset()]))),
   );
 
-  renderAt("/assets");
+  renderAt("/app/assets");
 
   expect(await screen.findByText("acme-corp.example")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

@@ -1,0 +1,75 @@
+import { describe, expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import { LandingPage } from "./landing-page";
+
+function renderLanding() {
+  const rootRoute = createRootRoute();
+  const routes = ["/app", "/login"].map((path) =>
+    createRoute({ getParentRoute: () => rootRoute, path, component: () => null }),
+  );
+  const index = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LandingPage });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([index, ...routes]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  render(<RouterProvider router={router} />);
+}
+
+describe("LandingPage", () => {
+  test("shows the approved headline and sends every demo button to the app", async () => {
+    renderLanding();
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "La revisión de seguridad que tu empresa nunca ha pasado.",
+      }),
+    ).toBeInTheDocument();
+    const demoLinks = screen.getAllByRole("link", { name: "Probar la demo" });
+    expect(demoLinks).toHaveLength(2);
+    for (const link of demoLinks) expect(link).toHaveAttribute("href", "/app");
+    expect(screen.getAllByRole("link", { name: "Entrar" })[0]).toHaveAttribute("href", "/login");
+  });
+
+  test("lists the four stations, the six modules and plans without prices", async () => {
+    renderLanding();
+    const rail = await screen.findByRole("list", { name: "Estaciones de la revisión" });
+    expect(
+      within(rail)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["01Inventario", "02Escaneo", "03Defectos", "04Informe"]);
+    const table = screen.getByRole("table");
+    expect(
+      within(table)
+        .getAllByRole("rowheader")
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      "Equipos",
+      "Escaneos",
+      "Vulnerabilidades",
+      "Informes",
+      "Panel",
+      "Usuarios y permisos",
+    ]);
+    const plans = screen.getByRole("region", { name: "Planes" });
+    expect(plans).toHaveTextContent("Free10 equipos");
+    expect(plans).toHaveTextContent("Enterprise500 equipos");
+    expect(plans.textContent).not.toMatch(/€|\$|mes/);
+  });
+
+  test("without motion the sheet shows every example finding, stamped and labelled as example", async () => {
+    renderLanding();
+    const sheet = await screen.findByRole("region", { name: "Hoja de revisión" });
+    expect(within(sheet).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(sheet).getByText("Crítica")).toBeInTheDocument();
+    expect(within(sheet).getByText("Revisado")).toHaveAttribute("data-stamped", "true");
+    expect(within(sheet).getByText("Datos de ejemplo.")).toBeInTheDocument();
+  });
+});

@@ -13,7 +13,14 @@ import { ADMIN_ROLES, READ_ROLES, hasAnyRole } from "@/features/auth";
 
 type NavigationItem = {
   label: string;
-  to: "/" | "/assets" | "/scans" | "/vulnerabilities" | "/reports" | "/users" | "/settings";
+  to:
+    | "/app"
+    | "/app/assets"
+    | "/app/scans"
+    | "/app/vulnerabilities"
+    | "/app/reports"
+    | "/app/users"
+    | "/app/settings";
   allowed: readonly Role[];
   icon: LucideIcon;
   /** Sinónimos para la paleta de comandos. */
@@ -22,31 +29,37 @@ type NavigationItem = {
 export const NAV_ITEMS: readonly NavigationItem[] = [
   {
     label: "Panel",
-    to: "/",
+    to: "/app",
     allowed: READ_ROLES,
     icon: LayoutDashboard,
     keywords: ["inicio", "dashboard", "postura"],
   },
   {
     label: "Activos",
-    to: "/assets",
+    to: "/app/assets",
     allowed: READ_ROLES,
     icon: Server,
     keywords: ["inventario", "dominios", "ip"],
   },
-  { label: "Escaneos", to: "/scans", allowed: READ_ROLES, icon: Radar, keywords: ["nmap", "scan"] },
+  {
+    label: "Escaneos",
+    to: "/app/scans",
+    allowed: READ_ROLES,
+    icon: Radar,
+    keywords: ["nmap", "scan"],
+  },
   {
     label: "Vulnerabilidades",
-    to: "/vulnerabilities",
+    to: "/app/vulnerabilities",
     allowed: READ_ROLES,
     icon: ShieldAlert,
     keywords: ["hallazgos", "cve", "triage"],
   },
-  { label: "Informes", to: "/reports", allowed: READ_ROLES, icon: FileText, keywords: ["pdf"] },
-  { label: "Usuarios", to: "/users", allowed: ADMIN_ROLES, icon: Users, keywords: ["equipo"] },
+  { label: "Informes", to: "/app/reports", allowed: READ_ROLES, icon: FileText, keywords: ["pdf"] },
+  { label: "Usuarios", to: "/app/users", allowed: ADMIN_ROLES, icon: Users, keywords: ["equipo"] },
   {
     label: "Configuración",
-    to: "/settings",
+    to: "/app/settings",
     allowed: READ_ROLES,
     icon: Settings,
     keywords: ["ajustes", "contraseña", "perfil"],

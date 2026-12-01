@@ -20,7 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 function mount() {
-  return renderApp("/login?redirect=/forbidden");
+  return renderApp("/login?redirect=/app/forbidden");
 }
 async function submit() {
   const creds = sampleCredentials();
@@ -36,7 +36,7 @@ test("caches the user before navigating to the requested destination", async () 
   const { router, queryClient } = mount();
   await submit();
   await screen.findByRole("heading", { name: "Acceso denegado" });
-  expect(router.state.location.pathname).toBe("/forbidden");
+  expect(router.state.location.pathname).toBe("/app/forbidden");
   expect(queryClient.getQueryData(currentUserQueryKey)).toEqual(makeUser());
 });
 test("leaves login without re-authenticating when the user lookup fails", async () => {
@@ -51,7 +51,7 @@ test("leaves login without re-authenticating when the user lookup fails", async 
   expect(
     await screen.findByRole("heading", { name: "No se pudo cargar tu sesión" }, { timeout: 5000 }),
   ).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe("/forbidden");
+  expect(router.state.location.pathname).toBe("/app/forbidden");
   expect(loginHandler).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

@@ -49,7 +49,7 @@ export function ScanDetailPage({ scanId }: { scanId: string }) {
   return (
     <section className="space-y-6">
       <Link
-        to="/scans"
+        to="/app/scans"
         className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
@@ -98,7 +98,7 @@ export function ScanDetailPage({ scanId }: { scanId: string }) {
                         disabled={remove.isPending}
                         onConfirm={() =>
                           remove.mutate(scan.id, {
-                            onSuccess: () => void navigate({ to: "/scans" }),
+                            onSuccess: () => void navigate({ to: "/app/scans" }),
                           })
                         }
                       />

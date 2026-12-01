@@ -220,7 +220,7 @@ export function VulnerabilitiesPage() {
                   <TableCell>
                     <TableActions>
                       <Button variant="outline" size="sm" asChild>
-                        <Link to="/vulnerabilities/$id" params={{ id: vulnerability.id }}>
+                        <Link to="/app/vulnerabilities/$id" params={{ id: vulnerability.id }}>
                           Ver detalle
                         </Link>
                       </Button>

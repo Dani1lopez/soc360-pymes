@@ -96,6 +96,9 @@
   font-family: var(--lp-mono);
   font-size: 0.8125rem;
 }
+.lp-nav-links a {
+  padding-block: 0.35rem;
+}
 .lp-nav-links a,
 .lp-footer a {
   color: inherit;
@@ -298,7 +301,7 @@
   border: 2px solid currentColor;
   background: var(--lp-paper-top);
   font-family: var(--lp-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   opacity: 0;
   scale: 0.6;
@@ -369,7 +372,7 @@
   gap: 1rem;
   margin: 0;
   font-family: var(--lp-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .lp-sheet-meta dt {
   color: var(--lp-ink-soft);
@@ -418,7 +421,7 @@
   background: var(--lp-carbon);
   color: var(--lp-ink);
   font-family: var(--lp-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   /* A torn ticket: notched ends. */
   clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%, 12% 50%);
@@ -431,7 +434,7 @@
   padding: 0.05rem 0.4rem;
   border: 1.5px solid currentColor;
   font-family: var(--lp-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -446,7 +449,7 @@
   margin: 0;
   color: var(--lp-ink-soft);
   font-family: var(--lp-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .lp-sheet-foot {
   display: flex;
@@ -481,7 +484,7 @@
   margin: 0;
   color: var(--lp-ink-soft);
   font-family: var(--lp-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .lp-motion-toggle {
@@ -581,7 +584,7 @@
   padding: 0.55rem 1rem;
   border-bottom: 2px solid var(--lp-ink);
   font-family: var(--lp-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-align: left;

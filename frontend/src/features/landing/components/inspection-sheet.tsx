@@ -41,7 +41,11 @@ export function InspectionSheet({ frame }: { frame: InspectionFrame }) {
         {shown.length === 0 && <li className="lp-finding-empty">Revisando equipos…</li>}
       </ol>
       <footer className="lp-sheet-foot">
-        <span className="lp-verdict" data-stamped={frame.stamped}>
+        <span
+          className="lp-verdict"
+          data-stamped={frame.stamped}
+          aria-hidden={frame.stamped ? undefined : true}
+        >
           Revisado
         </span>
       </footer>

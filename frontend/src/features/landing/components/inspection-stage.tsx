@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EXAMPLE_FINDINGS } from "../lib/landing-content";
 import type { InspectionFrame } from "../lib/inspection-timeline";
+import type { SceneControls } from "../lib/office-scene";
 import { STATIC_PIN_POSITIONS } from "../lib/drawing-projection";
 import { OfficeDrawing } from "./office-drawing";
 
@@ -20,13 +21,15 @@ type Props = {
   frame: InspectionFrame;
   onFrame: (frame: InspectionFrame) => void;
   onStaticFallback: () => void;
+  /** Receives playback controls once the 3D scene runs, and null when it stops. */
+  onControls: (controls: SceneControls | null) => void;
 };
 
 /**
  * The centre of the hero. Loads the 3D inspection line on demand; until it is
  * ready, or when motion is off, it shows the same scene as a static drawing.
  */
-export function InspectionStage({ animate, frame, onFrame, onStaticFallback }: Props) {
+export function InspectionStage({ animate, frame, onFrame, onStaticFallback, onControls }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pinRefs = useRef(new Map<number, HTMLElement>());
   const [live, setLive] = useState(false);
@@ -43,20 +46,23 @@ export function InspectionStage({ animate, frame, onFrame, onStaticFallback }: P
     import("../lib/office-scene")
       .then(({ createOfficeScene }) => {
         if (disposed) return;
-        dispose = createOfficeScene(container, {
+        const scene = createOfficeScene(container, {
           onFrame,
           onError: onStaticFallback,
           pins: pinRefs.current,
-        }).dispose;
+        });
+        dispose = scene.dispose;
+        onControls({ finish: scene.finish, replay: scene.replay });
         setLive(true);
       })
       .catch(onStaticFallback);
     return () => {
       disposed = true;
       dispose?.();
+      onControls(null);
       setLive(false);
     };
-  }, [animate, onFrame, onStaticFallback]);
+  }, [animate, onFrame, onStaticFallback, onControls]);
 
   return (
     <div className="lp-stage" data-live={live}>

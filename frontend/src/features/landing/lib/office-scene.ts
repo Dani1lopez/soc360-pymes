@@ -19,7 +19,7 @@ import {
   WebGLRenderer,
   type Material,
 } from "three";
-import { inspectionFrameAt, type InspectionFrame } from "./inspection-timeline";
+import { inspectionFrameAt, RUN_MS, type InspectionFrame } from "./inspection-timeline";
 import {
   BUILDING,
   FINDING_ANCHORS,
@@ -51,7 +51,15 @@ export type OfficeSceneOptions = {
   pins: ReadonlyMap<number, HTMLElement>;
 };
 
-export type OfficeScene = { dispose: () => void };
+/** Playback controls the hero can drive while the scene is mounted. */
+export type SceneControls = {
+  /** Jump to the resting, fully inspected frame. */
+  finish: () => void;
+  /** Start the inspection again from the first frame. */
+  replay: () => void;
+};
+
+export type OfficeScene = SceneControls & { dispose: () => void };
 
 function outlined(geometry: BufferGeometry, faces: Material | Material[], group: Group) {
   const mesh = new Mesh(geometry, faces);
@@ -179,10 +187,10 @@ function buildGantry() {
 }
 
 function frameKey(frame: InspectionFrame) {
-  return `${frame.station}|${frame.revealed.join(",")}|${frame.stamped}`;
+  return `${frame.station}|${frame.revealed.join(",")}|${frame.stamped}|${frame.finished}`;
 }
 
-/** Mounts the inspection line into `container` and runs its timeline until disposed. */
+/** Mounts the inspection line into `container`, plays its timeline once and keeps rendering until disposed. */
 export function createOfficeScene(
   container: HTMLElement,
   options: OfficeSceneOptions,
@@ -284,6 +292,12 @@ export function createOfficeScene(
   raf = requestAnimationFrame(tick);
 
   return {
+    finish: () => {
+      elapsed = RUN_MS;
+    },
+    replay: () => {
+      elapsed = 0;
+    },
     dispose: () => {
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();

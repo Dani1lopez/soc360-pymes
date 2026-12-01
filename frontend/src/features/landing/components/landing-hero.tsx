@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { STATIONS } from "../lib/landing-content";
 import { STATIC_FRAME, type InspectionFrame } from "../lib/inspection-timeline";
+import type { SceneControls } from "../lib/office-scene";
 import { usePrefersReducedMotion } from "../hooks/use-prefers-reduced-motion";
 import { DemoLink } from "./demo-link";
 import { InspectionSheet } from "./inspection-sheet";
@@ -10,9 +11,9 @@ import { InspectionStage } from "./inspection-stage";
 export function LandingHero() {
   const reducedMotion = usePrefersReducedMotion();
   const [fallback, setFallback] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [controls, setControls] = useState<SceneControls | null>(null);
   const [liveFrame, setLiveFrame] = useState<InspectionFrame>(STATIC_FRAME);
-  const animate = !reducedMotion && !fallback && !paused;
+  const animate = !reducedMotion && !fallback;
   const frame = animate ? liveFrame : STATIC_FRAME;
   const useStatic = useCallback(() => setFallback(true), []);
 
@@ -53,16 +54,16 @@ export function LandingHero() {
           frame={frame}
           onFrame={setLiveFrame}
           onStaticFallback={useStatic}
+          onControls={setControls}
         />
         <InspectionSheet frame={frame} />
-        {!reducedMotion && !fallback && (
+        {animate && controls && (
           <button
             type="button"
             className="lp-motion-toggle"
-            aria-pressed={paused}
-            onClick={() => setPaused((value) => !value)}
+            onClick={frame.finished ? controls.replay : controls.finish}
           >
-            {paused ? "Reanudar animación" : "Pausar animación"}
+            {frame.finished ? "Repetir revisión" : "Saltar animación"}
           </button>
         )}
       </div>

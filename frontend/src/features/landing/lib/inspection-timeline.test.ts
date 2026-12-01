@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inspectionFrameAt, LOOP_MS, STATIC_FRAME } from "./inspection-timeline";
+import { inspectionFrameAt, RUN_MS, STATIC_FRAME } from "./inspection-timeline";
 
 describe("inspectionFrameAt", () => {
   test.each([
@@ -19,10 +19,15 @@ describe("inspectionFrameAt", () => {
     expect(inspectionFrameAt(6_500).revealed).toEqual([1, 2, 3]);
   });
 
-  test("stamps the sheet only in the report phase and loops back", () => {
+  test("stamps the sheet only in the report phase", () => {
     expect(inspectionFrameAt(8_900).stamped).toBe(false);
     expect(inspectionFrameAt(9_100).stamped).toBe(true);
-    expect(inspectionFrameAt(LOOP_MS + 500)).toEqual(inspectionFrameAt(500));
+  });
+
+  test("plays once and then rests on the fully inspected sheet", () => {
+    expect(inspectionFrameAt(RUN_MS - 1).finished).toBe(false);
+    expect(inspectionFrameAt(RUN_MS)).toEqual(STATIC_FRAME);
+    expect(inspectionFrameAt(RUN_MS * 3 + 500)).toEqual(STATIC_FRAME);
   });
 
   test("the static frame is a fully inspected sheet", () => {

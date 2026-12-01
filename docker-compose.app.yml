@@ -345,6 +345,10 @@ services:
   frontend:
     build:
       context: ./frontend
+      # Optional login for the "Entrar a la demo" button; empty hides it.
+      args:
+        VITE_PUBLIC_DEMO_EMAIL: ${VITE_PUBLIC_DEMO_EMAIL:-}
+        VITE_PUBLIC_DEMO_PASSWORD: ${VITE_PUBLIC_DEMO_PASSWORD:-}
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]

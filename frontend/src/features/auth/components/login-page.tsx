@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { useCountdown } from "@/lib/use-countdown";
 import { sanitizeRedirect } from "../lib/guards";
 import { useLogin } from "../hooks/use-login";
+import { getDemoCredentials } from "../lib/demo-credentials";
+import type { LoginRequest } from "@/api/schema";
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
@@ -15,6 +17,7 @@ export function LoginPage() {
   const countdown = useCountdown();
   const search = useSearch({ from: "/login" });
   const navigate = useNavigate();
+  const demo = getDemoCredentials();
   const error = mutation.error;
   const fields = isApiError(error) && error.kind === "validation" ? error.fieldErrors : [];
   const emailError = fields
@@ -36,26 +39,26 @@ export function LoginPage() {
   }
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    signIn({ email, password });
+  }
+  function signIn(credentials: LoginRequest) {
     if (mutation.isPending) return;
-    mutation.mutate(
-      { email, password },
-      {
-        onError: (cause) => {
-          // El 429 trae cuántos segundos hay que esperar: el botón se bloquea
-          // hasta que pasen, en lugar de fallar otra vez contra el rate limit.
-          if (
-            isApiError(cause) &&
-            cause.kind === "rate_limited" &&
-            cause.retryAfterSeconds !== null
-          ) {
-            countdown.start(cause.retryAfterSeconds);
-          }
-        },
-        onSuccess: () => {
-          void navigate({ href: sanitizeRedirect(search.redirect) });
-        },
+    mutation.mutate(credentials, {
+      onError: (cause) => {
+        // El 429 trae cuántos segundos hay que esperar: el botón se bloquea
+        // hasta que pasen, en lugar de fallar otra vez contra el rate limit.
+        if (
+          isApiError(cause) &&
+          cause.kind === "rate_limited" &&
+          cause.retryAfterSeconds !== null
+        ) {
+          countdown.start(cause.retryAfterSeconds);
+        }
       },
-    );
+      onSuccess: () => {
+        void navigate({ href: sanitizeRedirect(search.redirect) });
+      },
+    });
   }
   return (
     <main className="grid min-h-screen bg-background text-foreground lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
@@ -160,6 +163,25 @@ export function LoginPage() {
                   : "Entrar"}
             </Button>
           </form>
+          {demo && (
+            <div className="mt-8 border-t border-border pt-6">
+              <p className="text-sm font-medium">¿Solo quieres echar un vistazo?</p>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">
+                Entra en una empresa de ejemplo con datos de prueba. Es de solo lectura: no puedes
+                cambiar nada.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={mutation.isPending || countdown.remaining > 0}
+                onClick={() => signIn(demo)}
+                className="w-full"
+              >
+                Entrar a la demo
+              </Button>
+            </div>
+          )}
         </section>
       </div>
     </main>

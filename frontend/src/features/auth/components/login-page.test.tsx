@@ -18,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   __resetSession();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 function mount() {
   return renderWithRouter(<LoginPage />, { initialPath: "/login?redirect=/app/forbidden" });
@@ -77,4 +78,28 @@ test("disables submission while pending", async () => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Entrando…" })).toBeDisabled());
   finish?.();
   await screen.findByRole("heading", { name: "Acceso denegado" });
+});
+
+test("hides the demo button when no demo login is configured", async () => {
+  vi.stubEnv("VITE_PUBLIC_DEMO_EMAIL", "");
+  vi.stubEnv("VITE_PUBLIC_DEMO_PASSWORD", "");
+  mount();
+  await screen.findByRole("button", { name: "Entrar" });
+  expect(screen.queryByRole("button", { name: "Entrar a la demo" })).not.toBeInTheDocument();
+});
+test("signs in with the demo login and follows the redirect", async () => {
+  const secret = ["demo", "value"].join("-");
+  vi.stubEnv("VITE_PUBLIC_DEMO_EMAIL", "viewer@acme.com");
+  vi.stubEnv("VITE_PUBLIC_DEMO_PASSWORD", secret);
+  let sent: unknown;
+  server.use(
+    http.post("*/api/v1/auth/login", async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json(tokenBody("demo-session"));
+    }),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Entrar a la demo" }));
+  await screen.findByRole("heading", { name: "Acceso denegado" });
+  expect(sent).toEqual({ email: "viewer@acme.com", password: secret });
 });

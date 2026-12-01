@@ -33,6 +33,17 @@ test("sends anonymous visitors to login with their destination", async () => {
   expect(router.state.location.pathname).toBe("/login");
   expect(router.state.location.search).toEqual({ redirect: "/app" });
 });
+test("shows the public landing at the root without asking anonymous visitors to log in", async () => {
+  const { router } = mount("/", false);
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "La revisión de seguridad que tu empresa nunca ha pasado.",
+    }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/");
+});
+
 test("renders the authenticated dashboard", async () => {
   mount("/app", true);
   expect(await screen.findByRole("heading", { name: /Hola, Ana/ })).toBeInTheDocument();

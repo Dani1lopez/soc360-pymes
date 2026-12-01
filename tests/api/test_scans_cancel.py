@@ -5,8 +5,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import settings
-from tests.api.test_scans_run import seed
 from tests.conftest import TENANT_B_ID
+from tests.helpers.seed import seed_dispatchable_scan
 
 
 @pytest.mark.parametrize(
@@ -16,7 +16,7 @@ async def test_cancel_status(
     status, tenant_client, admin_a_headers, db_session, monkeypatch
 ):
     monkeypatch.setattr(settings, "SCAN_EXECUTION_ENABLED", False)
-    scan = await seed(db_session, status=status)
+    scan = await seed_dispatchable_scan(db_session, status=status)
     response = await tenant_client.post(
         f"/api/v1/scans/{scan.id}/cancel", headers=admin_a_headers
     )
@@ -29,7 +29,7 @@ async def test_cancel_status(
 
 
 async def test_cancel_missing_cross_tenant(tenant_client, admin_a_headers, db_session):
-    scan = await seed(db_session, tenant_id=TENANT_B_ID)
+    scan = await seed_dispatchable_scan(db_session, tenant_id=TENANT_B_ID)
     for scan_id in (scan.id, uuid4()):
         response = await tenant_client.post(
             f"/api/v1/scans/{scan_id}/cancel", headers=admin_a_headers
@@ -46,7 +46,7 @@ async def test_cancel_rbac(
     analyst_a_headers,
     viewer_a_headers,
 ):
-    scan = await seed(db_session)
+    scan = await seed_dispatchable_scan(db_session)
     headers = {
         "analyst": analyst_a_headers,
         "viewer": viewer_a_headers,
@@ -58,7 +58,7 @@ async def test_cancel_rbac(
 
 
 async def test_cancel_superadmin_foreign(tenant_client, superadmin_headers, db_session):
-    scan = await seed(db_session, tenant_id=TENANT_B_ID)
+    scan = await seed_dispatchable_scan(db_session, tenant_id=TENANT_B_ID)
     response = await tenant_client.post(
         f"/api/v1/scans/{scan.id}/cancel", headers=superadmin_headers
     )

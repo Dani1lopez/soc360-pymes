@@ -13,7 +13,7 @@ from app.core.exceptions import VulnerabilityError
 from app.core.llm import factory
 from app.modules.enrichment.service import EnrichmentRunResult
 from app.worker.celery_app import celery_app
-from tests.unit.test_config_redis_auth import _REQUIRED
+from tests.helpers.settings import REQUIRED_SETTINGS
 
 
 def test_enrichment_settings_defaults_and_languages(monkeypatch):
@@ -21,13 +21,13 @@ def test_enrichment_settings_defaults_and_languages(monkeypatch):
 
     for field in ("ENRICHMENT_ENABLED", "ENRICHMENT_LANGUAGE", "ENRICHMENT_MAX_CONCURRENCY", "ENRICHMENT_BUDGET_SECONDS"):
         monkeypatch.delenv(field, raising=False)
-    config = Settings(_env_file=None, **_REQUIRED)
+    config = Settings(_env_file=None, **REQUIRED_SETTINGS)
     assert config.ENRICHMENT_ENABLED is False
     assert config.ENRICHMENT_LANGUAGE == "en"
     assert config.ENRICHMENT_MAX_CONCURRENCY == 3
     assert config.ENRICHMENT_BUDGET_SECONDS == 120
     for language in SUPPORTED_LANGUAGES:
-        assert Settings(_env_file=None, ENRICHMENT_LANGUAGE=language, **_REQUIRED).ENRICHMENT_LANGUAGE == language
+        assert Settings(_env_file=None, ENRICHMENT_LANGUAGE=language, **REQUIRED_SETTINGS).ENRICHMENT_LANGUAGE == language
 
 
 @pytest.mark.parametrize(("field", "value"), [
@@ -37,7 +37,7 @@ def test_enrichment_settings_defaults_and_languages(monkeypatch):
 ])
 def test_invalid_enrichment_settings(field, value):
     with pytest.raises(ValidationError, match=field):
-        Settings(_env_file=None, **_REQUIRED, **{field: value})
+        Settings(_env_file=None, **REQUIRED_SETTINGS, **{field: value})
 
 
 @pytest.fixture

@@ -14,10 +14,10 @@ from app.modules.vulnerabilities.enrichment_models import VulnerabilityEnrichmen
 from app.modules.vulnerabilities.models import Vulnerability
 from app.worker import tasks
 from tests.conftest import TENANT_A_ID
-from tests.integration.test_scan_state_transitions import (
-    _cleanup_committed_scan,
-    _enable_superadmin,
-    _seed_committed_scan,
+from tests.helpers.seed import (
+    cleanup_committed_scan,
+    enable_superadmin,
+    seed_committed_scan,
 )
 
 pytestmark = pytest.mark.integration
@@ -30,11 +30,11 @@ class FakeProvider:
 
 @pytest.fixture
 async def committed_findings(isolated_db_session):
-    scan_id, asset_id = await _seed_committed_scan(isolated_db_session, status="pending")
+    scan_id, asset_id = await seed_committed_scan(isolated_db_session, status="pending")
     tenant_id = UUID(TENANT_A_ID)
     ids = [uuid4(), uuid4()]
     async with isolated_db_session() as session:
-        await _enable_superadmin(session)
+        await enable_superadmin(session)
         previous = await session.scalar(select(Tenant.ai_enrichment_level).where(Tenant.id == tenant_id))
         await session.execute(update(Tenant).where(Tenant.id == tenant_id).values(ai_enrichment_level="basic"))
         session.add_all([
@@ -47,11 +47,11 @@ async def committed_findings(isolated_db_session):
         yield scan_id, tenant_id, ids
     finally:
         async with isolated_db_session() as session:
-            await _enable_superadmin(session)
+            await enable_superadmin(session)
             await session.execute(delete(Vulnerability).where(Vulnerability.scan_id == scan_id))
             await session.execute(update(Tenant).where(Tenant.id == tenant_id).values(ai_enrichment_level=previous))
             await session.commit()
-        await _cleanup_committed_scan(isolated_db_session, scan_id, asset_id)
+        await cleanup_committed_scan(isolated_db_session, scan_id, asset_id)
 
 
 async def test_enrich_commits_visible_rows(isolated_db_session, committed_findings):

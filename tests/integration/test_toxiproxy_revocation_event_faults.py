@@ -7,23 +7,33 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
+
 from app.core.config import settings
 from app.core.exceptions import RedisOutageError
+from app.core.redis import close_pool
 from app.core.security import revoke_all_user_access_tokens
 from app.event_bus import EventBus, EventConsumer
 from app.event_bus._helpers import _RETRY_COUNT_KEY
 from app.event_schemas import AuthLoginEvent
-from tests.integration import test_toxiproxy_scan_lock_faults as toxiproxy
+from tests.helpers.toxiproxy import (
+    CLEANUP_TIMEOUT_SECONDS,
+    DIRECT_REDIS_PORT,
+    PROXY_PORT,
+    REQUEST_TIMEOUT_SECONDS,
+    connection_drop,
+    redis_client,
+    reset_proxy_state,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.toxiproxy]
 
 
 async def _close(client) -> None:
-    await asyncio.wait_for(client.aclose(), timeout=toxiproxy.CLEANUP_TIMEOUT_SECONDS)
+    await asyncio.wait_for(client.aclose(), timeout=CLEANUP_TIMEOUT_SECONDS)
 
 
 async def _seed_pending(group: str) -> tuple[str, dict]:
-    client = toxiproxy._redis_client(toxiproxy.PROXY_PORT)
+    client = redis_client(PROXY_PORT)
     try:
         await asyncio.wait_for(
             EventBus(client).publish(
@@ -34,11 +44,11 @@ async def _seed_pending(group: str) -> tuple[str, dict]:
                     email_hash="c" * 32,
                 )
             ),
-            timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS,
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
         consumer = EventConsumer(client, "auth.login", "pr8-worker", group)
         messages = await asyncio.wait_for(
-            consumer.read_new(block=100), timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS
+            consumer.read_new(block=100), timeout=REQUEST_TIMEOUT_SECONDS
         )
         assert len(messages) == 1
         message = messages[0]
@@ -48,12 +58,12 @@ async def _seed_pending(group: str) -> tuple[str, dict]:
 
 
 async def _pending_count(group: str) -> int:
-    client = toxiproxy._redis_client(toxiproxy.DIRECT_REDIS_PORT)
+    client = redis_client(DIRECT_REDIS_PORT)
     try:
         return len(
             await asyncio.wait_for(
                 client.xpending_range("events:auth.login", group, "0", "+", 100),
-                timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
         )
     finally:
@@ -63,23 +73,23 @@ async def _pending_count(group: str) -> int:
 async def test_post_startup_drop_bulk_revocation_retains_active_jtis(
     app_via_proxy, toxiproxy_client
 ) -> None:
-    seed = toxiproxy._redis_client(toxiproxy.PROXY_PORT)
+    seed = redis_client(PROXY_PORT)
     try:
         await seed.sadd("active_jtis:pr8-drop", "jti-drop-a", "jti-drop-b")
     finally:
         await _close(seed)
 
-    async with toxiproxy._connection_drop(toxiproxy_client):
-        failing = toxiproxy._redis_client(toxiproxy.PROXY_PORT)
+    async with connection_drop(toxiproxy_client):
+        failing = redis_client(PROXY_PORT)
         try:
             with pytest.raises(RedisOutageError):
                 await asyncio.wait_for(
                     revoke_all_user_access_tokens("pr8-drop", failing, 60),
-                    timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS,
+                    timeout=REQUEST_TIMEOUT_SECONDS,
                 )
         finally:
             await _close(failing)
-        direct = toxiproxy._redis_client(toxiproxy.DIRECT_REDIS_PORT)
+        direct = redis_client(DIRECT_REDIS_PORT)
         try:
             assert set(await direct.smembers("active_jtis:pr8-drop")) == {
                 "jti-drop-a",
@@ -97,8 +107,8 @@ async def test_post_startup_drop_classifies_stream_boundary(
 ) -> None:
     group = f"pr8-{operation}-group"
     message_id, _ = await _seed_pending(group)
-    async with toxiproxy._connection_drop(toxiproxy_client):
-        failing = toxiproxy._redis_client(toxiproxy.PROXY_PORT)
+    async with connection_drop(toxiproxy_client):
+        failing = redis_client(PROXY_PORT)
         consumer = EventConsumer(failing, "auth.login", "pr8-worker", group)
         try:
             with pytest.raises(RedisOutageError):
@@ -108,7 +118,7 @@ async def test_post_startup_drop_classifies_stream_boundary(
                     else consumer.ack(message_id)
                 )
                 await asyncio.wait_for(
-                    operation_call, timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS
+                    operation_call, timeout=REQUEST_TIMEOUT_SECONDS
                 )
         finally:
             await _close(failing)
@@ -119,7 +129,7 @@ async def test_post_startup_drop_dlq_failure_retains_pel_until_recovery(
 ) -> None:
     group = "pr8-dlq-group"
     message_id, data = await _seed_pending(group)
-    retry = toxiproxy._redis_client(toxiproxy.PROXY_PORT)
+    retry = redis_client(PROXY_PORT)
     try:
         await retry.hset(
             f"event_retry:auth.login:{message_id}",
@@ -131,9 +141,9 @@ async def test_post_startup_drop_dlq_failure_retains_pel_until_recovery(
     try:
         await asyncio.wait_for(
             toxiproxy_client.add_connection_drop(1.0),
-            timeout=toxiproxy.CLEANUP_TIMEOUT_SECONDS,
+            timeout=CLEANUP_TIMEOUT_SECONDS,
         )
-        failing = toxiproxy._redis_client(toxiproxy.PROXY_PORT)
+        failing = redis_client(PROXY_PORT)
         try:
             with patch.object(EventBus, "_handle_auth_login", side_effect=RuntimeError):
                 with pytest.raises(RedisOutageError):
@@ -142,25 +152,25 @@ async def test_post_startup_drop_dlq_failure_retains_pel_until_recovery(
                         EventBus._dispatch_event(
                             "auth.login", data, failing, message_id
                         ),
-                        timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS,
+                        timeout=REQUEST_TIMEOUT_SECONDS,
                     )
         finally:
             await _close(failing)
         assert await _pending_count(group) == 1
 
         await asyncio.wait_for(
-            toxiproxy_client.reset_toxics(), timeout=toxiproxy.CLEANUP_TIMEOUT_SECONDS
+            toxiproxy_client.reset_toxics(), timeout=CLEANUP_TIMEOUT_SECONDS
         )
         await asyncio.wait_for(
-            toxiproxy.close_pool(), timeout=toxiproxy.CLEANUP_TIMEOUT_SECONDS
+            close_pool(), timeout=CLEANUP_TIMEOUT_SECONDS
         )
-        healthy = toxiproxy._redis_client(toxiproxy.PROXY_PORT)
+        healthy = redis_client(PROXY_PORT)
         try:
             consumer = EventConsumer(
                 healthy, "auth.login", "pr8-recovery-worker", group
             )
             pending = await asyncio.wait_for(
-                consumer.read_pending(), timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS
+                consumer.read_pending(), timeout=REQUEST_TIMEOUT_SECONDS
             )
             assert len(pending) == 1
             with patch.object(EventBus, "_handle_auth_login", side_effect=RuntimeError):
@@ -168,7 +178,7 @@ async def test_post_startup_drop_dlq_failure_retains_pel_until_recovery(
                     EventBus._dispatch_event(
                         "auth.login", pending[0]["data"], healthy, message_id
                     ),
-                    timeout=toxiproxy.REQUEST_TIMEOUT_SECONDS,
+                    timeout=REQUEST_TIMEOUT_SECONDS,
                 )
             assert eligible is True
             await consumer.ack(pending[0]["message_id"])
@@ -177,4 +187,4 @@ async def test_post_startup_drop_dlq_failure_retains_pel_until_recovery(
         finally:
             await _close(healthy)
     finally:
-        await toxiproxy._reset_proxy_state(toxiproxy_client)
+        await reset_proxy_state(toxiproxy_client)

@@ -9,13 +9,12 @@ from sqlalchemy import func, select, update
 from app.core.config import settings
 from app.modules.scans.models import Scan
 from app.modules.tenants.models import Tenant
-from tests.api.test_scans import (
-    _declare_ownership,
-    _seed_asset,
-    _seed_scan,
-    _set_superadmin_context,
-)
 from tests.conftest import TENANT_A_ID, TENANT_B_ID
+from tests.helpers.seed import (
+    seed_dispatchable_scan,
+    seed_scan,
+    set_superadmin_context,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -23,42 +22,15 @@ def execution_enabled(monkeypatch):
     monkeypatch.setattr(settings, "SCAN_EXECUTION_ENABLED", True)
 
 
-@pytest.fixture
-async def dispatcher(tenant_client):
-    from app.modules.scans.dispatch import get_scan_dispatcher
-
-    class Fake:
-        calls = []
-        fail = False
-
-        async def dispatch(self, scan_id, tenant_id):
-            self.calls.append((scan_id, tenant_id))
-            if self.fail:
-                raise RuntimeError("unavailable")
-
-    fake = Fake()
-    tenant_client.app.dependency_overrides[get_scan_dispatcher] = lambda: fake
-    yield fake
-    tenant_client.app.dependency_overrides.pop(get_scan_dispatcher, None)
-
-
-async def seed(db, **kwargs):
-    tenant = kwargs.get("tenant_id", TENANT_A_ID)
-    asset = await _seed_asset(db, "192.0.2.123", tenant_id=tenant)
-    # H2-T4: a dispatchable scan needs a verified ownership declaration.
-    await _declare_ownership(db, asset, tenant_id=tenant)
-    return await _seed_scan(db, asset_id=asset, name="run-test", **kwargs)
-
-
 async def dispatched(db, scan_id):
-    await _set_superadmin_context(db)
+    await set_superadmin_context(db)
     return (
         await db.execute(select(Scan.dispatched_at).where(Scan.id == scan_id))
     ).scalar_one()
 
 
 async def test_flag_off(tenant_client, admin_a_headers, db_session, monkeypatch):
-    scan = await seed(db_session)
+    scan = await seed_dispatchable_scan(db_session)
     monkeypatch.setattr(settings, "SCAN_EXECUTION_ENABLED", False)
     response = await tenant_client.post(
         f"/api/v1/scans/{scan.id}/run", headers=admin_a_headers
@@ -103,7 +75,7 @@ async def test_rbac(
         "analyst": analyst_a_headers,
         "viewer": viewer_a_headers,
     }[role]
-    scan = await seed(db_session)
+    scan = await seed_dispatchable_scan(db_session)
     response = await tenant_client.post(f"/api/v1/scans/{scan.id}/run", headers=headers)
     assert response.status_code == expected
     assert len(dispatcher.calls) == (expected == 202)
@@ -112,7 +84,7 @@ async def test_rbac(
 async def test_success_and_second_run(
     tenant_client, admin_a_headers, db_session, dispatcher
 ):
-    scan = await seed(db_session)
+    scan = await seed_dispatchable_scan(db_session)
     scan_id = scan.id
     url = f"/api/v1/scans/{scan_id}/run"
     response = await tenant_client.post(url, headers=admin_a_headers)
@@ -130,7 +102,7 @@ async def test_success_and_second_run(
 async def test_non_pending(
     status, tenant_client, admin_a_headers, db_session, dispatcher
 ):
-    scan = await seed(db_session, status=status)
+    scan = await seed_dispatchable_scan(db_session, status=status)
     response = await tenant_client.post(
         f"/api/v1/scans/{scan.id}/run", headers=admin_a_headers
     )
@@ -141,7 +113,7 @@ async def test_non_pending(
 async def test_missing_and_cross_tenant(
     tenant_client, admin_a_headers, db_session, dispatcher
 ):
-    scan = await seed(db_session, tenant_id=TENANT_B_ID)
+    scan = await seed_dispatchable_scan(db_session, tenant_id=TENANT_B_ID)
     for scan_id in [scan.id, uuid4()]:
         response = await tenant_client.post(
             f"/api/v1/scans/{scan_id}/run", headers=admin_a_headers
@@ -154,7 +126,7 @@ async def test_missing_and_cross_tenant(
 async def test_superadmin_foreign_tenant(
     tenant_client, superadmin_headers, db_session, dispatcher
 ):
-    scan = await seed(db_session, tenant_id=TENANT_B_ID)
+    scan = await seed_dispatchable_scan(db_session, tenant_id=TENANT_B_ID)
     response = await tenant_client.post(
         f"/api/v1/scans/{scan.id}/run", headers=superadmin_headers
     )
@@ -182,9 +154,9 @@ async def test_quota(
     db_session,
     dispatcher,
 ):
-    scan = await seed(db_session)
+    scan = await seed_dispatchable_scan(db_session)
     scan_id = scan.id
-    other = await _seed_scan(
+    other = await seed_scan(
         db_session, asset_id=str(scan.asset_id), name="other", status=status
     )
     now = datetime.now(timezone.utc)
@@ -207,7 +179,7 @@ async def test_quota(
 async def test_dispatch_failure_keeps_reservation(
     tenant_client, admin_a_headers, db_session, dispatcher
 ):
-    scan = await seed(db_session)
+    scan = await seed_dispatchable_scan(db_session)
     scan_id = scan.id
     dispatcher.fail = True
     url = f"/api/v1/scans/{scan_id}/run"
@@ -222,7 +194,7 @@ async def test_dispatch_failure_keeps_reservation(
 async def test_dispatch_uses_database_clock(
     tenant_client, admin_a_headers, db_session, dispatcher
 ):
-    scan = await seed(db_session)
+    scan = await seed_dispatchable_scan(db_session)
     scan_id = scan.id
     transaction_start = (await db_session.execute(select(func.now()))).scalar_one()
     response = await tenant_client.post(

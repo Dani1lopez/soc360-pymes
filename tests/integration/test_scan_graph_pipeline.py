@@ -20,7 +20,7 @@ from app.modules.scans.executor import execute_scan
 from app.modules.scans.models import Scan
 from app.modules.scans.nmap.runner import NmapRunResult
 from app.modules.vulnerabilities.models import Vulnerability
-from tests.integration.test_scan_state_transitions import _seed_pending_scan
+from tests.helpers.seed import seed_pending_scan
 
 pytestmark = pytest.mark.integration
 
@@ -32,7 +32,7 @@ XML = (
 
 
 async def test_a_finding_observed_twice_is_stored_once(db_session, seed_data) -> None:
-    scan = await _seed_pending_scan(db_session)
+    scan = await seed_pending_scan(db_session)
     scan_id, tenant_id = scan.id, scan.tenant_id
     # H2-T5: the executor requires a verified ownership declaration.
     declared_value = await db_session.scalar(

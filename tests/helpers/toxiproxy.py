@@ -2,15 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
+from redis.asyncio import Redis
+
+from app.core.config import settings
+from app.core.redis import close_pool
 
 DEFAULT_ADMIN_URL = "http://localhost:8474"
 DEFAULT_LISTEN = "0.0.0.0:26379"
 DEFAULT_UPSTREAM = "redis:6379"
 DEFAULT_PROXY_NAME = "redis"
+REQUEST_TIMEOUT_SECONDS = 3.0
+CLEANUP_TIMEOUT_SECONDS = 5.0
+PROXY_PORT = 26379
+DIRECT_REDIS_PORT = 6379
+REDIS_TEST_DATABASE = 15
 
 logger = logging.getLogger(__name__)
 
@@ -144,3 +156,67 @@ class ToxiproxyTransportController:
         for toxic in await self.list_toxics():
             await self.delete_toxic(str(toxic["name"]))
         await self.enable_proxy(self._proxy_name)
+
+
+def redis_client(port: int) -> Redis:
+    """Build a bounded Redis client for the proxy or direct test route."""
+    return Redis(
+        host="localhost",
+        port=port,
+        db=REDIS_TEST_DATABASE,
+        password=settings.REDIS_PASSWORD.get_secret_value() or None,
+        decode_responses=True,
+        socket_connect_timeout=REQUEST_TIMEOUT_SECONDS,
+        socket_timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+
+async def flush_direct_database() -> None:
+    """Flush only the disposable Redis database used by this matrix."""
+    client = redis_client(DIRECT_REDIS_PORT)
+    try:
+        await asyncio.wait_for(client.flushdb(), timeout=CLEANUP_TIMEOUT_SECONDS)
+    finally:
+        await asyncio.wait_for(client.aclose(), timeout=CLEANUP_TIMEOUT_SECONDS)
+
+async def reset_proxy_state(
+    toxiproxy_client: ToxiproxyTransportController,
+) -> None:
+    """Reset toxics, the application pool, and disposable Redis state."""
+    failures: list[tuple[str, BaseException]] = []
+    cleanup_steps = (
+        ("toxics", toxiproxy_client.reset_toxics),
+        ("pool", close_pool),
+        ("database", flush_direct_database),
+    )
+    for name, cleanup in cleanup_steps:
+        try:
+            await asyncio.wait_for(cleanup(), timeout=CLEANUP_TIMEOUT_SECONDS)
+        except BaseException as exc:
+            failures.append((name, exc))
+    if failures:
+        name, error = failures[0]
+        raise RuntimeError(f"Toxiproxy cleanup failed at {name}") from error
+
+@asynccontextmanager
+async def connection_drop(
+    toxiproxy_client: ToxiproxyTransportController,
+) -> AsyncIterator[None]:
+    """Apply a post-startup connection drop and always perform bounded cleanup."""
+    try:
+        await asyncio.wait_for(
+            toxiproxy_client.add_connection_drop(1.0),
+            timeout=CLEANUP_TIMEOUT_SECONDS,
+        )
+        yield
+    finally:
+        await reset_proxy_state(toxiproxy_client)
+
+@asynccontextmanager
+async def cleanup_after_failure(
+    toxiproxy_client: ToxiproxyTransportController,
+) -> AsyncIterator[None]:
+    """Provide the same fail-closed cleanup without pre-injecting a toxic."""
+    try:
+        yield
+    finally:
+        await reset_proxy_state(toxiproxy_client)

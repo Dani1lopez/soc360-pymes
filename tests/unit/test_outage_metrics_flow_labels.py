@@ -163,12 +163,10 @@ async def test_login_retry_records_retry_metric_with_publish_flow() -> None:
     from app.core.exceptions import RedisOutageError
     from app.core.metrics import METRIC_RETRY
     from app.core.outage import _FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH
-    from tests.unit.test_auth_service_event_publish import (
-        _login_with_publish_side_effect,
-    )
+    from tests.helpers.auth_publish import login_with_publish_side_effect
 
     before = METRIC_RETRY.labels(flow=_FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH)._value.get()
-    result, event_bus = await _login_with_publish_side_effect(
+    result, event_bus = await login_with_publish_side_effect(
         [RedisOutageError("first outage"), RedisOutageError("second outage")]
     )
 

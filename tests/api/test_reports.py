@@ -14,12 +14,11 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import set_tenant_context
-from app.modules.assets.models import Asset
 from app.modules.reports.models import Report
 from app.modules.scans.models import Scan
 from app.modules.vulnerabilities.models import Vulnerability
 from tests.conftest import TENANT_A_ID, TENANT_B_ID
+from tests.helpers.seed import seed_asset, set_superadmin_context
 
 
 def _report_payload(tenant_id: str, asset_id: object) -> dict:
@@ -32,21 +31,6 @@ def _report_payload(tenant_id: str, asset_id: object) -> dict:
     }
 
 
-async def _set_superadmin_context(db_session: AsyncSession) -> None:
-    await set_tenant_context(db_session, None, True)
-
-
-async def _seed_asset(
-    db_session: AsyncSession, value: str, tenant_id: str = TENANT_A_ID
-) -> str:
-    await _set_superadmin_context(db_session)
-    asset = Asset(tenant_id=UUID(tenant_id), asset_type="ip", value=value)
-    db_session.add(asset)
-    await db_session.flush()
-    await db_session.commit()
-    return str(asset.id)
-
-
 async def _seed_report(
     db_session: AsyncSession,
     *,
@@ -55,7 +39,7 @@ async def _seed_report(
     tenant_id: str = TENANT_A_ID,
     report_type: str = "vulnerability",
 ) -> Report:
-    await _set_superadmin_context(db_session)
+    await set_superadmin_context(db_session)
     report = Report(
         tenant_id=UUID(tenant_id),
         asset_id=UUID(asset_id),
@@ -70,7 +54,7 @@ async def _seed_report(
 
 
 async def _fetch_report(db_session: AsyncSession, report_id: str | UUID) -> Report:
-    await _set_superadmin_context(db_session)
+    await set_superadmin_context(db_session)
     stmt = select(Report).where(Report.id == UUID(str(report_id)))
     return (await db_session.execute(stmt)).scalar_one()
 
@@ -86,7 +70,7 @@ class TestHappyPath:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.1")
+        asset_id = await seed_asset(db_session, "198.51.100.1")
 
         resp = await tenant_client.post(
             "/api/v1/reports/",
@@ -109,7 +93,7 @@ class TestHappyPath:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.2")
+        asset_id = await seed_asset(db_session, "198.51.100.2")
         report = await _seed_report(db_session, asset_id=asset_id, name="happy-get")
 
         resp = await tenant_client.get(
@@ -125,8 +109,8 @@ class TestHappyPath:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_1 = await _seed_asset(db_session, "198.51.100.3")
-        asset_2 = await _seed_asset(db_session, "198.51.100.4")
+        asset_1 = await seed_asset(db_session, "198.51.100.3")
+        asset_2 = await seed_asset(db_session, "198.51.100.4")
         wanted = await _seed_report(
             db_session, asset_id=asset_1, name="list-1", report_type="executive"
         )
@@ -151,7 +135,7 @@ class TestHappyPath:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.5")
+        asset_id = await seed_asset(db_session, "198.51.100.5")
         report = await _seed_report(db_session, asset_id=asset_id, name="happy-patch")
         url = f"/api/v1/reports/{report.id}"
 
@@ -178,7 +162,7 @@ class TestHappyPath:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.6")
+        asset_id = await seed_asset(db_session, "198.51.100.6")
         report = await _seed_report(db_session, asset_id=asset_id, name="happy-delete")
 
         resp = await tenant_client.delete(
@@ -203,7 +187,7 @@ class TestTenantIsolation:
         admin_b_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.7")
+        asset_id = await seed_asset(db_session, "198.51.100.7")
         report = await _seed_report(db_session, asset_id=asset_id, name="iso-get")
 
         resp = await tenant_client.get(
@@ -219,7 +203,7 @@ class TestTenantIsolation:
         admin_b_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.8")
+        asset_id = await seed_asset(db_session, "198.51.100.8")
         report = await _seed_report(db_session, asset_id=asset_id, name="iso-patch")
 
         resp = await tenant_client.patch(
@@ -238,7 +222,7 @@ class TestTenantIsolation:
         admin_b_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.9")
+        asset_id = await seed_asset(db_session, "198.51.100.9")
         report = await _seed_report(db_session, asset_id=asset_id, name="iso-delete")
 
         resp = await tenant_client.delete(
@@ -255,7 +239,7 @@ class TestTenantIsolation:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_b = await _seed_asset(db_session, "198.51.100.10", tenant_id=TENANT_B_ID)
+        asset_b = await seed_asset(db_session, "198.51.100.10", tenant_id=TENANT_B_ID)
 
         resp = await tenant_client.post(
             "/api/v1/reports/",
@@ -283,8 +267,8 @@ class TestTenantIsolation:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_a = await _seed_asset(db_session, "198.51.100.11")
-        asset_b = await _seed_asset(db_session, "198.51.100.12", tenant_id=TENANT_B_ID)
+        asset_a = await seed_asset(db_session, "198.51.100.11")
+        asset_b = await seed_asset(db_session, "198.51.100.12", tenant_id=TENANT_B_ID)
         report_a = await _seed_report(db_session, asset_id=asset_a, name="iso-list-a")
         await _seed_report(
             db_session, asset_id=asset_b, name="iso-list-b", tenant_id=TENANT_B_ID
@@ -352,14 +336,14 @@ class TestReportDownload:
         actor: str,
     ) -> None:
         headers = {"admin": admin_a_headers, "viewer": viewer_a_headers}[actor]
-        asset_id = await _seed_asset(db_session, "198.51.100.20")
+        asset_id = await seed_asset(db_session, "198.51.100.20")
         report = await _seed_report(
             db_session,
             asset_id=asset_id,
             name="Informe Trimestral",
             report_type="executive",
         )
-        await _set_superadmin_context(db_session)
+        await set_superadmin_context(db_session)
         scan = Scan(
             tenant_id=UUID(TENANT_A_ID),
             asset_id=UUID(asset_id),
@@ -402,7 +386,7 @@ class TestReportDownload:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.21")
+        asset_id = await seed_asset(db_session, "198.51.100.21")
         report = await _seed_report(
             db_session, asset_id=asset_id, name="bad-format-report"
         )
@@ -420,7 +404,7 @@ class TestReportDownload:
         admin_b_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "198.51.100.22")
+        asset_id = await seed_asset(db_session, "198.51.100.22")
         report = await _seed_report(db_session, asset_id=asset_id, name="iso-download")
 
         resp = await tenant_client.get(

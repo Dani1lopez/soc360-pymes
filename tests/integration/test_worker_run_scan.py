@@ -19,10 +19,10 @@ from app.modules.scans.state import transition_scan
 from app.modules.vulnerabilities.models import Vulnerability
 from app.worker import tasks
 from tests.conftest import TENANT_A_ID, TEST_DATABASE_URL
-from tests.integration.test_scan_state_transitions import (
-    _cleanup_committed_scan,
-    _enable_superadmin,
-    _seed_committed_scan,
+from tests.helpers.seed import (
+    cleanup_committed_scan,
+    enable_superadmin,
+    seed_committed_scan,
 )
 
 pytestmark = pytest.mark.integration
@@ -34,19 +34,19 @@ def enable_execution(monkeypatch):
 
 
 async def test_undispatched_row_is_untouched(isolated_db_session):
-    scan_id, asset_id = await _seed_committed_scan(
+    scan_id, asset_id = await seed_committed_scan(
         isolated_db_session, status="pending"
     )
     try:
         async with isolated_db_session() as session:
-            await _enable_superadmin(session)
+            await enable_superadmin(session)
             await session.execute(
                 update(Scan).where(Scan.id == scan_id).values(dispatched_at=None)
             )
             await session.commit()
         assert await tasks._wake() == "idle"
         async with isolated_db_session() as session:
-            await _enable_superadmin(session)
+            await enable_superadmin(session)
             row = (
                 await session.execute(
                     select(Scan.status, Scan.started_at, Scan.dispatched_at).where(
@@ -56,11 +56,11 @@ async def test_undispatched_row_is_untouched(isolated_db_session):
             ).one()
             assert tuple(row) == ("pending", None, None)
     finally:
-        await _cleanup_committed_scan(isolated_db_session, scan_id, asset_id)
+        await cleanup_committed_scan(isolated_db_session, scan_id, asset_id)
 
 
 async def test_worker_live_cancel(isolated_db_session, tmp_path):
-    scan_id, asset_id = await _seed_committed_scan(
+    scan_id, asset_id = await seed_committed_scan(
         isolated_db_session, status="pending"
     )
     tenant_id = UUID(TENANT_A_ID)
@@ -110,12 +110,12 @@ async def test_worker_live_cancel(isolated_db_session, tmp_path):
     finally:
         running.cancel()
         await asyncio.gather(running, return_exceptions=True)
-        await _cleanup_committed_scan(isolated_db_session, scan_id, asset_id)
+        await cleanup_committed_scan(isolated_db_session, scan_id, asset_id)
 
 
 async def test_worker_scan_duplicate_delivery(isolated_db_session, monkeypatch):
     assert TEST_DATABASE_URL == settings.DATABASE_URL
-    scan_id, asset_id = await _seed_committed_scan(
+    scan_id, asset_id = await seed_committed_scan(
         isolated_db_session, status="pending"
     )
     tenant_id = UUID(TENANT_A_ID)
@@ -159,9 +159,9 @@ async def test_worker_scan_duplicate_delivery(isolated_db_session, monkeypatch):
             )
     finally:
         async with isolated_db_session() as session:
-            await _enable_superadmin(session)
+            await enable_superadmin(session)
             await session.execute(
                 delete(Vulnerability).where(Vulnerability.scan_id == scan_id)
             )
             await session.commit()
-        await _cleanup_committed_scan(isolated_db_session, scan_id, asset_id)
+        await cleanup_committed_scan(isolated_db_session, scan_id, asset_id)

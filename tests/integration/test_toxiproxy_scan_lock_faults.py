@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -13,11 +11,19 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from app.core import dist_lock, metrics
-from app.core.config import settings
 from app.core.dist_lock import acquire_dist_lock, build_lock_key
 from app.core.exceptions import RedisOutageError, TemporaryUnavailableError
-from app.core.redis import close_pool, get_redis_client
-from tests.helpers.toxiproxy import ToxiproxyTransportController
+from app.core.redis import get_redis_client
+from tests.helpers.toxiproxy import (
+    CLEANUP_TIMEOUT_SECONDS,
+    DIRECT_REDIS_PORT,
+    PROXY_PORT,
+    REQUEST_TIMEOUT_SECONDS,
+    ToxiproxyTransportController,
+    cleanup_after_failure,
+    connection_drop,
+    redis_client,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.toxiproxy]
 
@@ -27,26 +33,8 @@ SCAN_LOCKS = (
     ("scan_complete_lock", "scan_complete"),
     ("scan_cancel_lock", "scan_cancel"),
 )
-REQUEST_TIMEOUT_SECONDS = 3.0
-CLEANUP_TIMEOUT_SECONDS = 5.0
-PROXY_PORT = 26379
-DIRECT_REDIS_PORT = 6379
-REDIS_TEST_DATABASE = 15
 LOCK_TENANT_ID = "pr7-tenant"
 LOCK_ASSET_ID = "pr7-asset"
-
-
-def _redis_client(port: int) -> Redis:
-    """Build a bounded Redis client for the proxy or direct test route."""
-    return Redis(
-        host="localhost",
-        port=port,
-        db=REDIS_TEST_DATABASE,
-        password=settings.REDIS_PASSWORD.get_secret_value() or None,
-        decode_responses=True,
-        socket_connect_timeout=REQUEST_TIMEOUT_SECONDS,
-        socket_timeout=REQUEST_TIMEOUT_SECONDS,
-    )
 
 
 def _metric_flows(flow_id: str) -> set[str]:
@@ -118,61 +106,6 @@ async def _seed_held_key(flow_id: str) -> tuple[Redis, str]:
     return owner, key
 
 
-async def _flush_direct_database() -> None:
-    """Flush only the disposable Redis database used by this matrix."""
-    client = _redis_client(DIRECT_REDIS_PORT)
-    try:
-        await asyncio.wait_for(client.flushdb(), timeout=CLEANUP_TIMEOUT_SECONDS)
-    finally:
-        await asyncio.wait_for(client.aclose(), timeout=CLEANUP_TIMEOUT_SECONDS)
-
-
-async def _reset_proxy_state(
-    toxiproxy_client: ToxiproxyTransportController,
-) -> None:
-    """Reset toxics, the application pool, and disposable Redis state."""
-    failures: list[tuple[str, BaseException]] = []
-    cleanup_steps = (
-        ("toxics", toxiproxy_client.reset_toxics),
-        ("pool", close_pool),
-        ("database", _flush_direct_database),
-    )
-    for name, cleanup in cleanup_steps:
-        try:
-            await asyncio.wait_for(cleanup(), timeout=CLEANUP_TIMEOUT_SECONDS)
-        except BaseException as exc:
-            failures.append((name, exc))
-    if failures:
-        name, error = failures[0]
-        raise RuntimeError(f"Toxiproxy cleanup failed at {name}") from error
-
-
-@asynccontextmanager
-async def _connection_drop(
-    toxiproxy_client: ToxiproxyTransportController,
-) -> AsyncIterator[None]:
-    """Apply a post-startup connection drop and always perform bounded cleanup."""
-    try:
-        await asyncio.wait_for(
-            toxiproxy_client.add_connection_drop(1.0),
-            timeout=CLEANUP_TIMEOUT_SECONDS,
-        )
-        yield
-    finally:
-        await _reset_proxy_state(toxiproxy_client)
-
-
-@asynccontextmanager
-async def _cleanup_after_failure(
-    toxiproxy_client: ToxiproxyTransportController,
-) -> AsyncIterator[None]:
-    """Provide the same fail-closed cleanup without pre-injecting a toxic."""
-    try:
-        yield
-    finally:
-        await _reset_proxy_state(toxiproxy_client)
-
-
 class TimeoutRecordingWaiter:
     """Deterministic waiter that makes production cancel the retry task."""
 
@@ -227,7 +160,7 @@ async def test_scan_lock_initial_drop_is_typed_outage(
     toxiproxy_client: ToxiproxyTransportController,
 ) -> None:
     """A post-startup initial drop MUST remain a typed Redis outage."""
-    async with _connection_drop(toxiproxy_client):
+    async with connection_drop(toxiproxy_client):
         with pytest.raises(RedisOutageError) as exc_info:
             await _run_lock_attempt(flow_id, operation)
 
@@ -287,7 +220,7 @@ async def test_scan_lock_retry_drop_preserves_outage_precedence(
     owner, key = await _seed_held_key(flow_id)
     waiter = RetryDropWaiter(toxiproxy_client)
     try:
-        async with _cleanup_after_failure(toxiproxy_client):
+        async with cleanup_after_failure(toxiproxy_client):
             with pytest.raises(RedisOutageError) as exc_info:
                 await _run_lock_attempt(
                     flow_id,
@@ -310,7 +243,7 @@ async def test_failed_scan_lock_scenario_resets_proxy_pool_and_database(
     toxiproxy_client: ToxiproxyTransportController,
 ) -> None:
     """Failed toxic scenarios MUST leave every shared boundary recoverable."""
-    direct_client = _redis_client(DIRECT_REDIS_PORT)
+    direct_client = redis_client(DIRECT_REDIS_PORT)
     try:
         await asyncio.wait_for(
             direct_client.set("pr7:isolation-sentinel", "contaminated"),
@@ -319,8 +252,8 @@ async def test_failed_scan_lock_scenario_resets_proxy_pool_and_database(
     finally:
         await asyncio.wait_for(direct_client.aclose(), timeout=CLEANUP_TIMEOUT_SECONDS)
 
-    async with _connection_drop(toxiproxy_client):
-        proxy_client = _redis_client(PROXY_PORT)
+    async with connection_drop(toxiproxy_client):
+        proxy_client = redis_client(PROXY_PORT)
         try:
             with pytest.raises((RedisConnectionError, RedisTimeoutError)):
                 await asyncio.wait_for(
@@ -335,7 +268,7 @@ async def test_failed_scan_lock_scenario_resets_proxy_pool_and_database(
     from app.core import redis as redis_module
 
     assert redis_module._pool is None
-    clean_client = _redis_client(DIRECT_REDIS_PORT)
+    clean_client = redis_client(DIRECT_REDIS_PORT)
     try:
         assert (
             await asyncio.wait_for(

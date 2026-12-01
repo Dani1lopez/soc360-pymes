@@ -14,7 +14,7 @@ from app.worker.celery_app import (
     build_celery_config,
     create_celery_app,
 )
-from tests.unit.test_config_redis_auth import _REQUIRED
+from tests.helpers.settings import REQUIRED_SETTINGS
 
 # Built at runtime so no credential-like literal lives in the source.
 _SECRET = "-".join(["broker", "test", "value"])
@@ -157,7 +157,7 @@ class TestSettingsFields:
 
         # tests/conftest.py pins the broker DB in the environment for the suite.
         monkeypatch.delenv("CELERY_BROKER_REDIS_DB", raising=False)
-        settings = Settings(_env_file=None, **_REQUIRED)
+        settings = Settings(_env_file=None, **REQUIRED_SETTINGS)
 
         assert settings.SCAN_EXECUTION_ENABLED is False
         assert settings.CELERY_BROKER_REDIS_DB == 1
@@ -167,4 +167,4 @@ class TestSettingsFields:
         from app.core.config import Settings
 
         with pytest.raises(ValidationError, match="CELERY_BROKER_REDIS_DB"):
-            Settings(_env_file=None, CELERY_BROKER_REDIS_DB=value, **_REQUIRED)
+            Settings(_env_file=None, CELERY_BROKER_REDIS_DB=value, **REQUIRED_SETTINGS)

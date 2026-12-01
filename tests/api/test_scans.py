@@ -42,10 +42,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
-from app.modules.assets.models import Asset
-from app.modules.assets.ownership.models import AssetOwnershipDeclaration
 from app.modules.scans.models import Scan
 from tests.conftest import TENANT_A_ID, TENANT_B_ID
+from tests.helpers.seed import (
+    seed_asset,
+    seed_scan,
+    set_superadmin_context,
+)
 
 
 def _scan_payload(tenant_id: str, asset_id: object | None = None) -> dict[str, Any]:
@@ -83,7 +86,6 @@ async def test_post_scan_with_an_invisible_asset_is_404_and_persists_nothing(
     assert resp.json()["detail"] == "scan asset not found"
 
     # Nothing persisted — count as superadmin so no RLS predicate can hide a row.
-    from app.core.database import set_tenant_context
 
     await set_tenant_context(db_session, None, True)
     total = (
@@ -207,93 +209,9 @@ def _detail_text(resp: Any) -> str:
     return detail if isinstance(detail, str) else json.dumps(detail)
 
 
-async def _set_superadmin_context(db_session: AsyncSession) -> None:
-    """Bypass RLS for the remainder of the test's outer transaction."""
-    await set_tenant_context(db_session, None, True)
-
-
-async def _seed_asset(
-    db_session: AsyncSession,
-    value: str,
-    tenant_id: str = TENANT_A_ID,
-    asset_type: str = "ip",
-) -> str:
-    """Insert one asset directly; return its id as a string."""
-    await _set_superadmin_context(db_session)
-    asset = Asset(tenant_id=UUID(tenant_id), asset_type=asset_type, value=value)
-    db_session.add(asset)
-    await db_session.flush()
-    await db_session.commit()
-    return str(asset.id)
-
-
-async def _declare_ownership(
-    db_session: AsyncSession,
-    asset_id: str,
-    *,
-    tenant_id: str = TENANT_A_ID,
-    status: str = "verified",
-) -> str:
-    """Insert one ownership declaration directly; return its id as a string.
-
-    H2: dispatching a scan requires a verified declaration for its asset.
-    """
-    await _set_superadmin_context(db_session)
-    value = await db_session.scalar(
-        select(Asset.value).where(Asset.id == UUID(asset_id))
-    )
-    declaration = AssetOwnershipDeclaration(
-        tenant_id=UUID(tenant_id),
-        asset_id=UUID(asset_id),
-        declared_value=value,
-        method="declaration",
-        token="seed-token",
-        status=status,
-        verified_at=datetime.now(timezone.utc) if status == "verified" else None,
-    )
-    db_session.add(declaration)
-    await db_session.flush()
-    await db_session.commit()
-    return str(declaration.id)
-
-
-async def _seed_scan(
-    db_session: AsyncSession,
-    *,
-    asset_id: str,
-    name: str,
-    tenant_id: str = TENANT_A_ID,
-    scan_type: str = "discovery",
-    config: dict[str, Any] | None = None,
-    status: str = "pending",
-    scan_id: UUID | None = None,
-    created_at: datetime | None = None,
-) -> Scan:
-    """Insert one scan row directly, bypassing the API's forced defaults."""
-    await _set_superadmin_context(db_session)
-    scan = Scan(
-        tenant_id=UUID(tenant_id),
-        asset_id=UUID(asset_id),
-        name=name,
-        scan_type=scan_type,
-        status=status,
-        config=config if config is not None else {"host_discovery": True},
-        started_at=None,
-        completed_at=None,
-    )
-    if scan_id is not None:
-        scan.id = scan_id
-    if created_at is not None:
-        scan.created_at = created_at
-    db_session.add(scan)
-    await db_session.flush()
-    await db_session.commit()
-    return scan
-
-
 async def _count_scans(db_session: AsyncSession) -> int:
     """Count ALL scans as superadmin, so no RLS predicate can hide a row."""
-    await _set_superadmin_context(db_session)
+    await set_superadmin_context(db_session)
     total = (
         await db_session.execute(select(func.count()).select_from(Scan))
     ).scalar_one()
@@ -302,7 +220,7 @@ async def _count_scans(db_session: AsyncSession) -> int:
 
 async def _fetch_scan(db_session: AsyncSession, scan_id: str | UUID) -> Scan:
     """Fetch one scan row by id as superadmin (RLS bypass)."""
-    await _set_superadmin_context(db_session)
+    await set_superadmin_context(db_session)
     stmt = select(Scan).where(Scan.id == UUID(str(scan_id)))
     return (await db_session.execute(stmt)).scalar_one()
 
@@ -437,10 +355,10 @@ class TestRbacMatrix:
             "superadmin": superadmin_headers,
         }[role]
 
-        asset_id = await _seed_asset(db_session, "192.0.2.7")
+        asset_id = await seed_asset(db_session, "192.0.2.7")
         scan_id: str | None = None
         if operation != "POST":
-            scan = await _seed_scan(
+            scan = await seed_scan(
                 db_session, asset_id=asset_id, name="api-matrix-scan"
             )
             scan_id = str(scan.id)
@@ -490,8 +408,8 @@ class TestTenantIsolation:
         admin_b_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.30")
-        scan = await _seed_scan(db_session, asset_id=asset_id, name="iso-get")
+        asset_id = await seed_asset(db_session, "192.0.2.30")
+        scan = await seed_scan(db_session, asset_id=asset_id, name="iso-get")
         resp = await tenant_client.get(
             f"/api/v1/scans/{scan.id}", headers=admin_b_headers
         )
@@ -507,8 +425,8 @@ class TestTenantIsolation:
         admin_b_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.31")
-        scan = await _seed_scan(db_session, asset_id=asset_id, name="iso-patch")
+        asset_id = await seed_asset(db_session, "192.0.2.31")
+        scan = await seed_scan(db_session, asset_id=asset_id, name="iso-patch")
         resp = await tenant_client.patch(
             f"/api/v1/scans/{scan.id}",
             headers=admin_b_headers,
@@ -529,8 +447,8 @@ class TestTenantIsolation:
         admin_b_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.32")
-        scan = await _seed_scan(db_session, asset_id=asset_id, name="iso-delete")
+        asset_id = await seed_asset(db_session, "192.0.2.32")
+        scan = await seed_scan(db_session, asset_id=asset_id, name="iso-delete")
         resp = await tenant_client.delete(
             f"/api/v1/scans/{scan.id}", headers=admin_b_headers
         )
@@ -548,11 +466,11 @@ class TestTenantIsolation:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_a = await _seed_asset(db_session, "192.0.2.33")
-        asset_b = await _seed_asset(db_session, "192.0.2.34", tenant_id=TENANT_B_ID)
-        scan_a1 = await _seed_scan(db_session, asset_id=asset_a, name="iso-a1")
-        scan_a2 = await _seed_scan(db_session, asset_id=asset_a, name="iso-a2")
-        await _seed_scan(
+        asset_a = await seed_asset(db_session, "192.0.2.33")
+        asset_b = await seed_asset(db_session, "192.0.2.34", tenant_id=TENANT_B_ID)
+        scan_a1 = await seed_scan(db_session, asset_id=asset_a, name="iso-a1")
+        scan_a2 = await seed_scan(db_session, asset_id=asset_a, name="iso-a2")
+        await seed_scan(
             db_session,
             asset_id=asset_b,
             name="iso-b1",
@@ -578,17 +496,17 @@ class TestTenantIsolation:
         superadmin_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_a = await _seed_asset(db_session, "192.0.2.35")
-        asset_b = await _seed_asset(db_session, "192.0.2.36", tenant_id=TENANT_B_ID)
-        await _seed_scan(db_session, asset_id=asset_a, name="x-tenant-a1")
-        await _seed_scan(db_session, asset_id=asset_a, name="x-tenant-a2")
-        await _seed_scan(
+        asset_a = await seed_asset(db_session, "192.0.2.35")
+        asset_b = await seed_asset(db_session, "192.0.2.36", tenant_id=TENANT_B_ID)
+        await seed_scan(db_session, asset_id=asset_a, name="x-tenant-a1")
+        await seed_scan(db_session, asset_id=asset_a, name="x-tenant-a2")
+        await seed_scan(
             db_session,
             asset_id=asset_b,
             name="x-tenant-b1",
             tenant_id=TENANT_B_ID,
         )
-        await _seed_scan(
+        await seed_scan(
             db_session,
             asset_id=asset_b,
             name="x-tenant-b2",
@@ -620,7 +538,7 @@ class TestAssetAssociation:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.40")
+        asset_id = await seed_asset(db_session, "192.0.2.40")
         body = await _create_scan_via_api(
             tenant_client,
             admin_a_headers,
@@ -654,7 +572,7 @@ class TestAssetAssociation:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        foreign_asset_id = await _seed_asset(
+        foreign_asset_id = await seed_asset(
             db_session, "192.0.2.41", tenant_id=TENANT_B_ID
         )
         resp = await tenant_client.post(
@@ -675,9 +593,9 @@ class TestAssetAssociation:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.42")
-        other_asset_id = await _seed_asset(db_session, "192.0.2.43")
-        scan = await _seed_scan(db_session, asset_id=asset_id, name="identity-locked")
+        asset_id = await seed_asset(db_session, "192.0.2.42")
+        other_asset_id = await seed_asset(db_session, "192.0.2.43")
+        scan = await seed_scan(db_session, asset_id=asset_id, name="identity-locked")
 
         resp = await tenant_client.patch(
             f"/api/v1/scans/{scan.id}",
@@ -702,11 +620,11 @@ class TestAssetAssociation:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_1 = await _seed_asset(db_session, "192.0.2.44")
-        asset_2 = await _seed_asset(db_session, "192.0.2.45")
-        scan_1 = await _seed_scan(db_session, asset_id=asset_1, name="filter-1")
-        scan_2 = await _seed_scan(db_session, asset_id=asset_1, name="filter-2")
-        await _seed_scan(db_session, asset_id=asset_2, name="filter-other")
+        asset_1 = await seed_asset(db_session, "192.0.2.44")
+        asset_2 = await seed_asset(db_session, "192.0.2.45")
+        scan_1 = await seed_scan(db_session, asset_id=asset_1, name="filter-1")
+        scan_2 = await seed_scan(db_session, asset_id=asset_1, name="filter-2")
+        await seed_scan(db_session, asset_id=asset_2, name="filter-other")
 
         resp = await tenant_client.get(
             f"/api/v1/scans/?asset_id={asset_1}", headers=admin_a_headers
@@ -737,7 +655,7 @@ class TestAssetAssociation:
         ), f"a missing asset MUST be 404, got {missing.status_code}"
         assert missing.json()["detail"] == "scan asset not found"
 
-        foreign_asset_id = await _seed_asset(
+        foreign_asset_id = await seed_asset(
             db_session, "192.0.2.46", tenant_id=TENANT_B_ID
         )
         invisible = await tenant_client.get(
@@ -768,7 +686,7 @@ class TestConfigContract:
         db_session: AsyncSession,
         scan_type: str,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.50")
+        asset_id = await seed_asset(db_session, "192.0.2.50")
         resp = await tenant_client.post(
             "/api/v1/scans/",
             headers=admin_a_headers,
@@ -791,7 +709,7 @@ class TestConfigContract:
         db_session: AsyncSession,
         scan_type: str,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.51")
+        asset_id = await seed_asset(db_session, "192.0.2.51")
         resp = await tenant_client.post(
             "/api/v1/scans/",
             headers=admin_a_headers,
@@ -816,7 +734,7 @@ class TestConfigContract:
         db_session: AsyncSession,
         scan_type: str,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.52")
+        asset_id = await seed_asset(db_session, "192.0.2.52")
         config = {**_VALID_CONFIGS[scan_type], "unknown_key": "nope"}
         resp = await tenant_client.post(
             "/api/v1/scans/",
@@ -850,7 +768,7 @@ class TestConfigContract:
         config: dict,
         named_key: str,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.53")
+        asset_id = await seed_asset(db_session, "192.0.2.53")
         resp = await tenant_client.post(
             "/api/v1/scans/",
             headers=admin_a_headers,
@@ -883,7 +801,7 @@ class TestLifecycleIsReadOnly:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.60")
+        asset_id = await seed_asset(db_session, "192.0.2.60")
         body = await _create_scan_via_api(
             tenant_client,
             admin_a_headers,
@@ -910,7 +828,7 @@ class TestLifecycleIsReadOnly:
         field: str,
         value: Any,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.61")
+        asset_id = await seed_asset(db_session, "192.0.2.61")
         payload = {
             **_scan_payload(TENANT_A_ID, asset_id=asset_id),
             field: value,
@@ -943,8 +861,8 @@ class TestLifecycleIsReadOnly:
         field: str,
         value: Any,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.62")
-        scan = await _seed_scan(db_session, asset_id=asset_id, name="lifecycle-lock")
+        asset_id = await seed_asset(db_session, "192.0.2.62")
+        scan = await seed_scan(db_session, asset_id=asset_id, name="lifecycle-lock")
 
         resp = await tenant_client.patch(
             f"/api/v1/scans/{scan.id}",
@@ -981,7 +899,7 @@ class TestDuplicateOpenName:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.70")
+        asset_id = await seed_asset(db_session, "192.0.2.70")
         payload = _scan_payload(TENANT_A_ID, asset_id=asset_id)
         payload["name"] = "dup-open-name"
 
@@ -1010,7 +928,7 @@ class TestDuplicateOpenName:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.71")
+        asset_id = await seed_asset(db_session, "192.0.2.71")
         kept = await _create_scan_via_api(
             tenant_client,
             admin_a_headers,
@@ -1058,7 +976,7 @@ class TestDuplicateOpenName:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.72")
+        asset_id = await seed_asset(db_session, "192.0.2.72")
         payload = _scan_payload(TENANT_A_ID, asset_id=asset_id)
         payload["name"] = "recycled-name"
 
@@ -1109,10 +1027,10 @@ class TestPaginationAndOrdering:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.80")
+        asset_id = await seed_asset(db_session, "192.0.2.80")
         base = datetime.now(timezone.utc)
         scans = [
-            await _seed_scan(
+            await seed_scan(
                 db_session,
                 asset_id=asset_id,
                 name=f"page-scan-{i}",
@@ -1145,29 +1063,29 @@ class TestPaginationAndOrdering:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.81")
+        asset_id = await seed_asset(db_session, "192.0.2.81")
         base = datetime.now(timezone.utc)
         # Two rows SHARE a created_at so the ``id DESC`` tie-break is exercised.
         shared = base + timedelta(minutes=1)
         scans = [
-            await _seed_scan(
+            await seed_scan(
                 db_session, asset_id=asset_id, name="order-1", created_at=base
             ),
-            await _seed_scan(
+            await seed_scan(
                 db_session,
                 asset_id=asset_id,
                 name="order-2",
                 created_at=shared,
                 scan_id=uuid4(),
             ),
-            await _seed_scan(
+            await seed_scan(
                 db_session,
                 asset_id=asset_id,
                 name="order-3",
                 created_at=shared,
                 scan_id=uuid4(),
             ),
-            await _seed_scan(
+            await seed_scan(
                 db_session,
                 asset_id=asset_id,
                 name="order-4",
@@ -1202,7 +1120,7 @@ class TestResponseWhitelist:
         admin_a_headers: dict,
         db_session: AsyncSession,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.90")
+        asset_id = await seed_asset(db_session, "192.0.2.90")
         created = await _create_scan_via_api(
             tenant_client,
             admin_a_headers,
@@ -1249,7 +1167,7 @@ class TestEvents:
         db_session: AsyncSession,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.100")
+        asset_id = await seed_asset(db_session, "192.0.2.100")
 
         calls = await _spy_on_event_bus(tenant_client, monkeypatch)
 
@@ -1272,7 +1190,7 @@ class TestEvents:
         db_session: AsyncSession,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.101")
+        asset_id = await seed_asset(db_session, "192.0.2.101")
         created = await _create_scan_via_api(
             tenant_client,
             admin_a_headers,
@@ -1306,7 +1224,7 @@ class TestEvents:
         db_session: AsyncSession,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.102")
+        asset_id = await seed_asset(db_session, "192.0.2.102")
         created = await _create_scan_via_api(
             tenant_client,
             admin_a_headers,
@@ -1342,7 +1260,7 @@ class TestEvents:
         """
         from sqlalchemy.ext.asyncio import AsyncSession as _AsyncSession
 
-        asset_id = await _seed_asset(db_session, "192.0.2.103")
+        asset_id = await seed_asset(db_session, "192.0.2.103")
 
         calls = await _spy_on_event_bus(tenant_client, monkeypatch)
         commit_was_invoked = False
@@ -1421,10 +1339,11 @@ class TestServiceErrorTranslation:
         exception — not every ``ValueError``, whose internal message would
         otherwise be copied verbatim into the client-visible ``detail``.
         """
-        import app.modules.scans.router as scans_router
         from unittest.mock import AsyncMock
 
-        asset_id = await _seed_asset(db_session, "192.0.2.110")
+        import app.modules.scans.router as scans_router
+
+        asset_id = await seed_asset(db_session, "192.0.2.110")
         monkeypatch.setattr(
             scans_router.service,
             "create_scan",
@@ -1451,11 +1370,12 @@ class TestServiceErrorTranslation:
         The detail message MUST stay identical to ``_resolve_scan_asset``'s
         pre-INSERT 404, so the two paths are indistinguishable to the caller.
         """
-        import app.modules.scans.router as scans_router
         from unittest.mock import AsyncMock
+
+        import app.modules.scans.router as scans_router
         from app.modules.scans.service import ScanAssetNotFoundError
 
-        asset_id = await _seed_asset(db_session, "192.0.2.111")
+        asset_id = await seed_asset(db_session, "192.0.2.111")
         monkeypatch.setattr(
             scans_router.service,
             "create_scan",

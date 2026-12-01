@@ -7,7 +7,6 @@ from app.core.database import set_tenant_context
 from app.modules.scans.models import Scan
 from app.modules.scans.state import count_ready_scans
 from app.worker import tasks
-from tests.integration.test_scan_claim_next import queue_rows  # noqa: F401
 
 pytestmark = pytest.mark.integration
 
@@ -17,7 +16,7 @@ def enable_execution(monkeypatch):
     monkeypatch.setattr(tasks.settings, "SCAN_EXECUTION_ENABLED", True)
 
 
-async def test_ready_count_and_cap(queue_rows, isolated_db_session):  # noqa: F811
+async def test_ready_count_and_cap(queue_rows, isolated_db_session):
     await queue_rows()
     await queue_rows()
     await queue_rows(dispatched=False)
@@ -32,7 +31,7 @@ async def test_ready_count_and_cap(queue_rows, isolated_db_session):  # noqa: F8
                 await count_ready_scans(session, limit=limit)
 
 
-async def test_lost_bell_recovery(queue_rows, isolated_db_session, monkeypatch):  # noqa: F811
+async def test_lost_bell_recovery(queue_rows, isolated_db_session, monkeypatch):
     scan_id, tenant_id = await queue_rows()
     bells = []
     monkeypatch.setattr(tasks.settings, "SCAN_EXECUTION_ENABLED", False)

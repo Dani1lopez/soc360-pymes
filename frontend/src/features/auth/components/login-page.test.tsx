@@ -20,7 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 function mount() {
-  return renderWithRouter(<LoginPage />, { initialPath: "/login?redirect=/forbidden" });
+  return renderWithRouter(<LoginPage />, { initialPath: "/login?redirect=/app/forbidden" });
 }
 async function submit() {
   const creds = sampleCredentials();

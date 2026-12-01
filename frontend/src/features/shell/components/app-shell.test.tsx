@@ -18,7 +18,7 @@ test.each([
   const nav = await screen.findByRole("navigation", { name: "Navegación principal" });
   expect(within(nav).getByRole("link", { name: "Configuración" })).toHaveAttribute(
     "href",
-    "/settings",
+    "/app/settings",
   );
   expect(within(nav).getAllByRole("link")).toHaveLength(count);
   expect(

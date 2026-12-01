@@ -15,22 +15,22 @@ export function renderShell(ui: ReactElement, queryKey: readonly unknown[], user
   queryClient.setQueryData(queryKey, user);
   const root = createRootRoute({ component: () => ui });
   const paths = [
-    "/",
-    "/assets",
-    "/scans",
-    "/scans/$id",
-    "/vulnerabilities",
-    "/vulnerabilities/$id",
-    "/reports",
-    "/users",
-    "/settings",
+    "/app",
+    "/app/assets",
+    "/app/scans",
+    "/app/scans/$id",
+    "/app/vulnerabilities",
+    "/app/vulnerabilities/$id",
+    "/app/reports",
+    "/app/users",
+    "/app/settings",
   ];
   const routes = paths.map((path) =>
     createRoute({ getParentRoute: () => root, path, component: () => <h1>Content</h1> }),
   );
   const router = createRouter({
     routeTree: root.addChildren(routes),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
+    history: createMemoryHistory({ initialEntries: ["/app"] }),
   });
   return { router, ...renderWithQueryClient(<RouterProvider router={router} />, queryClient) };
 }
@@ -66,7 +66,7 @@ export function renderWithRouter(
   });
   const destination = createRoute({
     getParentRoute: () => root,
-    path: "/forbidden",
+    path: "/app/forbidden",
     component: () => target,
   });
   const router = createRouter({

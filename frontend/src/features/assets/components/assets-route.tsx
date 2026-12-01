@@ -7,10 +7,10 @@ import { AssetsPage } from "./assets-page";
  * el panel de ese activo; al cerrarlo se limpia la URL.
  */
 export function AssetsRoute() {
-  const { asset } = useSearch({ from: "/_authenticated/_reader/assets" });
+  const { asset } = useSearch({ from: "/app/_authenticated/_reader/assets" });
   const navigate = useNavigate();
   const clearFocus = useCallback(() => {
-    void navigate({ to: "/assets", search: {}, replace: true });
+    void navigate({ to: "/app/assets", search: {}, replace: true });
   }, [navigate]);
   return <AssetsPage focusAssetId={asset} onFocusClosed={clearFocus} />;
 }

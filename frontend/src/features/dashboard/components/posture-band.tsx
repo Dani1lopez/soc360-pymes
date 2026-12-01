@@ -92,7 +92,7 @@ export function PostureBand({ summary }: { summary: DashboardSummary }) {
           </dd>
         </dl>
         <Link
-          to="/vulnerabilities"
+          to="/app/vulnerabilities"
           className="group inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
         >
           Revisar vulnerabilidades

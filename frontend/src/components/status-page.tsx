@@ -37,7 +37,7 @@ export function StatusPage({
         <h1 className="mt-3 text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-2 text-muted-foreground">{message}</p>
         <Button asChild className="mt-6">
-          <Link to="/">
+          <Link to="/app">
             <ArrowLeft aria-hidden="true" />
             {linkLabel}
           </Link>

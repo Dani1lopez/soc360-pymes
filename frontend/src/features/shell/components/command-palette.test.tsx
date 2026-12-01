@@ -56,7 +56,7 @@ test("opens with Ctrl+K, filters and navigates with Enter", async () => {
   expect(options[0]).toHaveAttribute("aria-selected", "true");
 
   fireEvent.keyDown(input, { key: "Enter" });
-  await waitFor(() => expect(router.state.location.pathname).toBe("/vulnerabilities"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/app/vulnerabilities"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
@@ -110,7 +110,7 @@ test("searches assets and findings by text and opens a finding", async () => {
   expect(seen.vulnerabilities.at(-1)?.get("q")).toBe("ssh");
 
   fireEvent.click(finding);
-  await waitFor(() => expect(router.state.location.pathname).toBe("/vulnerabilities/v-9"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/app/vulnerabilities/v-9"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
@@ -121,7 +121,7 @@ test("opens the chosen asset on the assets page", async () => {
   fireEvent.change(within(palette).getByRole("combobox"), { target: { value: "web" } });
   fireEvent.click(await within(palette).findByRole("option", { name: /web\.acme\.example/ }));
 
-  await waitFor(() => expect(router.state.location.pathname).toBe("/assets"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/app/assets"));
   expect(router.state.location.search).toEqual({ asset: "a-1" });
 });
 
@@ -170,6 +170,6 @@ test("opens from the top bar button, navigates on click and closes on Escape", a
   fireEvent.keyDown(document, { key: "k", metaKey: true });
   palette = screen.getByRole("dialog", { name: "Paleta de comandos" });
   fireEvent.click(within(palette).getByRole("option", { name: /Informes/ }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/reports"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/app/reports"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

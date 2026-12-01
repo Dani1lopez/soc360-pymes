@@ -284,7 +284,7 @@ describe("VulnerabilitiesPage", () => {
     expect(within(drawer).getByText(vulnerability.description ?? "")).toBeInTheDocument();
     expect(within(drawer).getByRole("link", { name: /Abrir ficha completa/ })).toHaveAttribute(
       "href",
-      `/vulnerabilities/${vulnerability.id}`,
+      `/app/vulnerabilities/${vulnerability.id}`,
     );
     expect(
       within(drawer).queryByRole("button", { name: "Guardar estado" }),

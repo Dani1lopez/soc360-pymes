@@ -151,7 +151,7 @@ export function ScansPage() {
               <TableRow key={scan.id}>
                 <TableCell className="font-medium whitespace-nowrap">
                   <Link
-                    to="/scans/$id"
+                    to="/app/scans/$id"
                     params={{ id: scan.id }}
                     className="text-primary hover:underline"
                   >

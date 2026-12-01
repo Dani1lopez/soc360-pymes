@@ -110,7 +110,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       label: asset.value,
       detail: assetTypeLabel(asset.type),
       icon: Server,
-      run: () => go(() => navigate({ to: "/assets", search: { asset: asset.id } })),
+      run: () => go(() => navigate({ to: "/app/assets", search: { asset: asset.id } })),
     })),
     ...(searching && text === debounced ? (vulnerabilities.data?.items ?? []) : []).map(
       (vulnerability) => ({
@@ -120,7 +120,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
         detail: vulnerability.cve_id ?? undefined,
         icon: ShieldAlert,
         run: () =>
-          go(() => navigate({ to: "/vulnerabilities/$id", params: { id: vulnerability.id } })),
+          go(() => navigate({ to: "/app/vulnerabilities/$id", params: { id: vulnerability.id } })),
       }),
     ),
   ];

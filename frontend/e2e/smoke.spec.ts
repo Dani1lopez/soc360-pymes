@@ -15,7 +15,7 @@ function collectPageErrors(page: Page): string[] {
 }
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Correo electrónico").fill(EMAIL);
   await page.getByLabel("Contraseña").fill(LOGIN_VALUE);
   await page.getByRole("button", { name: "Entrar" }).click();
@@ -25,7 +25,7 @@ async function signIn(page: Page): Promise<void> {
 test("la aplicación arranca y pide sesión", async ({ page }) => {
   const failures = collectPageErrors(page);
 
-  await page.goto("/");
+  await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
   await expect(page.getByLabel("Correo electrónico")).toBeVisible();
   await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();

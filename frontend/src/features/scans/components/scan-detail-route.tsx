@@ -7,6 +7,6 @@ import { ScanDetailPage } from "./scan-detail-page";
  * fichero de ruta porque ese fichero solo puede exportar la ruta (react-refresh).
  */
 export function ScanDetailRoute() {
-  const { id } = useParams({ from: "/_authenticated/_reader/scans/$id" });
+  const { id } = useParams({ from: "/app/_authenticated/_reader/scans/$id" });
   return <ScanDetailPage scanId={id} />;
 }

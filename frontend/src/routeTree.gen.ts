@@ -9,25 +9,27 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/_admin'
-import { Route as AuthenticatedReaderRouteImport } from './routes/_authenticated/_reader'
-import { Route as AuthenticatedForbiddenRouteImport } from './routes/_authenticated/forbidden'
-import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/_admin/users'
-import { Route as AuthenticatedReaderIndexRouteImport } from './routes/_authenticated/_reader/index'
-import { Route as AuthenticatedReaderAssetsRouteImport } from './routes/_authenticated/_reader/assets'
-import { Route as AuthenticatedReaderReportsRouteImport } from './routes/_authenticated/_reader/reports'
-import { Route as AuthenticatedReaderScansRouteImport } from './routes/_authenticated/_reader/scans'
-import { Route as AuthenticatedReaderSettingsRouteImport } from './routes/_authenticated/_reader/settings'
-import { Route as AuthenticatedReaderVulnerabilitiesRouteImport } from './routes/_authenticated/_reader/vulnerabilities'
-import { Route as AuthenticatedReaderScansIndexRouteImport } from './routes/_authenticated/_reader/scans.index'
-import { Route as AuthenticatedReaderScansIdRouteImport } from './routes/_authenticated/_reader/scans.$id'
-import { Route as AuthenticatedReaderVulnerabilitiesIndexRouteImport } from './routes/_authenticated/_reader/vulnerabilities.index'
-import { Route as AuthenticatedReaderVulnerabilitiesIdRouteImport } from './routes/_authenticated/_reader/vulnerabilities.$id'
+import { Route as AppAuthenticatedRouteImport } from './routes/app/_authenticated'
+import { Route as AppAuthenticatedAdminRouteImport } from './routes/app/_authenticated/_admin'
+import { Route as AppAuthenticatedReaderRouteImport } from './routes/app/_authenticated/_reader'
+import { Route as AppAuthenticatedForbiddenRouteImport } from './routes/app/_authenticated/forbidden'
+import { Route as AppAuthenticatedAdminUsersRouteImport } from './routes/app/_authenticated/_admin/users'
+import { Route as AppAuthenticatedReaderIndexRouteImport } from './routes/app/_authenticated/_reader/index'
+import { Route as AppAuthenticatedReaderAssetsRouteImport } from './routes/app/_authenticated/_reader/assets'
+import { Route as AppAuthenticatedReaderReportsRouteImport } from './routes/app/_authenticated/_reader/reports'
+import { Route as AppAuthenticatedReaderScansRouteImport } from './routes/app/_authenticated/_reader/scans'
+import { Route as AppAuthenticatedReaderSettingsRouteImport } from './routes/app/_authenticated/_reader/settings'
+import { Route as AppAuthenticatedReaderVulnerabilitiesRouteImport } from './routes/app/_authenticated/_reader/vulnerabilities'
+import { Route as AppAuthenticatedReaderScansIndexRouteImport } from './routes/app/_authenticated/_reader/scans.index'
+import { Route as AppAuthenticatedReaderScansIdRouteImport } from './routes/app/_authenticated/_reader/scans.$id'
+import { Route as AppAuthenticatedReaderVulnerabilitiesIndexRouteImport } from './routes/app/_authenticated/_reader/vulnerabilities.index'
+import { Route as AppAuthenticatedReaderVulnerabilitiesIdRouteImport } from './routes/app/_authenticated/_reader/vulnerabilities.$id'
 
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -35,193 +37,209 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+const AppAuthenticatedRoute = AppAuthenticatedRouteImport.update({
+  id: '/app/_authenticated',
+  path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAuthenticatedAdminRoute = AppAuthenticatedAdminRouteImport.update({
   id: '/_admin',
-  getParentRoute: () => AuthenticatedRoute,
+  getParentRoute: () => AppAuthenticatedRoute,
 } as any)
-const AuthenticatedReaderRoute = AuthenticatedReaderRouteImport.update({
+const AppAuthenticatedReaderRoute = AppAuthenticatedReaderRouteImport.update({
   id: '/_reader',
-  getParentRoute: () => AuthenticatedRoute,
+  getParentRoute: () => AppAuthenticatedRoute,
 } as any)
-const AuthenticatedForbiddenRoute = AuthenticatedForbiddenRouteImport.update({
-  id: '/forbidden',
-  path: '/forbidden',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
-const AuthenticatedReaderIndexRoute =
-  AuthenticatedReaderIndexRouteImport.update({
+const AppAuthenticatedForbiddenRoute =
+  AppAuthenticatedForbiddenRouteImport.update({
+    id: '/forbidden',
+    path: '/forbidden',
+    getParentRoute: () => AppAuthenticatedRoute,
+  } as any)
+const AppAuthenticatedAdminUsersRoute =
+  AppAuthenticatedAdminUsersRouteImport.update({
+    id: '/users',
+    path: '/users',
+    getParentRoute: () => AppAuthenticatedAdminRoute,
+  } as any)
+const AppAuthenticatedReaderIndexRoute =
+  AppAuthenticatedReaderIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => AuthenticatedReaderRoute,
+    getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
-const AuthenticatedReaderAssetsRoute =
-  AuthenticatedReaderAssetsRouteImport.update({
+const AppAuthenticatedReaderAssetsRoute =
+  AppAuthenticatedReaderAssetsRouteImport.update({
     id: '/assets',
     path: '/assets',
-    getParentRoute: () => AuthenticatedReaderRoute,
+    getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
-const AuthenticatedReaderReportsRoute =
-  AuthenticatedReaderReportsRouteImport.update({
+const AppAuthenticatedReaderReportsRoute =
+  AppAuthenticatedReaderReportsRouteImport.update({
     id: '/reports',
     path: '/reports',
-    getParentRoute: () => AuthenticatedReaderRoute,
+    getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
-const AuthenticatedReaderScansRoute =
-  AuthenticatedReaderScansRouteImport.update({
+const AppAuthenticatedReaderScansRoute =
+  AppAuthenticatedReaderScansRouteImport.update({
     id: '/scans',
     path: '/scans',
-    getParentRoute: () => AuthenticatedReaderRoute,
+    getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
-const AuthenticatedReaderSettingsRoute =
-  AuthenticatedReaderSettingsRouteImport.update({
+const AppAuthenticatedReaderSettingsRoute =
+  AppAuthenticatedReaderSettingsRouteImport.update({
     id: '/settings',
     path: '/settings',
-    getParentRoute: () => AuthenticatedReaderRoute,
+    getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
-const AuthenticatedReaderVulnerabilitiesRoute =
-  AuthenticatedReaderVulnerabilitiesRouteImport.update({
+const AppAuthenticatedReaderVulnerabilitiesRoute =
+  AppAuthenticatedReaderVulnerabilitiesRouteImport.update({
     id: '/vulnerabilities',
     path: '/vulnerabilities',
-    getParentRoute: () => AuthenticatedReaderRoute,
+    getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
-const AuthenticatedReaderScansIndexRoute =
-  AuthenticatedReaderScansIndexRouteImport.update({
+const AppAuthenticatedReaderScansIndexRoute =
+  AppAuthenticatedReaderScansIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => AuthenticatedReaderScansRoute,
+    getParentRoute: () => AppAuthenticatedReaderScansRoute,
   } as any)
-const AuthenticatedReaderScansIdRoute =
-  AuthenticatedReaderScansIdRouteImport.update({
+const AppAuthenticatedReaderScansIdRoute =
+  AppAuthenticatedReaderScansIdRouteImport.update({
     id: '/$id',
     path: '/$id',
-    getParentRoute: () => AuthenticatedReaderScansRoute,
+    getParentRoute: () => AppAuthenticatedReaderScansRoute,
   } as any)
-const AuthenticatedReaderVulnerabilitiesIndexRoute =
-  AuthenticatedReaderVulnerabilitiesIndexRouteImport.update({
+const AppAuthenticatedReaderVulnerabilitiesIndexRoute =
+  AppAuthenticatedReaderVulnerabilitiesIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => AuthenticatedReaderVulnerabilitiesRoute,
+    getParentRoute: () => AppAuthenticatedReaderVulnerabilitiesRoute,
   } as any)
-const AuthenticatedReaderVulnerabilitiesIdRoute =
-  AuthenticatedReaderVulnerabilitiesIdRouteImport.update({
+const AppAuthenticatedReaderVulnerabilitiesIdRoute =
+  AppAuthenticatedReaderVulnerabilitiesIdRouteImport.update({
     id: '/$id',
     path: '/$id',
-    getParentRoute: () => AuthenticatedReaderVulnerabilitiesRoute,
+    getParentRoute: () => AppAuthenticatedReaderVulnerabilitiesRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthenticatedReaderIndexRoute
+  '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/forbidden': typeof AuthenticatedForbiddenRoute
-  '/users': typeof AuthenticatedAdminUsersRoute
-  '/assets': typeof AuthenticatedReaderAssetsRoute
-  '/reports': typeof AuthenticatedReaderReportsRoute
-  '/scans': typeof AuthenticatedReaderScansRouteWithChildren
-  '/settings': typeof AuthenticatedReaderSettingsRoute
-  '/vulnerabilities': typeof AuthenticatedReaderVulnerabilitiesRouteWithChildren
-  '/scans/$id': typeof AuthenticatedReaderScansIdRoute
-  '/vulnerabilities/$id': typeof AuthenticatedReaderVulnerabilitiesIdRoute
-  '/scans/': typeof AuthenticatedReaderScansIndexRoute
-  '/vulnerabilities/': typeof AuthenticatedReaderVulnerabilitiesIndexRoute
+  '/app': typeof AppAuthenticatedReaderRouteWithChildren
+  '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
+  '/app/users': typeof AppAuthenticatedAdminUsersRoute
+  '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
+  '/app/reports': typeof AppAuthenticatedReaderReportsRoute
+  '/app/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
+  '/app/settings': typeof AppAuthenticatedReaderSettingsRoute
+  '/app/vulnerabilities': typeof AppAuthenticatedReaderVulnerabilitiesRouteWithChildren
+  '/app/': typeof AppAuthenticatedReaderIndexRoute
+  '/app/scans/$id': typeof AppAuthenticatedReaderScansIdRoute
+  '/app/vulnerabilities/$id': typeof AppAuthenticatedReaderVulnerabilitiesIdRoute
+  '/app/scans/': typeof AppAuthenticatedReaderScansIndexRoute
+  '/app/vulnerabilities/': typeof AppAuthenticatedReaderVulnerabilitiesIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof AuthenticatedReaderIndexRoute
+  '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/forbidden': typeof AuthenticatedForbiddenRoute
-  '/users': typeof AuthenticatedAdminUsersRoute
-  '/assets': typeof AuthenticatedReaderAssetsRoute
-  '/reports': typeof AuthenticatedReaderReportsRoute
-  '/settings': typeof AuthenticatedReaderSettingsRoute
-  '/scans/$id': typeof AuthenticatedReaderScansIdRoute
-  '/vulnerabilities/$id': typeof AuthenticatedReaderVulnerabilitiesIdRoute
-  '/scans': typeof AuthenticatedReaderScansIndexRoute
-  '/vulnerabilities': typeof AuthenticatedReaderVulnerabilitiesIndexRoute
+  '/app': typeof AppAuthenticatedReaderIndexRoute
+  '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
+  '/app/users': typeof AppAuthenticatedAdminUsersRoute
+  '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
+  '/app/reports': typeof AppAuthenticatedReaderReportsRoute
+  '/app/settings': typeof AppAuthenticatedReaderSettingsRoute
+  '/app/scans/$id': typeof AppAuthenticatedReaderScansIdRoute
+  '/app/vulnerabilities/$id': typeof AppAuthenticatedReaderVulnerabilitiesIdRoute
+  '/app/scans': typeof AppAuthenticatedReaderScansIndexRoute
+  '/app/vulnerabilities': typeof AppAuthenticatedReaderVulnerabilitiesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/_authenticated/_admin': typeof AuthenticatedAdminRouteWithChildren
-  '/_authenticated/_reader': typeof AuthenticatedReaderRouteWithChildren
-  '/_authenticated/forbidden': typeof AuthenticatedForbiddenRoute
-  '/_authenticated/_admin/users': typeof AuthenticatedAdminUsersRoute
-  '/_authenticated/_reader/assets': typeof AuthenticatedReaderAssetsRoute
-  '/_authenticated/_reader/reports': typeof AuthenticatedReaderReportsRoute
-  '/_authenticated/_reader/scans': typeof AuthenticatedReaderScansRouteWithChildren
-  '/_authenticated/_reader/settings': typeof AuthenticatedReaderSettingsRoute
-  '/_authenticated/_reader/vulnerabilities': typeof AuthenticatedReaderVulnerabilitiesRouteWithChildren
-  '/_authenticated/_reader/': typeof AuthenticatedReaderIndexRoute
-  '/_authenticated/_reader/scans/$id': typeof AuthenticatedReaderScansIdRoute
-  '/_authenticated/_reader/vulnerabilities/$id': typeof AuthenticatedReaderVulnerabilitiesIdRoute
-  '/_authenticated/_reader/scans/': typeof AuthenticatedReaderScansIndexRoute
-  '/_authenticated/_reader/vulnerabilities/': typeof AuthenticatedReaderVulnerabilitiesIndexRoute
+  '/app/_authenticated': typeof AppAuthenticatedRouteWithChildren
+  '/app/_authenticated/_admin': typeof AppAuthenticatedAdminRouteWithChildren
+  '/app/_authenticated/_reader': typeof AppAuthenticatedReaderRouteWithChildren
+  '/app/_authenticated/forbidden': typeof AppAuthenticatedForbiddenRoute
+  '/app/_authenticated/_admin/users': typeof AppAuthenticatedAdminUsersRoute
+  '/app/_authenticated/_reader/assets': typeof AppAuthenticatedReaderAssetsRoute
+  '/app/_authenticated/_reader/reports': typeof AppAuthenticatedReaderReportsRoute
+  '/app/_authenticated/_reader/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
+  '/app/_authenticated/_reader/settings': typeof AppAuthenticatedReaderSettingsRoute
+  '/app/_authenticated/_reader/vulnerabilities': typeof AppAuthenticatedReaderVulnerabilitiesRouteWithChildren
+  '/app/_authenticated/_reader/': typeof AppAuthenticatedReaderIndexRoute
+  '/app/_authenticated/_reader/scans/$id': typeof AppAuthenticatedReaderScansIdRoute
+  '/app/_authenticated/_reader/vulnerabilities/$id': typeof AppAuthenticatedReaderVulnerabilitiesIdRoute
+  '/app/_authenticated/_reader/scans/': typeof AppAuthenticatedReaderScansIndexRoute
+  '/app/_authenticated/_reader/vulnerabilities/': typeof AppAuthenticatedReaderVulnerabilitiesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/login'
-    | '/forbidden'
-    | '/users'
-    | '/assets'
-    | '/reports'
-    | '/scans'
-    | '/settings'
-    | '/vulnerabilities'
-    | '/scans/$id'
-    | '/vulnerabilities/$id'
-    | '/scans/'
-    | '/vulnerabilities/'
+    | '/app'
+    | '/app/forbidden'
+    | '/app/users'
+    | '/app/assets'
+    | '/app/reports'
+    | '/app/scans'
+    | '/app/settings'
+    | '/app/vulnerabilities'
+    | '/app/'
+    | '/app/scans/$id'
+    | '/app/vulnerabilities/$id'
+    | '/app/scans/'
+    | '/app/vulnerabilities/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
-    | '/forbidden'
-    | '/users'
-    | '/assets'
-    | '/reports'
-    | '/settings'
-    | '/scans/$id'
-    | '/vulnerabilities/$id'
-    | '/scans'
-    | '/vulnerabilities'
+    | '/app'
+    | '/app/forbidden'
+    | '/app/users'
+    | '/app/assets'
+    | '/app/reports'
+    | '/app/settings'
+    | '/app/scans/$id'
+    | '/app/vulnerabilities/$id'
+    | '/app/scans'
+    | '/app/vulnerabilities'
   id:
     | '__root__'
-    | '/_authenticated'
+    | '/'
     | '/login'
-    | '/_authenticated/_admin'
-    | '/_authenticated/_reader'
-    | '/_authenticated/forbidden'
-    | '/_authenticated/_admin/users'
-    | '/_authenticated/_reader/assets'
-    | '/_authenticated/_reader/reports'
-    | '/_authenticated/_reader/scans'
-    | '/_authenticated/_reader/settings'
-    | '/_authenticated/_reader/vulnerabilities'
-    | '/_authenticated/_reader/'
-    | '/_authenticated/_reader/scans/$id'
-    | '/_authenticated/_reader/vulnerabilities/$id'
-    | '/_authenticated/_reader/scans/'
-    | '/_authenticated/_reader/vulnerabilities/'
+    | '/app/_authenticated'
+    | '/app/_authenticated/_admin'
+    | '/app/_authenticated/_reader'
+    | '/app/_authenticated/forbidden'
+    | '/app/_authenticated/_admin/users'
+    | '/app/_authenticated/_reader/assets'
+    | '/app/_authenticated/_reader/reports'
+    | '/app/_authenticated/_reader/scans'
+    | '/app/_authenticated/_reader/settings'
+    | '/app/_authenticated/_reader/vulnerabilities'
+    | '/app/_authenticated/_reader/'
+    | '/app/_authenticated/_reader/scans/$id'
+    | '/app/_authenticated/_reader/vulnerabilities/$id'
+    | '/app/_authenticated/_reader/scans/'
+    | '/app/_authenticated/_reader/vulnerabilities/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  AppAuthenticatedRoute: typeof AppAuthenticatedRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
+    '/': {
+      id: '/'
+      path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteImport
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -231,193 +249,207 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/_admin': {
-      id: '/_authenticated/_admin'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/app/_authenticated': {
+      id: '/app/_authenticated'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppAuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/_reader': {
-      id: '/_authenticated/_reader'
+    '/app/_authenticated/_admin': {
+      id: '/app/_authenticated/_admin'
       path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedReaderRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      fullPath: '/app'
+      preLoaderRoute: typeof AppAuthenticatedAdminRouteImport
+      parentRoute: typeof AppAuthenticatedRoute
     }
-    '/_authenticated/forbidden': {
-      id: '/_authenticated/forbidden'
+    '/app/_authenticated/_reader': {
+      id: '/app/_authenticated/_reader'
+      path: ''
+      fullPath: '/app'
+      preLoaderRoute: typeof AppAuthenticatedReaderRouteImport
+      parentRoute: typeof AppAuthenticatedRoute
+    }
+    '/app/_authenticated/forbidden': {
+      id: '/app/_authenticated/forbidden'
       path: '/forbidden'
-      fullPath: '/forbidden'
-      preLoaderRoute: typeof AuthenticatedForbiddenRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      fullPath: '/app/forbidden'
+      preLoaderRoute: typeof AppAuthenticatedForbiddenRouteImport
+      parentRoute: typeof AppAuthenticatedRoute
     }
-    '/_authenticated/_admin/users': {
-      id: '/_authenticated/_admin/users'
+    '/app/_authenticated/_admin/users': {
+      id: '/app/_authenticated/_admin/users'
       path: '/users'
-      fullPath: '/users'
-      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
+      fullPath: '/app/users'
+      preLoaderRoute: typeof AppAuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AppAuthenticatedAdminRoute
     }
-    '/_authenticated/_reader/': {
-      id: '/_authenticated/_reader/'
+    '/app/_authenticated/_reader/': {
+      id: '/app/_authenticated/_reader/'
       path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedReaderIndexRouteImport
-      parentRoute: typeof AuthenticatedReaderRoute
+      fullPath: '/app/'
+      preLoaderRoute: typeof AppAuthenticatedReaderIndexRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
     }
-    '/_authenticated/_reader/assets': {
-      id: '/_authenticated/_reader/assets'
+    '/app/_authenticated/_reader/assets': {
+      id: '/app/_authenticated/_reader/assets'
       path: '/assets'
-      fullPath: '/assets'
-      preLoaderRoute: typeof AuthenticatedReaderAssetsRouteImport
-      parentRoute: typeof AuthenticatedReaderRoute
+      fullPath: '/app/assets'
+      preLoaderRoute: typeof AppAuthenticatedReaderAssetsRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
     }
-    '/_authenticated/_reader/reports': {
-      id: '/_authenticated/_reader/reports'
+    '/app/_authenticated/_reader/reports': {
+      id: '/app/_authenticated/_reader/reports'
       path: '/reports'
-      fullPath: '/reports'
-      preLoaderRoute: typeof AuthenticatedReaderReportsRouteImport
-      parentRoute: typeof AuthenticatedReaderRoute
+      fullPath: '/app/reports'
+      preLoaderRoute: typeof AppAuthenticatedReaderReportsRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
     }
-    '/_authenticated/_reader/scans': {
-      id: '/_authenticated/_reader/scans'
+    '/app/_authenticated/_reader/scans': {
+      id: '/app/_authenticated/_reader/scans'
       path: '/scans'
-      fullPath: '/scans'
-      preLoaderRoute: typeof AuthenticatedReaderScansRouteImport
-      parentRoute: typeof AuthenticatedReaderRoute
+      fullPath: '/app/scans'
+      preLoaderRoute: typeof AppAuthenticatedReaderScansRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
     }
-    '/_authenticated/_reader/settings': {
-      id: '/_authenticated/_reader/settings'
+    '/app/_authenticated/_reader/settings': {
+      id: '/app/_authenticated/_reader/settings'
       path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AuthenticatedReaderSettingsRouteImport
-      parentRoute: typeof AuthenticatedReaderRoute
+      fullPath: '/app/settings'
+      preLoaderRoute: typeof AppAuthenticatedReaderSettingsRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
     }
-    '/_authenticated/_reader/vulnerabilities': {
-      id: '/_authenticated/_reader/vulnerabilities'
+    '/app/_authenticated/_reader/vulnerabilities': {
+      id: '/app/_authenticated/_reader/vulnerabilities'
       path: '/vulnerabilities'
-      fullPath: '/vulnerabilities'
-      preLoaderRoute: typeof AuthenticatedReaderVulnerabilitiesRouteImport
-      parentRoute: typeof AuthenticatedReaderRoute
+      fullPath: '/app/vulnerabilities'
+      preLoaderRoute: typeof AppAuthenticatedReaderVulnerabilitiesRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
     }
-    '/_authenticated/_reader/scans/': {
-      id: '/_authenticated/_reader/scans/'
+    '/app/_authenticated/_reader/scans/': {
+      id: '/app/_authenticated/_reader/scans/'
       path: '/'
-      fullPath: '/scans/'
-      preLoaderRoute: typeof AuthenticatedReaderScansIndexRouteImport
-      parentRoute: typeof AuthenticatedReaderScansRoute
+      fullPath: '/app/scans/'
+      preLoaderRoute: typeof AppAuthenticatedReaderScansIndexRouteImport
+      parentRoute: typeof AppAuthenticatedReaderScansRoute
     }
-    '/_authenticated/_reader/scans/$id': {
-      id: '/_authenticated/_reader/scans/$id'
+    '/app/_authenticated/_reader/scans/$id': {
+      id: '/app/_authenticated/_reader/scans/$id'
       path: '/$id'
-      fullPath: '/scans/$id'
-      preLoaderRoute: typeof AuthenticatedReaderScansIdRouteImport
-      parentRoute: typeof AuthenticatedReaderScansRoute
+      fullPath: '/app/scans/$id'
+      preLoaderRoute: typeof AppAuthenticatedReaderScansIdRouteImport
+      parentRoute: typeof AppAuthenticatedReaderScansRoute
     }
-    '/_authenticated/_reader/vulnerabilities/': {
-      id: '/_authenticated/_reader/vulnerabilities/'
+    '/app/_authenticated/_reader/vulnerabilities/': {
+      id: '/app/_authenticated/_reader/vulnerabilities/'
       path: '/'
-      fullPath: '/vulnerabilities/'
-      preLoaderRoute: typeof AuthenticatedReaderVulnerabilitiesIndexRouteImport
-      parentRoute: typeof AuthenticatedReaderVulnerabilitiesRoute
+      fullPath: '/app/vulnerabilities/'
+      preLoaderRoute: typeof AppAuthenticatedReaderVulnerabilitiesIndexRouteImport
+      parentRoute: typeof AppAuthenticatedReaderVulnerabilitiesRoute
     }
-    '/_authenticated/_reader/vulnerabilities/$id': {
-      id: '/_authenticated/_reader/vulnerabilities/$id'
+    '/app/_authenticated/_reader/vulnerabilities/$id': {
+      id: '/app/_authenticated/_reader/vulnerabilities/$id'
       path: '/$id'
-      fullPath: '/vulnerabilities/$id'
-      preLoaderRoute: typeof AuthenticatedReaderVulnerabilitiesIdRouteImport
-      parentRoute: typeof AuthenticatedReaderVulnerabilitiesRoute
+      fullPath: '/app/vulnerabilities/$id'
+      preLoaderRoute: typeof AppAuthenticatedReaderVulnerabilitiesIdRouteImport
+      parentRoute: typeof AppAuthenticatedReaderVulnerabilitiesRoute
     }
   }
 }
 
-interface AuthenticatedAdminRouteChildren {
-  AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+interface AppAuthenticatedAdminRouteChildren {
+  AppAuthenticatedAdminUsersRoute: typeof AppAuthenticatedAdminUsersRoute
 }
 
-const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
-  AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+const AppAuthenticatedAdminRouteChildren: AppAuthenticatedAdminRouteChildren = {
+  AppAuthenticatedAdminUsersRoute: AppAuthenticatedAdminUsersRoute,
 }
 
-const AuthenticatedAdminRouteWithChildren =
-  AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
-
-interface AuthenticatedReaderScansRouteChildren {
-  AuthenticatedReaderScansIdRoute: typeof AuthenticatedReaderScansIdRoute
-  AuthenticatedReaderScansIndexRoute: typeof AuthenticatedReaderScansIndexRoute
-}
-
-const AuthenticatedReaderScansRouteChildren: AuthenticatedReaderScansRouteChildren =
-  {
-    AuthenticatedReaderScansIdRoute: AuthenticatedReaderScansIdRoute,
-    AuthenticatedReaderScansIndexRoute: AuthenticatedReaderScansIndexRoute,
-  }
-
-const AuthenticatedReaderScansRouteWithChildren =
-  AuthenticatedReaderScansRoute._addFileChildren(
-    AuthenticatedReaderScansRouteChildren,
+const AppAuthenticatedAdminRouteWithChildren =
+  AppAuthenticatedAdminRoute._addFileChildren(
+    AppAuthenticatedAdminRouteChildren,
   )
 
-interface AuthenticatedReaderVulnerabilitiesRouteChildren {
-  AuthenticatedReaderVulnerabilitiesIdRoute: typeof AuthenticatedReaderVulnerabilitiesIdRoute
-  AuthenticatedReaderVulnerabilitiesIndexRoute: typeof AuthenticatedReaderVulnerabilitiesIndexRoute
+interface AppAuthenticatedReaderScansRouteChildren {
+  AppAuthenticatedReaderScansIdRoute: typeof AppAuthenticatedReaderScansIdRoute
+  AppAuthenticatedReaderScansIndexRoute: typeof AppAuthenticatedReaderScansIndexRoute
 }
 
-const AuthenticatedReaderVulnerabilitiesRouteChildren: AuthenticatedReaderVulnerabilitiesRouteChildren =
+const AppAuthenticatedReaderScansRouteChildren: AppAuthenticatedReaderScansRouteChildren =
   {
-    AuthenticatedReaderVulnerabilitiesIdRoute:
-      AuthenticatedReaderVulnerabilitiesIdRoute,
-    AuthenticatedReaderVulnerabilitiesIndexRoute:
-      AuthenticatedReaderVulnerabilitiesIndexRoute,
+    AppAuthenticatedReaderScansIdRoute: AppAuthenticatedReaderScansIdRoute,
+    AppAuthenticatedReaderScansIndexRoute:
+      AppAuthenticatedReaderScansIndexRoute,
   }
 
-const AuthenticatedReaderVulnerabilitiesRouteWithChildren =
-  AuthenticatedReaderVulnerabilitiesRoute._addFileChildren(
-    AuthenticatedReaderVulnerabilitiesRouteChildren,
+const AppAuthenticatedReaderScansRouteWithChildren =
+  AppAuthenticatedReaderScansRoute._addFileChildren(
+    AppAuthenticatedReaderScansRouteChildren,
   )
 
-interface AuthenticatedReaderRouteChildren {
-  AuthenticatedReaderAssetsRoute: typeof AuthenticatedReaderAssetsRoute
-  AuthenticatedReaderReportsRoute: typeof AuthenticatedReaderReportsRoute
-  AuthenticatedReaderScansRoute: typeof AuthenticatedReaderScansRouteWithChildren
-  AuthenticatedReaderSettingsRoute: typeof AuthenticatedReaderSettingsRoute
-  AuthenticatedReaderVulnerabilitiesRoute: typeof AuthenticatedReaderVulnerabilitiesRouteWithChildren
-  AuthenticatedReaderIndexRoute: typeof AuthenticatedReaderIndexRoute
+interface AppAuthenticatedReaderVulnerabilitiesRouteChildren {
+  AppAuthenticatedReaderVulnerabilitiesIdRoute: typeof AppAuthenticatedReaderVulnerabilitiesIdRoute
+  AppAuthenticatedReaderVulnerabilitiesIndexRoute: typeof AppAuthenticatedReaderVulnerabilitiesIndexRoute
 }
 
-const AuthenticatedReaderRouteChildren: AuthenticatedReaderRouteChildren = {
-  AuthenticatedReaderAssetsRoute: AuthenticatedReaderAssetsRoute,
-  AuthenticatedReaderReportsRoute: AuthenticatedReaderReportsRoute,
-  AuthenticatedReaderScansRoute: AuthenticatedReaderScansRouteWithChildren,
-  AuthenticatedReaderSettingsRoute: AuthenticatedReaderSettingsRoute,
-  AuthenticatedReaderVulnerabilitiesRoute:
-    AuthenticatedReaderVulnerabilitiesRouteWithChildren,
-  AuthenticatedReaderIndexRoute: AuthenticatedReaderIndexRoute,
+const AppAuthenticatedReaderVulnerabilitiesRouteChildren: AppAuthenticatedReaderVulnerabilitiesRouteChildren =
+  {
+    AppAuthenticatedReaderVulnerabilitiesIdRoute:
+      AppAuthenticatedReaderVulnerabilitiesIdRoute,
+    AppAuthenticatedReaderVulnerabilitiesIndexRoute:
+      AppAuthenticatedReaderVulnerabilitiesIndexRoute,
+  }
+
+const AppAuthenticatedReaderVulnerabilitiesRouteWithChildren =
+  AppAuthenticatedReaderVulnerabilitiesRoute._addFileChildren(
+    AppAuthenticatedReaderVulnerabilitiesRouteChildren,
+  )
+
+interface AppAuthenticatedReaderRouteChildren {
+  AppAuthenticatedReaderAssetsRoute: typeof AppAuthenticatedReaderAssetsRoute
+  AppAuthenticatedReaderReportsRoute: typeof AppAuthenticatedReaderReportsRoute
+  AppAuthenticatedReaderScansRoute: typeof AppAuthenticatedReaderScansRouteWithChildren
+  AppAuthenticatedReaderSettingsRoute: typeof AppAuthenticatedReaderSettingsRoute
+  AppAuthenticatedReaderVulnerabilitiesRoute: typeof AppAuthenticatedReaderVulnerabilitiesRouteWithChildren
+  AppAuthenticatedReaderIndexRoute: typeof AppAuthenticatedReaderIndexRoute
 }
 
-const AuthenticatedReaderRouteWithChildren =
-  AuthenticatedReaderRoute._addFileChildren(AuthenticatedReaderRouteChildren)
+const AppAuthenticatedReaderRouteChildren: AppAuthenticatedReaderRouteChildren =
+  {
+    AppAuthenticatedReaderAssetsRoute: AppAuthenticatedReaderAssetsRoute,
+    AppAuthenticatedReaderReportsRoute: AppAuthenticatedReaderReportsRoute,
+    AppAuthenticatedReaderScansRoute:
+      AppAuthenticatedReaderScansRouteWithChildren,
+    AppAuthenticatedReaderSettingsRoute: AppAuthenticatedReaderSettingsRoute,
+    AppAuthenticatedReaderVulnerabilitiesRoute:
+      AppAuthenticatedReaderVulnerabilitiesRouteWithChildren,
+    AppAuthenticatedReaderIndexRoute: AppAuthenticatedReaderIndexRoute,
+  }
 
-interface AuthenticatedRouteChildren {
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
-  AuthenticatedReaderRoute: typeof AuthenticatedReaderRouteWithChildren
-  AuthenticatedForbiddenRoute: typeof AuthenticatedForbiddenRoute
+const AppAuthenticatedReaderRouteWithChildren =
+  AppAuthenticatedReaderRoute._addFileChildren(
+    AppAuthenticatedReaderRouteChildren,
+  )
+
+interface AppAuthenticatedRouteChildren {
+  AppAuthenticatedAdminRoute: typeof AppAuthenticatedAdminRouteWithChildren
+  AppAuthenticatedReaderRoute: typeof AppAuthenticatedReaderRouteWithChildren
+  AppAuthenticatedForbiddenRoute: typeof AppAuthenticatedForbiddenRoute
 }
 
-const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
-  AuthenticatedReaderRoute: AuthenticatedReaderRouteWithChildren,
-  AuthenticatedForbiddenRoute: AuthenticatedForbiddenRoute,
+const AppAuthenticatedRouteChildren: AppAuthenticatedRouteChildren = {
+  AppAuthenticatedAdminRoute: AppAuthenticatedAdminRouteWithChildren,
+  AppAuthenticatedReaderRoute: AppAuthenticatedReaderRouteWithChildren,
+  AppAuthenticatedForbiddenRoute: AppAuthenticatedForbiddenRoute,
 }
 
-const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
-  AuthenticatedRouteChildren,
-)
+const AppAuthenticatedRouteWithChildren =
+  AppAuthenticatedRoute._addFileChildren(AppAuthenticatedRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  AppAuthenticatedRoute: AppAuthenticatedRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

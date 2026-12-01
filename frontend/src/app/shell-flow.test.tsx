@@ -30,15 +30,15 @@ function mount(path: string, role: Role, failed = false) {
 }
 // /users is the only route under the _admin layout.
 test.each([
-  ["viewer", "/users"],
-  ["analyst", "/users"],
+  ["viewer", "/app/users"],
+  ["analyst", "/app/users"],
 ] as const)("denies %s at %s", async (role, path) => {
   const router = mount(path, role);
   expect(await screen.findByRole("heading", { name: "Acceso denegado" })).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe("/forbidden");
+  expect(router.state.location.pathname).toBe("/app/forbidden");
 });
 test("admin can open users", async () => {
-  mount("/users", "admin");
+  mount("/app/users", "admin");
   expect(await screen.findByRole("heading", { name: "Usuarios" })).toBeInTheDocument();
 });
 test.each(["analyst", "viewer"] as const)(
@@ -46,13 +46,13 @@ test.each(["analyst", "viewer"] as const)(
   async (role) => {
     const tenant = makeTenant({ id: makeUser().tenant_id ?? "" });
     server.use(http.get(`*/api/v1/tenants/${tenant.id}`, () => HttpResponse.json(tenant)));
-    const router = mount("/settings", role);
+    const router = mount("/app/settings", role);
 
     expect(await screen.findByLabelText("Contraseña actual")).toBeInTheDocument();
     expect(screen.getByLabelText("Nueva contraseña")).toBeInTheDocument();
     expect(screen.getByLabelText("Repetir nueva contraseña")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cambiar contraseña" })).toBeEnabled();
-    expect(router.state.location.pathname).toBe("/settings");
+    expect(router.state.location.pathname).toBe("/app/settings");
     const name = await screen.findByLabelText("Nombre");
     expect(name).toHaveValue(tenant.name);
     expect(name).toHaveAttribute("readonly");
@@ -66,14 +66,14 @@ test("shell logout ends at login", async () => {
     return new HttpResponse(null, { status: 204 });
   });
   server.use(http.post("*/api/v1/auth/logout", logout));
-  const router = mount("/", "viewer");
+  const router = mount("/app", "viewer");
   fireEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
   expect(logout).toHaveBeenCalledOnce();
   expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
 });
 test("session failure can be retried", async () => {
-  mount("/", "viewer", true);
+  mount("/app", "viewer", true);
   expect(
     await screen.findByRole("heading", { name: "No se pudo cargar tu sesión" }, { timeout: 5000 }),
   ).toBeInTheDocument();

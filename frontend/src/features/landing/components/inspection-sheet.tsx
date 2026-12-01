@@ -25,7 +25,8 @@ export function InspectionSheet({ frame }: { frame: InspectionFrame }) {
       <ol className="lp-findings" aria-live="polite">
         {shown.map((finding) => (
           <li key={finding.id} className="lp-finding">
-            <span className="lp-ticket" aria-label={`Defecto ${finding.id}`}>
+            <span className="lp-ticket">
+              <span className="sr-only">Defecto </span>
               {String(finding.id).padStart(2, "0")}
             </span>
             <div className="lp-finding-body">

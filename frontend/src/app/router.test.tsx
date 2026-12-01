@@ -69,6 +69,19 @@ test("renders a designed not-found page with a way back for unknown routes", asy
   expect(screen.getByRole("link", { name: /Volver al panel/ })).toHaveAttribute("href", "/app");
   expect(screen.queryByText("Not Found")).not.toBeInTheDocument();
 });
+test.each([
+  ["/scans", "/app/scans"],
+  ["/vulnerabilities/v1", "/app/vulnerabilities/v1"],
+  ["/forbidden", "/app/forbidden"],
+])("sends the old app path %s to its new home under /app", async (oldPath, newPath) => {
+  const { router } = mount(oldPath, true);
+  await waitFor(() => expect(router.state.location.pathname).toBe(newPath));
+});
+test("leaves paths that only look like an old app path on the not-found page", async () => {
+  const { router } = mount("/scansx", true);
+  expect(await screen.findByRole("heading", { name: "Página no encontrada" })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/scansx");
+});
 test("offers the same way back on the forbidden page as on the not-found page", async () => {
   mount("/app/forbidden", true);
   expect(await screen.findByRole("heading", { name: "Acceso denegado" })).toBeInTheDocument();

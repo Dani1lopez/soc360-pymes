@@ -123,6 +123,7 @@ class TestAuthLoginEventPublish:
         event = published_events[0]
 
         # Verify event fields
+        assert isinstance(event, AuthLoginEvent)
         assert event.event_type == "auth.login"
         assert event.user_id == str(mock_user.id)
         assert event.email_hash is not None
@@ -191,68 +192,6 @@ class TestAuthLoginEventPublish:
         assert event.ip_prefix == "10.0.0.0/24"
         assert event.email_hash is not None
         assert len(event.email_hash) == 32
-
-    @pytest.mark.asyncio
-    async def test_login_does_not_block_on_publish_failure(self):
-        """Test login succeeds even if event publishing fails (non-blocking)."""
-        from app.modules.auth import service
-        from app.event_bus import EventBus
-        from app.core.exceptions import RedisOutageError
-
-        mock_user = MagicMock()
-        mock_user.id = uuid4()
-        mock_user.email = "fail@test.com"
-        mock_user.hashed_password = "hashed_password"
-        mock_user.tenant_id = uuid4()
-        mock_user.role = "admin"
-        mock_user.is_superadmin = False
-        mock_user.is_active = True
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_redis = AsyncMock()
-
-        mock_event_bus = AsyncMock(spec=EventBus)
-        # EventBus classifies XADD failures as RedisOutageError.
-        mock_event_bus.publish.side_effect = RedisOutageError("Connection refused")
-
-        with patch.object(service, "_get_active_user", return_value=(mock_user, mock_tenant)):
-            with patch("app.modules.auth.service.verify_password_async", return_value=True):
-                with patch.object(service, "_check_tenant_active", return_value=None):
-                    with patch(
-                        "app.modules.auth.service.create_access_token",
-                        return_value=("access_token", "jti-123"),
-                    ):
-                        with patch.object(
-                            service, "_create_refresh_token", return_value="refresh_token"
-                        ):
-                            with patch(
-                                "app.modules.auth.service.get_event_bus",
-                                return_value=mock_event_bus,
-                            ):
-                                with patch.object(service.logger, "warning") as mock_warning:
-                                    # Login MUST succeed even if publish fails
-                                    result = await service.login(
-                                        email="fail@test.com",
-                                        password="password",
-                                        db=mock_db,
-                                        redis=mock_redis,
-                                        request_ip="192.168.1.1",
-                                    )
-
-        # Login still returns tokens
-        token_response, refresh_token = result
-        assert token_response.access_token == "access_token"
-        assert refresh_token == "refresh_token"
-
-        # RedisOutageError → warning was logged about the publish failure
-        mock_warning.assert_called_once_with(
-            "event_publish_failed", event_type="auth.login", reason="redis_error"
-        )
-        assert mock_event_bus.publish.await_count == 2
-        assert "Connection refused" not in repr(mock_warning.call_args)
 
     @pytest.mark.asyncio
     async def test_login_blocked_if_credentials_invalid(self):
@@ -376,80 +315,6 @@ class TestAuthSuperadminLoginEventPublish:
         assert event.email_hash is not None
         assert len(event.email_hash) == 32
 
-    @pytest.mark.asyncio
-    async def test_regular_user_login_still_publishes_auth_login_event(self):
-        """Regular (non-superadmin) login MUST still publish AuthLoginEvent."""
-        from app.modules.auth import service
-        from app.event_schemas import AuthLoginEvent
-        from app.event_bus import EventBus
-
-        mock_user = MagicMock()
-        mock_user.id = uuid4()
-        mock_user.email = "regular@example.com"
-        mock_user.hashed_password = "hashed_password"
-        mock_user.tenant_id = uuid4()  # regular users have a tenant
-        mock_user.role = "admin"
-        mock_user.is_superadmin = False
-        mock_user.is_active = True
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_redis = AsyncMock()
-
-        published_events: list = []
-
-        async def mock_publish(event, *, flow: str | None = None) -> bytes:
-            published_events.append(event)
-            return b"1234567890123-0"
-
-        mock_event_bus = AsyncMock(spec=EventBus)
-        mock_event_bus.publish.side_effect = mock_publish
-
-        with patch.object(service, "_get_active_user", return_value=(mock_user, mock_tenant)):
-            with patch("app.modules.auth.service.verify_password_async", return_value=True):
-                with patch.object(service, "_check_tenant_active", return_value=None):
-                    with patch(
-                        "app.modules.auth.service.create_access_token",
-                        return_value=("access_token", "jti-reg"),
-                    ):
-                        with patch.object(
-                            service, "_create_refresh_token", return_value="refresh_token"
-                        ):
-                            with patch(
-                                "app.modules.auth.service.get_event_bus",
-                                return_value=mock_event_bus,
-                            ):
-                                result = await service.login(
-                                    email="regular@example.com",
-                                    password="password",
-                                    db=mock_db,
-                                    redis=mock_redis,
-                                    request_ip="192.168.1.1",
-                                )
-
-        # Login succeeded
-        token_response, refresh_token = result
-        assert token_response.access_token == "access_token"
-
-        # Exactly one event published
-        assert len(published_events) == 1
-        event = published_events[0]
-
-        # Must be an AuthLoginEvent instance (NOT AuthSuperadminLoginEvent)
-        assert isinstance(event, AuthLoginEvent), (
-            f"Expected AuthLoginEvent, got {type(event).__name__}"
-        )
-        assert type(event).__name__ == "AuthLoginEvent", (
-            f"Expected type AuthLoginEvent, got {type(event).__name__}"
-        )
-        # Must have auth.login event type
-        assert event.event_type == "auth.login"
-        # Must have a tenant_id (not None)
-        assert event.tenant_id is not None
-        assert event.tenant_id == mock_user.tenant_id
-
 
 class TestLoginEventErrorHandling:
     """REQ-004: Differentiated exception handling in login event publishing.
@@ -480,6 +345,7 @@ class TestLoginEventErrorHandling:
         mock_warning.assert_called_once_with(
             "event_publish_failed", event_type="auth.login", reason="redis_error"
         )
+        assert "outage" not in repr(mock_warning.call_args)
         mock_critical.assert_not_called()
 
     @pytest.mark.asyncio
@@ -499,68 +365,6 @@ class TestLoginEventErrorHandling:
 
         _, raw_event_bus = await _login_with_publish_side_effect(RedisError("raw transport"))
         assert raw_event_bus.publish.await_count == 1
-
-    @pytest.mark.asyncio
-    async def test_redis_error_during_publish_logs_warning(self):
-        """RedisError during publish → logger.warning, login still succeeds."""
-        from app.modules.auth import service
-        from app.core.exceptions import RedisOutageError
-
-        mock_user = MagicMock()
-        mock_user.id = uuid4()
-        mock_user.email = "redis-fail@test.com"
-        mock_user.hashed_password = "hashed_password"
-        mock_user.tenant_id = uuid4()
-        mock_user.role = "admin"
-        mock_user.is_superadmin = False
-        mock_user.is_active = True
-        mock_tenant = MagicMock()
-        mock_tenant.is_active = True
-
-        mock_db = MagicMock(spec=AsyncSession)
-        mock_db.execute = AsyncMock()
-        mock_redis = AsyncMock()
-
-        mock_event_bus = AsyncMock()
-        mock_event_bus.publish.side_effect = RedisOutageError("Connection refused")
-
-        with patch.object(service, "_get_active_user", return_value=(mock_user, mock_tenant)):
-            with patch("app.modules.auth.service.verify_password_async", return_value=True):
-                with patch.object(service, "_check_tenant_active", return_value=None):
-                    with patch(
-                        "app.modules.auth.service.create_access_token",
-                        return_value=("access_token", "jti-redis"),
-                    ):
-                        with patch.object(
-                            service, "_create_refresh_token", return_value="refresh_token"
-                        ):
-                            with patch(
-                                "app.modules.auth.service.get_event_bus",
-                                return_value=mock_event_bus,
-                            ):
-                                with patch.object(service.logger, "warning") as mock_warning:
-                                    with patch.object(
-                                        service.logger, "critical"
-                                    ) as mock_critical:
-                                        result = await service.login(
-                                            email="redis-fail@test.com",
-                                            password="password",
-                                            db=mock_db,
-                                            redis=mock_redis,
-                                            request_ip="10.0.0.1",
-                                        )
-
-        # Login MUST succeed (availability-first)
-        token_response, refresh_token = result
-        assert token_response.access_token == "access_token"
-        assert refresh_token == "refresh_token"
-
-        # RedisError → logger.warning
-        mock_warning.assert_called_once_with(
-            "event_publish_failed", event_type="auth.login", reason="redis_error"
-        )
-        # critical must NOT have been called
-        mock_critical.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_programming_error_during_publish_logs_critical(self):

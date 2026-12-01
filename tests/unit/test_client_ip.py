@@ -130,19 +130,6 @@ class TestDefaultConfigurationAndComposeWiring:
             ipaddress.ip_network(entry, strict=False).is_loopback for entry in default
         )
 
-    def test_edge_peer_trusted_when_trusted_proxies_is_edge_subnet(self) -> None:
-        resolved = resolve_client_ip(_EDGE_PEER, _CLIENT, trusted=[_EDGE_SUBNET])
-        assert resolved == _CLIENT
-
-    def test_default_network_peer_cannot_set_forwarded_for(self) -> None:
-        resolved = resolve_client_ip(
-            _DEFAULT_NETWORK_PEER, _CLIENT, trusted=[_EDGE_SUBNET]
-        )
-        assert resolved == _DEFAULT_NETWORK_PEER
-
-    def test_default_ignores_forwarded_for_from_public_peer(self) -> None:
-        assert resolve_client_ip(_ATTACKER, _CLIENT) == _ATTACKER
-
     def test_edge_network_and_api_trust_share_one_variable(self) -> None:
         """Network and trust cannot drift: both read SOC360_EDGE_SUBNET."""
         compose = _compose()

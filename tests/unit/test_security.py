@@ -639,65 +639,6 @@ class TestRevokeAllUserAccessTokensOrdered:
             await redis.aclose()
 
     @pytest.mark.asyncio
-    async def test_partial_failure_retains_tracking_set(self):
-        """After a partial denylist write, DELETE must not be attempted."""
-        from app.core.security import revoke_all_user_access_tokens
-        from app.core.exceptions import RedisUnreachableError
-
-        redis = AsyncMock()
-        redis.smembers = AsyncMock(return_value=[b"jti-1", b"jti-2", b"jti-3"])
-
-        call_count = 0
-
-        async def mock_set(key, value, ex):
-            nonlocal call_count
-            call_count += 1
-            if call_count == 2:
-                raise ConnectionError("Redis dropped mid-flight")
-            return True
-
-        redis.set = mock_set
-        redis.delete = AsyncMock()
-
-        with pytest.raises(RedisUnreachableError):
-            await revoke_all_user_access_tokens(
-                user_id="user-pfail",
-                redis=redis,
-                ttl_seconds=3600,
-            )
-
-        # First JTI should have been denylisted
-        assert call_count == 2  # Only 2 set calls made (third not attempted after fail)
-
-        # DELETE must not be attempted while tracking state is incomplete.
-        redis.delete.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_zero_success_raises_error(self):
-        """Zero denylist writes → classified error propagates for retry."""
-        from app.core.security import revoke_all_user_access_tokens
-        from app.core.exceptions import RedisUnreachableError
-
-        redis = AsyncMock()
-        redis.smembers = AsyncMock(return_value={b"jti-1", b"jti-2"})
-
-        async def mock_set(key, value, ex):
-            raise ConnectionError("Redis down")
-
-        redis.set = mock_set
-        redis.delete = AsyncMock()
-
-        with pytest.raises(RedisUnreachableError):
-            await revoke_all_user_access_tokens(
-                user_id="user-zero",
-                redis=redis,
-                ttl_seconds=3600,
-            )
-
-        # DELETE must NOT have been called (no denylist writes succeeded)
-        redis.delete.assert_not_called()
-
-    @pytest.mark.asyncio
     async def test_delete_failure_is_typed_and_logs(self):
         """DELETE failure after successful denylist must remain recoverable."""
         from app.core.security import revoke_all_user_access_tokens

@@ -137,30 +137,18 @@ class TestGetEventBus:
     """Validate get_event_bus() dependency."""
 
     @pytest.mark.asyncio
-    async def test_get_event_bus_returns_event_bus_instance(self):
-        """get_event_bus() MUST return an EventBus instance with a redis client."""
-        # Patch get_redis_client so we don't need real Redis
+    async def test_get_event_bus_returns_singleton_with_redis_client(self):
+        """get_event_bus() MUST return the same EventBus instance with the redis client."""
         mock_redis = FakeRedis()
         with patch("app.dependencies.event_deps.get_redis_client", AsyncMock(return_value=mock_redis)):
-            # Import inside to allow patching first
             from app.dependencies import get_event_bus
-
-            result = await get_event_bus()
             from app.event_bus import EventBus
-
-            assert isinstance(result, EventBus)
-            assert result._redis is mock_redis
-        await mock_redis.aclose()
-
-    @pytest.mark.asyncio
-    async def test_get_event_bus_returns_singleton(self):
-        """get_event_bus() MUST return the SAME instance on repeated calls."""
-        mock_redis = FakeRedis()
-        with patch("app.dependencies.event_deps.get_redis_client", AsyncMock(return_value=mock_redis)):
-            from app.dependencies import get_event_bus
 
             instance1 = await get_event_bus()
             instance2 = await get_event_bus()
+
+            assert isinstance(instance1, EventBus)
+            assert instance1._redis is mock_redis
             assert instance1 is instance2
         await mock_redis.aclose()
 

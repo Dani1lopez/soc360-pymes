@@ -14,13 +14,13 @@ web
 
 ## Product Purpose
 
-SOC360-PyMEs is a multi-tenant "SOC as a Service" platform. PyMEs face the same cyber threats as large companies but cannot afford a 24/7 Security Operations Center. SOC360 gives them asset inventory, network scans (Nmap), vulnerability tracking, AI-assisted vulnerability analysis and reports, with each company isolated from the others.
+SOC360-PyMEs is evolving from a multi-tenant SMB vulnerability platform into a **supply-chain trust network**: the sealed security maintenance logbook for an SMB. It helps companies verify their own security posture, prove it to customers, insurers, and partners with tamper-evident dated evidence (without issuing certificates or scores), and monitor the commercial chain between businesses where impersonation fraud enters.
 
 Success for the landing: a visitor understands what the product does within seconds, trusts it as a serious product, and enters the demo.
 
 ## Positioning
 
-Enterprise-grade security operations for companies without a security team: automated scans, AI-assisted explanation of findings, strict per-company isolation enforced in the database (PostgreSQL Row-Level Security), and resilience built in (fails closed when a dependency is down).
+Verifiable security operations and supply-chain trust for SMBs and their IT providers: verified asset ownership before scanning, automated network scans and AI-assisted explanation of findings, strict per-company isolation enforced in the database (PostgreSQL Row-Level Security), and resilience built in (fails closed when a dependency is down). Planned layers extend this foundation with EPSS/KEV prioritization, email posture checks, cryptographically signed evidence, consented supplier sharing, and collective anti-fraud defense—without claiming to be a 24/7 analyst SOC or a certification body.
 
 ## Operating Context
 
@@ -31,16 +31,26 @@ Enterprise-grade security operations for companies without a security team: auto
 ## Capabilities and Constraints
 
 Confirmed capabilities (README.md):
-- JWT authentication with refresh rotation, login lockout, rate limiting, CSRF protection, security headers.
+- JWT authentication with refresh rotation, login lockout, rate limiting, security headers.
 - Multi-tenant isolation with PostgreSQL RLS. Four plans by asset limit: Free (10), Starter (25), Pro (100), Enterprise (500).
 - Role-based access control (viewer, analyst, admin, superadmin).
+- Asset ownership verification (`declaration`, `dns_txt`, `http_file`) enforced before active scanning.
 - Network scans with Nmap through Celery workers; parse, deduplicate and persist findings.
 - Optional LLM enrichment of vulnerabilities (off by default), with 10 supported providers.
 - Dashboard metrics and reports.
 
+Planned capabilities (roadmap F01–F14, **planificado / not yet built** — must not be presented as available on the landing):
+- Append-only audit log (F01).
+- Vulnerability prioritization with EPSS and CISA KEV (F02) and email posture verification for SPF, DKIM, DMARC (F03).
+- Tamper-evident, cryptographically signed, hash-chained evidence packs (F04) and public transparency log / verifier (F05).
+- Consented supply-chain sharing, trust profiles, supplier panel, cascade alerts, and remediation agreements (F06–F08, F10).
+- Collective supply-chain defense: lookalike domain detection and privacy-preserving fraud indicators (F09).
+- Multi-client console for IT providers (F11) and evidence-cited AI questionnaire copilot (F12).
+
 Constraints:
 - No public sign-up endpoint exists. Do not promise self-service registration.
-- Real-time monitoring, log ingestion, anomaly detection (F3), compliance agents (F5), email and PDF reports (F6) are **planned, not built**. The landing must not present them as available.
+- SOC360 never issues certificates, grades, or global numeric scores; never publishes company data without consent; is not a 24/7 analyst SOC; and does not replace an auditor or legal counsel.
+- Real-time monitoring, log ingestion, anomaly detection, and all planned capabilities listed above are **planned, not built**. The landing must not present them as available.
 - Prices: the four plans are shown with their asset limits only, **without prices**, until prices are decided.
 - UI language: Spanish (`<html lang="es">`).
 - Stack: React 18, TypeScript, Vite, Tailwind 4, TanStack Router (frontend/).

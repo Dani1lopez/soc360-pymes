@@ -16,8 +16,8 @@ from app.modules.assets.ownership.router import (
     get_target_resolver,
     get_txt_lookup,
 )
-from tests.api.test_scans import _seed_asset
 from tests.conftest import TENANT_A_ID
+from tests.helpers.seed import seed_asset
 
 NOT_VERIFIED = "asset ownership is not verified"
 
@@ -63,7 +63,7 @@ async def test_dns_txt_challenge_verifies_and_records_the_fingerprint(
     db_session,
     challenge: SimpleNamespace,
 ) -> None:
-    asset_id = await _seed_asset(
+    asset_id = await seed_asset(
         db_session, "verify.example", tenant_id=TENANT_A_ID, asset_type="domain"
     )
     declaration = await _declare(tenant_client, admin_a_headers, asset_id, "dns_txt")
@@ -87,7 +87,7 @@ async def test_http_file_challenge_verifies(
     db_session,
     challenge: SimpleNamespace,
 ) -> None:
-    asset_id = await _seed_asset(
+    asset_id = await seed_asset(
         db_session,
         "http://10.0.0.4/app",
         tenant_id=TENANT_A_ID,
@@ -112,7 +112,7 @@ async def test_a_missing_token_marks_the_declaration_failed(
     challenge: SimpleNamespace,
     method: str,
 ) -> None:
-    asset_id = await _seed_asset(
+    asset_id = await seed_asset(
         db_session, "verify-missing.example", tenant_id=TENANT_A_ID, asset_type="domain"
     )
     await _declare(tenant_client, admin_a_headers, asset_id, method)
@@ -137,7 +137,7 @@ async def test_a_rejected_target_is_a_422_not_a_500(
     db_session,
     challenge: SimpleNamespace,
 ) -> None:
-    asset_id = await _seed_asset(
+    asset_id = await seed_asset(
         db_session,
         "http://ssrf.example/app",
         tenant_id=TENANT_A_ID,
@@ -161,7 +161,7 @@ async def test_a_declaration_method_needs_no_verification(
     db_session,
     challenge: SimpleNamespace,
 ) -> None:
-    asset_id = await _seed_asset(db_session, "10.0.0.11", tenant_id=TENANT_A_ID)
+    asset_id = await seed_asset(db_session, "10.0.0.11", tenant_id=TENANT_A_ID)
     await _declare(tenant_client, admin_a_headers, asset_id, "declaration")
 
     response = await tenant_client.post(
@@ -178,7 +178,7 @@ async def test_a_revoked_declaration_cannot_be_verified(
     db_session,
     challenge: SimpleNamespace,
 ) -> None:
-    asset_id = await _seed_asset(
+    asset_id = await seed_asset(
         db_session, "verify-revoked.example", tenant_id=TENANT_A_ID, asset_type="domain"
     )
     await _declare(tenant_client, admin_a_headers, asset_id, "dns_txt")
@@ -202,7 +202,7 @@ async def test_verifying_another_tenants_asset_is_not_found(
     db_session,
     challenge: SimpleNamespace,
 ) -> None:
-    asset_id = await _seed_asset(
+    asset_id = await seed_asset(
         db_session, "verify-foreign.example", tenant_id=TENANT_A_ID, asset_type="domain"
     )
     await _declare(tenant_client, admin_a_headers, asset_id, "dns_txt")

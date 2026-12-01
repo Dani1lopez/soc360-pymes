@@ -1,74 +1,12 @@
 """Postgres queue claims with committed rows and forced lock interleaving."""
 
 import asyncio
-import uuid
-from datetime import datetime, timedelta, timezone
 
-import pytest_asyncio
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 
 from app.core.database import set_tenant_context
-from app.modules.assets.models import Asset
 from app.modules.scans.models import Scan
 from app.modules.scans.state import SCAN_TRANSITIONS, claim_next_scan
-from app.modules.tenants.models import Tenant
-
-
-@pytest_asyncio.fixture
-async def queue_rows(isolated_db_session):
-    make_session = isolated_db_session
-    tenant_ids = []
-
-    async def seed(*, status="pending", dispatched=True, age=0, tenant_id=None):
-        async with make_session() as session:
-            await set_tenant_context(session, None, is_superadmin=True)
-            if tenant_id is None:
-                tenant_id = uuid.uuid4()
-                tenant_ids.append(tenant_id)
-                session.add(
-                    Tenant(
-                        id=tenant_id,
-                        name="Queue test",
-                        slug=tenant_id.hex,
-                        plan="starter",
-                        is_active=True,
-                        max_assets=50,
-                    )
-                )
-                await session.flush()
-            asset = Asset(
-                id=uuid.uuid4(),
-                tenant_id=tenant_id,
-                value=f"queue-{uuid.uuid4().hex}",
-                asset_type="hostname",
-            )
-            session.add(asset)
-            await session.flush()
-            scan = Scan(
-                id=uuid.uuid4(),
-                tenant_id=tenant_id,
-                asset_id=asset.id,
-                name=uuid.uuid4().hex,
-                scan_type="discovery",
-                status=status,
-                dispatched_at=(
-                    datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=age)
-                    if dispatched
-                    else None
-                ),
-            )
-            session.add(scan)
-            await session.commit()
-            return scan.id, tenant_id
-
-    try:
-        yield seed
-    finally:
-        async with make_session() as session:
-            await set_tenant_context(session, None, is_superadmin=True)
-            # Tenant cascades remove every committed scan and asset from this fixture.
-            await session.execute(delete(Tenant).where(Tenant.id.in_(tenant_ids)))
-            await session.commit()
 
 
 async def test_fifo_and_database_clock(queue_rows, isolated_db_session):

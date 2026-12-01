@@ -20,7 +20,7 @@ from app.modules.scans.executor import execute_scan
 from app.modules.scans.models import Scan
 from app.modules.scans.nmap.runner import NmapRunResult
 from app.modules.scans.state import claim_next_scan
-from tests.integration.test_scan_state_transitions import _seed_pending_scan
+from tests.helpers.seed import seed_pending_scan
 
 XML = (
     Path("tests/fixtures/nmap/normal.xml")
@@ -63,7 +63,7 @@ async def _row(db, scan_id) -> tuple:
 async def test_a_scan_without_a_verified_declaration_never_reaches_nmap(
     db_session, seed_data, declaration: str
 ) -> None:
-    scan = await _seed_pending_scan(db_session)
+    scan = await seed_pending_scan(db_session)
     if declaration != "missing":
         await _declare(db_session, scan, status=declaration)
     await db_session.commit()
@@ -97,7 +97,7 @@ async def test_a_scan_without_a_verified_declaration_never_reaches_nmap(
 async def test_a_verified_declaration_lets_the_claimed_scan_run(
     db_session, seed_data
 ) -> None:
-    scan = await _seed_pending_scan(db_session)
+    scan = await seed_pending_scan(db_session)
     await _declare(db_session, scan, status="verified", fingerprint="10.0.0.7")
     await db_session.commit()
 
@@ -135,7 +135,7 @@ async def test_a_target_that_moved_after_verification_is_rejected(
     db_session, seed_data
 ) -> None:
     """D3: the answer recorded at verification is re-checked on every claim."""
-    scan = await _seed_pending_scan(db_session)
+    scan = await seed_pending_scan(db_session)
     await _declare(db_session, scan, status="verified", fingerprint="10.0.0.7")
     await db_session.commit()
 

@@ -8,31 +8,12 @@ Tests follow the documented ``monkeypatch.setattr(settings, "METRICS_TOKEN", ...
 from __future__ import annotations
 
 import pytest
-from pydantic import SecretStr
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from starlette.datastructures import Headers
 
 from app.core import metrics_auth
 from app.core.config import settings
-
-
-def _make_settings(**overrides):
-    """Construct a ``Settings`` instance; ``_env_file=None`` isolates from operator ``.env``."""
-    from app.core.config import Settings
-
-    base = dict(
-        _env_file=None,
-        DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
-        DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
-        POSTGRES_USER="test",
-        POSTGRES_PASSWORD="test",
-        POSTGRES_DB="test",
-        SECRET_KEY="".join(chr(ord("a") + (i % 26)) for i in range(128)),
-        LLM_PROVIDER="ollama",
-        ENVIRONMENT="development",
-    )
-    base.update(overrides)
-    return Settings(**base)
+from tests.helpers.settings import make_settings
 
 
 def _install_tokens(
@@ -263,7 +244,7 @@ class TestProductionStartupValidator:
     def test_prod_without_current_metrics_token_aborts_startup(self, extra) -> None:
         """Spec #1: production MUST fail fast without a current METRICS_TOKEN; METRICS_TOKEN_PREVIOUS alone does not satisfy it."""
         with pytest.raises(ValidationError) as exc_info:
-            _make_settings(ENVIRONMENT="production", METRICS_TOKEN=None, **extra)
+            make_settings(ENVIRONMENT="production", METRICS_TOKEN=None, **extra)
         assert "METRICS_TOKEN" in str(
             exc_info.value
         ), f"ValidationError should mention METRICS_TOKEN, got: {exc_info.value!r}"
@@ -283,7 +264,7 @@ class TestProductionStartupValidator:
     def test_startup_accepts_valid_token_configuration(
         self, environment, token, token_expected
     ) -> None:
-        s = _make_settings(ENVIRONMENT=environment, METRICS_TOKEN=token)
+        s = make_settings(ENVIRONMENT=environment, METRICS_TOKEN=token)
         assert s.ENVIRONMENT == environment
         assert (s.METRICS_TOKEN is not None) is token_expected
 

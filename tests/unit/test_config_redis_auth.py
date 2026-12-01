@@ -11,16 +11,7 @@ from __future__ import annotations
 import pytest
 from pydantic import SecretStr, ValidationError
 
-# Shared required fields (no REDIS_URL — structured fields only)
-_REQUIRED = dict(
-    ENVIRONMENT="development",
-    DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
-    DATABASE_URL_MIGRATION="postgresql+asyncpg://test:test@localhost/test",
-    POSTGRES_USER="test",
-    POSTGRES_PASSWORD="test",
-    POSTGRES_DB="test",
-    LLM_PROVIDER="ollama",
-)
+from tests.helpers.settings import REQUIRED_SETTINGS
 
 
 class TestRedisUrlRejected:
@@ -32,7 +23,7 @@ class TestRedisUrlRejected:
 
         monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
         with pytest.raises(ValidationError, match="REDIS_URL"):
-            Settings(_env_file=None, **_REQUIRED)
+            Settings(_env_file=None, **REQUIRED_SETTINGS)
 
     def test_redis_url_rejected_when_present_but_empty(
         self, monkeypatch: pytest.MonkeyPatch
@@ -42,7 +33,7 @@ class TestRedisUrlRejected:
 
         monkeypatch.setenv("REDIS_URL", "")
         with pytest.raises(ValidationError, match="REDIS_URL"):
-            Settings(_env_file=None, **_REQUIRED)
+            Settings(_env_file=None, **REQUIRED_SETTINGS)
 
     def test_redis_url_rejected_from_kwargs(self):
         """REDIS_URL passed as a kwarg must raise a clear validation error."""
@@ -52,7 +43,7 @@ class TestRedisUrlRejected:
             Settings(
                 _env_file=None,
                 REDIS_URL="redis://localhost:6379/0",
-                **_REQUIRED,
+                **REQUIRED_SETTINGS,
             )
 
     def test_redis_url_rejected_from_dotenv_file(
@@ -96,7 +87,7 @@ class TestStructuredRedisSettings:
             REDIS_PORT=6380,
             REDIS_DB=3,
             REDIS_PASSWORD="s3cret",
-            **_REQUIRED,
+            **REQUIRED_SETTINGS,
         )
         assert s.REDIS_HOST == "redis.example.com"
         assert s.REDIS_PORT == 6380
@@ -111,7 +102,7 @@ class TestStructuredRedisSettings:
         s = Settings(
             _env_file=None,
             REDIS_PASSWORD="my_secret_pass",
-            **_REQUIRED,
+            **REQUIRED_SETTINGS,
         )
         assert isinstance(s.REDIS_PASSWORD, SecretStr)
         # repr must NOT contain the actual password
@@ -128,7 +119,7 @@ class TestStructuredRedisSettings:
         s = Settings(
             _env_file=None,
             REDIS_PASSWORD="test_pass",
-            **_REQUIRED,
+            **REQUIRED_SETTINGS,
         )
         assert s.REDIS_HOST == "localhost"
         assert s.REDIS_PORT == 6379
@@ -138,7 +129,7 @@ class TestStructuredRedisSettings:
         """Production environment must reject empty REDIS_PASSWORD."""
         from app.core.config import Settings
 
-        prod_required = {**_REQUIRED, "ENVIRONMENT": "production"}
+        prod_required = {**REQUIRED_SETTINGS, "ENVIRONMENT": "production"}
         with pytest.raises(ValidationError, match="REDIS_PASSWORD"):
             Settings(
                 _env_file=None,
@@ -150,7 +141,7 @@ class TestStructuredRedisSettings:
         """The rejected URL must not remain as a compatibility accessor."""
         from app.core.config import Settings
 
-        settings = Settings(_env_file=None, REDIS_PASSWORD="test_pass", **_REQUIRED)
+        settings = Settings(_env_file=None, REDIS_PASSWORD="test_pass", **REQUIRED_SETTINGS)
         assert not hasattr(settings, "REDIS_URL")
 
 

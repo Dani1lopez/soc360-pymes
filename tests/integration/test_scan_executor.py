@@ -14,7 +14,7 @@ from app.modules.scans.models import Scan
 from app.modules.scans.nmap.runner import NmapRunError, NmapRunResult
 from app.modules.scans.state import cancel_scan
 from app.modules.vulnerabilities.models import Vulnerability
-from tests.integration.test_scan_state_transitions import _seed_pending_scan
+from tests.helpers.seed import seed_pending_scan
 
 XML = (
     Path("tests/fixtures/nmap/normal.xml")
@@ -43,7 +43,7 @@ async def _declare_verified(db_session, scan) -> None:
 
 
 async def test_executor_skips_undispatched_scan(db_session, seed_data):
-    scan = await _seed_pending_scan(db_session, dispatched=False)
+    scan = await seed_pending_scan(db_session, dispatched=False)
     scan_id, tenant_id = scan.id, scan.tenant_id
     await db_session.commit()
     calls = []
@@ -71,7 +71,7 @@ async def test_executor_skips_undispatched_scan(db_session, seed_data):
 
 @pytest.mark.parametrize("mode", ["completed", "cancelled", "failed"])
 async def test_executor_persistence(db_session, seed_data, mode):
-    scan = await _seed_pending_scan(db_session)
+    scan = await seed_pending_scan(db_session)
     scan_id, tenant_id = scan.id, scan.tenant_id
     await _declare_verified(db_session, scan)
     # Commit the seed so executor rollback cannot remove it.

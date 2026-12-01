@@ -137,6 +137,76 @@ class TestGetCurrentUserTenantContext:
         assert exc_info.value.status_code == 401
         mock_set_ctx.assert_not_awaited()
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("revoked", "user_active", "tenant_active", "token_version", "detail"),
+        [
+            pytest.param(True, True, True, 0, "Token revocado", id="revoked-jti"),
+            pytest.param(
+                False,
+                False,
+                True,
+                0,
+                "Usuario no encontrado o inactivo",
+                id="inactive-user",
+            ),
+            pytest.param(
+                False,
+                True,
+                False,
+                0,
+                "Tenant inactivo o no encontrado",
+                id="inactive-tenant",
+            ),
+            pytest.param(
+                False, True, True, 1, "Token revocado", id="stale-credential-version"
+            ),
+        ],
+    )
+    async def test_rejected_credentials_return_401_without_tenant_context(
+        self,
+        valid_token_payload,
+        mock_db_and_row,
+        revoked,
+        user_active,
+        tenant_active,
+        token_version,
+        detail,
+    ):
+        """A revoked jti, an inactive user or tenant, or a stale credential_version → 401."""
+        mock_db, mock_user, mock_tenant = mock_db_and_row
+        mock_user.is_active = user_active
+        mock_tenant.is_active = tenant_active
+        payload = {**valid_token_payload, "credential_version": token_version}
+
+        with (
+            patch("app.dependencies.auth.decode_access_token", return_value=payload),
+            patch(
+                "app.dependencies.auth.check_redis_healthy",
+                AsyncMock(return_value=True),
+            ),
+            patch(
+                "app.dependencies.auth.is_token_revoked",
+                AsyncMock(return_value=revoked),
+            ),
+            patch(
+                "app.dependencies.auth.set_tenant_context", AsyncMock()
+            ) as mock_set_ctx,
+        ):
+            from app.dependencies import get_current_user
+
+            with pytest.raises(HTTPException) as exc_info:
+                await get_current_user(
+                    token="Bearer token",
+                    db=mock_db,
+                    redis=AsyncMock(),
+                )
+
+        assert exc_info.value.status_code == 401
+        assert exc_info.value.detail == detail
+        assert exc_info.value.headers == {"WWW-Authenticate": "Bearer"}
+        mock_set_ctx.assert_not_awaited()
+
 
 class TestGetEventBus:
     """Validate get_event_bus() dependency."""

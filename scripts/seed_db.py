@@ -7,6 +7,7 @@ import time
 import uuid
 from argparse import ArgumentParser
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,7 @@ from app.modules.users.models import User                        # noqa: E402
 # inside a process that has already imported the auth module — which is exactly
 # how it worked when the server imported it and failed when it did not.
 from app.modules.auth.models import RefreshToken  # noqa: E402, F401
+from scripts.demo_dataset import build_demo_dataset, insert_demo_dataset  # noqa: E402
 
 logger = get_logger(__name__)
 
@@ -278,6 +280,35 @@ async def seed_user(
         stats.record_error(label, str(exc))
 
 
+async def seed_demo_data(stats: SeedStats, dry_run: bool) -> None:
+    """History for the read-only demo: assets, scans and findings of the tenant."""
+    label = "Demo data (assets, scans, findings)"
+    dataset = build_demo_dataset(
+        tenant_id=SEED_TENANT_ID,
+        now=datetime.now(timezone.utc),
+        declared_by_user_id=SEED_ADMIN_ID,
+        approved_by_user_id=SEED_SUPERADMIN_ID,
+    )
+    if dry_run:
+        logger.info("seed.dry_run", entity=label)
+        stats.record_created(f"{label} (dry-run)")
+        return
+
+    try:
+        async with get_session_with_tenant(SEED_TENANT_ID, is_superadmin=False) as db:
+            created = await insert_demo_dataset(db, dataset)
+    except Exception as exc:
+        logger.error("seed.demo_data_error", error=str(exc))
+        stats.record_error(label, str(exc))
+        return
+
+    logger.info("seed.demo_data", created=created)
+    if created:
+        stats.record_created(f"{label}: {created} rows")
+    else:
+        stats.record_skipped(label)
+
+
 # ── Entry point ──────────────────────────────────────────────────────────────
 
 async def main(dry_run: bool = False) -> None:
@@ -297,6 +328,7 @@ async def main(dry_run: bool = False) -> None:
         await seed_user(superadmin_data, is_superadmin_context=True,  stats=stats, dry_run=dry_run)
         for user_data in tenant_users:
             await seed_user(user_data, is_superadmin_context=False, stats=stats, dry_run=dry_run)
+        await seed_demo_data(stats, dry_run)
 
     except Exception as exc:
         logger.error("seed.failed", error=str(exc))

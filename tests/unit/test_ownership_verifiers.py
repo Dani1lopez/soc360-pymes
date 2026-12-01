@@ -81,6 +81,38 @@ async def test_dns_txt_rejects_a_missing_token(records: list[str]) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "record",
+    [
+        pytest.param("soc360-verify=token-1234", id="prefixed-longer-token"),
+        pytest.param("token-1234", id="bare-longer-token"),
+        pytest.param("xtoken-123", id="token-inside-other-text"),
+    ],
+)
+async def test_dns_txt_rejects_a_record_that_only_contains_the_token(
+    record: str,
+) -> None:
+    async def lookup(name: str) -> list[str]:
+        return [record]
+
+    assert (
+        await verify_dns_txt("domain", "example.com", "token-123", lookup=lookup)
+        is False
+    )
+
+
+@pytest.mark.asyncio
+async def test_dns_txt_accepts_the_bare_token_shown_in_the_ui() -> None:
+    async def lookup(name: str) -> list[str]:
+        return ["token-123"]
+
+    assert (
+        await verify_dns_txt("domain", "example.com", "token-123", lookup=lookup)
+        is True
+    )
+
+
+@pytest.mark.asyncio
 async def test_dns_txt_treats_a_lookup_failure_as_unverified() -> None:
     async def lookup(name: str) -> list[str]:
         raise TimeoutError("no answer")
@@ -111,6 +143,38 @@ async def test_http_file_rejects_a_missing_token(body: str) -> None:
     assert (
         await verify_http_file("domain", "example.com", "token-123", fetch=fetch)
         is False
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("soc360-verify=token-1234\n", id="prefixed-longer-token"),
+        pytest.param("token-1234\n", id="bare-longer-token"),
+        pytest.param("see xtoken-123 here\n", id="token-inside-other-text"),
+    ],
+)
+async def test_http_file_rejects_a_body_that_only_contains_the_token(
+    body: str,
+) -> None:
+    async def fetch(url: str) -> str:
+        return body
+
+    assert (
+        await verify_http_file("domain", "example.com", "token-123", fetch=fetch)
+        is False
+    )
+
+
+@pytest.mark.asyncio
+async def test_http_file_accepts_the_bare_token_on_its_own_line() -> None:
+    async def fetch(url: str) -> str:
+        return "# soc360\r\ntoken-123\r\n"
+
+    assert (
+        await verify_http_file("domain", "example.com", "token-123", fetch=fetch)
+        is True
     )
 
 
@@ -216,7 +280,7 @@ async def test_the_https_challenge_keeps_the_tls_server_name() -> None:
 
 @pytest.mark.asyncio
 async def test_the_http_challenge_accepts_a_body_at_the_limit() -> None:
-    body = b"soc360-verify=token-123"
+    body = b"soc360-verify=token-123\n"
     body += b"x" * (MAX_CHALLENGE_BODY_BYTES - len(body))
 
     def handler(request: httpx.Request) -> httpx.Response:

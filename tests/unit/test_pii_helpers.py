@@ -21,6 +21,10 @@ class TestHashEmail:
         """The same email MUST always hash to the same value."""
         assert hash_email("user@example.com") == hash_email("user@example.com")
 
+    def test_hash_email_ignores_case_and_surrounding_spaces(self):
+        """Case and surrounding whitespace MUST NOT change the hash."""
+        assert hash_email(" User@Example.COM ") == hash_email("user@example.com")
+
     def test_hash_email_differs_per_email(self):
         """Different emails MUST hash to different values."""
         assert hash_email("user@example.com") != hash_email("other@example.com")

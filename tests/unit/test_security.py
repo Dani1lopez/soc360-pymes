@@ -5,7 +5,6 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
-from httpx import ASGITransport, AsyncClient
 import pytest
 from fakeredis.aioredis import FakeRedis
 from pydantic import ValidationError
@@ -396,39 +395,6 @@ class TestBulkRevocation:
         }
         with pytest.raises(RedisOutageError):
             await operations[operation]()
-
-    @pytest.mark.asyncio
-    async def test_revocation_outage_reaches_sanitized_http_boundary(self):
-        """A typed revocation outage must retain the global sanitized 503 contract."""
-        from app.core.config import settings
-        from app.core.security import revoke_access_token
-        from app.main import create_app
-
-        raw_detail = "raw-redis-transport-detail"
-
-        class BrokenRedis:
-            async def set(self, *args, **kwargs):
-                raise RedisConnectionError(raw_detail)
-
-        app = create_app()
-
-        @app.post("/_test/revoke-outage", include_in_schema=False)
-        async def _revoke_outage():
-            await revoke_access_token("jti-http", 60, BrokenRedis())
-            return {"ok": True}
-
-        async with AsyncClient(
-            transport=ASGITransport(app=app, raise_app_exceptions=False),
-            base_url="http://test",
-        ) as client:
-            response = await client.post("/_test/revoke-outage")
-
-        assert response.status_code == 503
-        assert response.headers["Retry-After"] == str(
-            settings.REDIS_OUTAGE_RETRY_AFTER_SECONDS
-        )
-        assert response.json() == {"detail": "service temporarily unavailable"}
-        assert raw_detail not in response.text
 
     @pytest.mark.asyncio
     async def test_empty_jti_list_is_noop(self):

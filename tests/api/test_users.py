@@ -18,6 +18,7 @@ from tests.conftest import (
 
 # GET /api/v1/users/me
 
+
 async def test_get_me_superadmin(client: AsyncClient, superadmin_headers, seed_data):
     resp = await client.get("/api/v1/users/me", headers=superadmin_headers)
     assert resp.status_code == 200
@@ -46,6 +47,7 @@ async def test_get_me_unauthenticated(client: AsyncClient):
 
 # POST /api/v1/users/
 
+
 async def test_create_user_admin_ok(client: AsyncClient, admin_a_headers, seed_data):
     resp = await client.post(
         "/api/v1/users/",
@@ -63,7 +65,9 @@ async def test_create_user_admin_ok(client: AsyncClient, admin_a_headers, seed_d
     assert resp.json()["tenant_id"] == TENANT_A_ID
 
 
-async def test_create_user_normal_without_tenant_id_rejected(client: AsyncClient, superadmin_headers, seed_data):
+async def test_create_user_normal_without_tenant_id_rejected(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.post(
         "/api/v1/users/",
         json={
@@ -79,7 +83,9 @@ async def test_create_user_normal_without_tenant_id_rejected(client: AsyncClient
 
 
 @pytest.mark.integration
-async def test_superadmin_can_create_any_role(client: AsyncClient, superadmin_headers, seed_data):
+async def test_superadmin_can_create_any_role(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     """Superadmin puede crear usuarios de cualquier rol."""
     for role in ["viewer", "analyst", "admin"]:
         resp = await client.post(
@@ -98,7 +104,9 @@ async def test_superadmin_can_create_any_role(client: AsyncClient, superadmin_he
 
 
 @pytest.mark.integration
-async def test_post_users_rejects_superadmin_role_at_schema_level(client: AsyncClient, superadmin_headers, seed_data):
+async def test_post_users_rejects_superadmin_role_at_schema_level(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     """POST /api/v1/users/ rechaza role='superadmin' en validación de schema (422)."""
     resp = await client.post(
         "/api/v1/users/",
@@ -116,7 +124,9 @@ async def test_post_users_rejects_superadmin_role_at_schema_level(client: AsyncC
 
 
 @pytest.mark.integration
-async def test_admin_can_create_viewer_analyst_but_not_admin(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_can_create_viewer_analyst_but_not_admin(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     """Admin puede crear viewer y analyst, pero no otro admin."""
     resp = await client.post(
         "/api/v1/users/",
@@ -159,7 +169,9 @@ async def test_admin_can_create_viewer_analyst_but_not_admin(client: AsyncClient
 
 
 @pytest.mark.integration
-async def test_admin_cannot_create_superadmin(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_cannot_create_superadmin(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     """Admin cannot create a superadmin through the public user endpoint."""
     resp = await client.post(
         "/api/v1/users/",
@@ -177,7 +189,9 @@ async def test_admin_cannot_create_superadmin(client: AsyncClient, admin_a_heade
 
 
 @pytest.mark.integration
-async def test_analyst_cannot_create_any_user(client: AsyncClient, analyst_a_headers, seed_data):
+async def test_analyst_cannot_create_any_user(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     """Analyst no puede crear usuarios de ningun tipo."""
     for role in ["viewer", "analyst", "admin"]:
         resp = await client.post(
@@ -195,7 +209,9 @@ async def test_analyst_cannot_create_any_user(client: AsyncClient, analyst_a_hea
 
 
 @pytest.mark.integration
-async def test_viewer_cannot_create_any_user(client: AsyncClient, viewer_a_headers, seed_data):
+async def test_viewer_cannot_create_any_user(
+    client: AsyncClient, viewer_a_headers, seed_data
+):
     """Viewer no puede crear usuarios de ningun tipo."""
     for role in ["viewer", "analyst", "admin"]:
         resp = await client.post(
@@ -213,7 +229,9 @@ async def test_viewer_cannot_create_any_user(client: AsyncClient, viewer_a_heade
 
 
 @pytest.mark.integration
-async def test_admin_cannot_create_ingestor(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_cannot_create_ingestor(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     """El rol ingestor eliminado es rechazado con 422."""
     resp = await client.post(
         "/api/v1/users/",
@@ -254,7 +272,9 @@ async def test_hierarchy_enforcement_complete(
     assert await _can_create_user(client, viewer_a_headers, "viewer") is False
 
 
-async def _can_create_user(client: AsyncClient, headers: dict[str, str], role: str) -> bool:
+async def _can_create_user(
+    client: AsyncClient, headers: dict[str, str], role: str
+) -> bool:
     unique_id = str(uuid4())[:8]
     resp = await client.post(
         "/api/v1/users/",
@@ -271,7 +291,9 @@ async def _can_create_user(client: AsyncClient, headers: dict[str, str], role: s
 
 
 @pytest.mark.integration
-async def test_role_hierarchy_edge_cases(client: AsyncClient, admin_a_headers, superadmin_headers, seed_data):
+async def test_role_hierarchy_edge_cases(
+    client: AsyncClient, admin_a_headers, superadmin_headers, seed_data
+):
     """Casos borde de la jerarquia de roles."""
     resp = await client.post(
         "/api/v1/users/",
@@ -288,7 +310,9 @@ async def test_role_hierarchy_edge_cases(client: AsyncClient, admin_a_headers, s
 
 
 @pytest.mark.integration
-async def test_cross_tenant_user_creation_prevention(client: AsyncClient, admin_a_headers, seed_data):
+async def test_cross_tenant_user_creation_prevention(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     """Prevencion completa de creacion cross-tenant."""
     resp = await client.post(
         "/api/v1/users/",
@@ -305,7 +329,9 @@ async def test_cross_tenant_user_creation_prevention(client: AsyncClient, admin_
 
 
 @pytest.mark.integration
-async def test_email_unique_globally_returns_409(client: AsyncClient, admin_a_headers, admin_b_headers, seed_data):
+async def test_email_unique_globally_returns_409(
+    client: AsyncClient, admin_a_headers, admin_b_headers, seed_data
+):
     """El email es único globalmente, no solo por tenant."""
     resp = await client.post(
         "/api/v1/users/",
@@ -344,12 +370,17 @@ async def test_email_unique_globally_returns_409(client: AsyncClient, admin_a_he
         },
         headers=admin_b_headers,
     )
-    assert resp.status_code == 409, "Email duplicado en otro tenant debería dar 409 (email es único global)"
+    assert (
+        resp.status_code == 409
+    ), "Email duplicado en otro tenant debería dar 409 (email es único global)"
 
 
 # GET /api/v1/users/
 
-async def test_list_users_analyst_forbidden(client: AsyncClient, analyst_a_headers, seed_data):
+
+async def test_list_users_analyst_forbidden(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     resp = await client.get("/api/v1/users/", headers=analyst_a_headers)
     assert resp.status_code == 403
 
@@ -367,18 +398,23 @@ async def test_list_users_unauthenticated(client: AsyncClient):
 
 # GET /api/v1/users/{user_id}
 
+
 async def test_get_user_self(client: AsyncClient, analyst_a_headers, seed_data):
     resp = await client.get(f"/api/v1/users/{ANALYST_A_ID}", headers=analyst_a_headers)
     assert resp.status_code == 200
     assert resp.json()["id"] == ANALYST_A_ID
 
 
-async def test_get_user_admin_sees_own_tenant(client: AsyncClient, admin_a_headers, seed_data):
+async def test_get_user_admin_sees_own_tenant(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.get(f"/api/v1/users/{ANALYST_A_ID}", headers=admin_a_headers)
     assert resp.status_code == 200
 
 
-async def test_get_user_superadmin_any_tenant(client: AsyncClient, superadmin_headers, seed_data):
+async def test_get_user_superadmin_any_tenant(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.get(f"/api/v1/users/{ADMIN_B_ID}", headers=superadmin_headers)
     assert resp.status_code == 200
 
@@ -391,7 +427,9 @@ async def test_get_user_not_found(client: AsyncClient, superadmin_headers, seed_
     assert resp.status_code == 404
 
 
-async def test_get_user_viewer_cannot_see_other_user(client: AsyncClient, viewer_a_headers, seed_data):
+async def test_get_user_viewer_cannot_see_other_user(
+    client: AsyncClient, viewer_a_headers, seed_data
+):
     resp = await client.get(f"/api/v1/users/{ANALYST_A_ID}", headers=viewer_a_headers)
     assert resp.status_code == 403
 
@@ -403,8 +441,11 @@ async def test_get_user_unauthenticated(client: AsyncClient):
 
 # PATCH /api/v1/users/{user_id}
 
+
 @pytest.mark.integration
-async def test_user_can_update_own_name(client: AsyncClient, analyst_a_headers, seed_data):
+async def test_user_can_update_own_name(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"full_name": "Analyst Actualizado"},
@@ -415,7 +456,9 @@ async def test_user_can_update_own_name(client: AsyncClient, analyst_a_headers, 
 
 
 @pytest.mark.integration
-async def test_user_can_update_own_email(client: AsyncClient, analyst_a_headers, seed_data):
+async def test_user_can_update_own_email(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"email": "analyst-nuevo@alpha.test"},
@@ -426,7 +469,9 @@ async def test_user_can_update_own_email(client: AsyncClient, analyst_a_headers,
 
 
 @pytest.mark.integration
-async def test_user_cannot_change_own_role(client: AsyncClient, analyst_a_headers, seed_data):
+async def test_user_cannot_change_own_role(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"role": "admin"},
@@ -436,7 +481,9 @@ async def test_user_cannot_change_own_role(client: AsyncClient, analyst_a_header
 
 
 @pytest.mark.integration
-async def test_user_cannot_deactivate_self(client: AsyncClient, analyst_a_headers, seed_data):
+async def test_user_cannot_deactivate_self(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"is_active": False},
@@ -445,7 +492,9 @@ async def test_user_cannot_deactivate_self(client: AsyncClient, analyst_a_header
     assert resp.status_code == 403
 
 
-async def test_patch_user_admin_updates_own_tenant_user(client: AsyncClient, admin_a_headers, seed_data):
+async def test_patch_user_admin_updates_own_tenant_user(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"full_name": "Analyst Actualizado"},
@@ -455,7 +504,9 @@ async def test_patch_user_admin_updates_own_tenant_user(client: AsyncClient, adm
 
 
 @pytest.mark.integration
-async def test_admin_cannot_promote_analyst_to_admin(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_cannot_promote_analyst_to_admin(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"role": "admin"},
@@ -465,17 +516,23 @@ async def test_admin_cannot_promote_analyst_to_admin(client: AsyncClient, admin_
 
 
 @pytest.mark.integration
-async def test_admin_can_promote_viewer_to_analyst(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_can_promote_viewer_to_analyst(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{VIEWER_A_ID}",
         json={"role": "analyst"},
         headers=admin_a_headers,
     )
-    assert resp.status_code == 200, f"Admin debe poder promover viewer→analyst, got {resp.status_code}: {resp.text}"
+    assert (
+        resp.status_code == 200
+    ), f"Admin debe poder promover viewer→analyst, got {resp.status_code}: {resp.text}"
     assert resp.json()["role"] == "analyst"
 
 
-async def test_patch_superadmin_cannot_self_deactivate(client: AsyncClient, superadmin_headers, seed_data):
+async def test_patch_superadmin_cannot_self_deactivate(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{SUPERADMIN_ID}",
         json={"is_active": False},
@@ -484,7 +541,9 @@ async def test_patch_superadmin_cannot_self_deactivate(client: AsyncClient, supe
     assert resp.status_code == 409
 
 
-async def test_patch_user_role_superadmin_rejected_by_schema(client: AsyncClient, superadmin_headers, seed_data):
+async def test_patch_user_role_superadmin_rejected_by_schema(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"role": "superadmin"},
@@ -534,7 +593,9 @@ async def test_admin_cannot_deactivate_another_admin_via_patch(
 
 
 @pytest.mark.integration
-async def test_admin_cannot_deactivate_superadmin_via_patch(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_cannot_deactivate_superadmin_via_patch(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{SUPERADMIN_ID}",
         json={"is_active": False},
@@ -547,7 +608,9 @@ async def test_admin_cannot_deactivate_superadmin_via_patch(client: AsyncClient,
 
 
 @pytest.mark.integration
-async def test_admin_can_deactivate_analyst_via_patch(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_can_deactivate_analyst_via_patch(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/users/{ANALYST_A_ID}",
         json={"is_active": False},
@@ -561,11 +624,15 @@ async def test_admin_can_deactivate_analyst_via_patch(client: AsyncClient, admin
 
 
 @pytest.mark.integration
-async def test_mass_assignment_rejected(client: AsyncClient, admin_a_headers, seed_data):
+async def test_mass_assignment_rejected(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     """Campos no permitidos en PATCH son ignorados (no se aplica mass assignment)."""
     resp = await client.get(f"/api/v1/users/{ANALYST_A_ID}", headers=admin_a_headers)
     assert resp.status_code == 200
-    assert resp.json()["is_superadmin"] is False, "Analyst no debería ser superadmin inicialmente"
+    assert (
+        resp.json()["is_superadmin"] is False
+    ), "Analyst no debería ser superadmin inicialmente"
 
     # El contrato que se comprueba es que el campo no se aplique.
     await client.patch(
@@ -576,21 +643,30 @@ async def test_mass_assignment_rejected(client: AsyncClient, admin_a_headers, se
 
     resp = await client.get(f"/api/v1/users/{ANALYST_A_ID}", headers=admin_a_headers)
     assert resp.status_code == 200
-    assert resp.json()["is_superadmin"] is False, "El campo is_superadmin no debería haberse aplicado"
+    assert (
+        resp.json()["is_superadmin"] is False
+    ), "El campo is_superadmin no debería haberse aplicado"
 
 
 # DELETE /api/v1/users/{user_id}
 
-async def test_deactivate_user_admin_ok(client: AsyncClient, admin_a_headers, seed_data):
+
+async def test_deactivate_user_admin_ok(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.delete(f"/api/v1/users/{VIEWER_A_ID}", headers=admin_a_headers)
     assert resp.status_code == 204
 
 
 @pytest.mark.integration
-async def test_user_self_deactivate_via_delete_forbidden(client: AsyncClient, admin_a_headers, seed_data):
+async def test_user_self_deactivate_via_delete_forbidden(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     # An analyst would get 403 from the role check before reaching the self-delete check.
     resp = await client.delete(f"/api/v1/users/{ADMIN_A_ID}", headers=admin_a_headers)
-    assert resp.status_code == 409, f"Self-delete debe devolver 409, got {resp.status_code}: {resp.text}"
+    assert (
+        resp.status_code == 409
+    ), f"Self-delete debe devolver 409, got {resp.status_code}: {resp.text}"
 
 
 async def test_deactivate_user_admin_cannot_deactivate_admin(
@@ -613,7 +689,9 @@ async def test_deactivate_user_admin_cannot_deactivate_admin(
     assert resp.status_code == 403
 
 
-async def test_deactivate_user_not_found(client: AsyncClient, admin_a_headers, seed_data):
+async def test_deactivate_user_not_found(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.delete(
         "/api/v1/users/00000000-0000-0000-0000-000000000000",
         headers=admin_a_headers,
@@ -621,20 +699,31 @@ async def test_deactivate_user_not_found(client: AsyncClient, admin_a_headers, s
     assert resp.status_code == 404
 
 
-async def test_deactivate_user_analyst_forbidden(client: AsyncClient, analyst_a_headers, seed_data):
-    resp = await client.delete(f"/api/v1/users/{VIEWER_A_ID}", headers=analyst_a_headers)
+async def test_deactivate_user_analyst_forbidden(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
+    resp = await client.delete(
+        f"/api/v1/users/{VIEWER_A_ID}", headers=analyst_a_headers
+    )
     assert resp.status_code == 403
 
 
-async def test_deactivate_user_superadmin_ok(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.delete(f"/api/v1/users/{VIEWER_A_ID}", headers=superadmin_headers)
+async def test_deactivate_user_superadmin_ok(
+    client: AsyncClient, superadmin_headers, seed_data
+):
+    resp = await client.delete(
+        f"/api/v1/users/{VIEWER_A_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 204
 
 
 # Cross-tenant access and user lifecycle
 
+
 @pytest.mark.integration
-async def test_admin_a_never_access_tenant_b_resources(client: AsyncClient, admin_a_headers, seed_data):
+async def test_admin_a_never_access_tenant_b_resources(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.get(f"/api/v1/users/{ADMIN_B_ID}", headers=admin_a_headers)
     assert resp.status_code == 403
 
@@ -653,7 +742,9 @@ async def test_admin_a_never_access_tenant_b_resources(client: AsyncClient, admi
 
 
 @pytest.mark.integration
-async def test_deactivated_user_cannot_login(client: AsyncClient, admin_a_headers, seed_data):
+async def test_deactivated_user_cannot_login(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     for user_id, email, password in (
         (VIEWER_A_ID, "viewer@alpha.test", "ViewerAlpha123!"),
         (ANALYST_A_ID, "analyst@alpha.test", "AnalystAlpha123!"),
@@ -669,7 +760,9 @@ async def test_deactivated_user_cannot_login(client: AsyncClient, admin_a_header
 
 
 @pytest.mark.integration
-async def test_deactivated_user_token_invalidated(client: AsyncClient, viewer_a_headers, admin_a_headers, seed_data):
+async def test_deactivated_user_token_invalidated(
+    client: AsyncClient, viewer_a_headers, admin_a_headers, seed_data
+):
     resp = await client.get("/api/v1/users/me", headers=viewer_a_headers)
     assert resp.status_code == 200
 
@@ -677,7 +770,9 @@ async def test_deactivated_user_token_invalidated(client: AsyncClient, viewer_a_
     assert resp.status_code == 204
 
     resp = await client.get("/api/v1/users/me", headers=viewer_a_headers)
-    assert resp.status_code == 401, "El token debería estar revocado después de desactivar al usuario"
+    assert (
+        resp.status_code == 401
+    ), "El token debería estar revocado después de desactivar al usuario"
 
 
 @pytest.mark.integration

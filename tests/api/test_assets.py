@@ -45,7 +45,11 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import AsyncSessionLocal, get_session_with_tenant, set_tenant_context
+from app.core.database import (
+    AsyncSessionLocal,
+    get_session_with_tenant,
+    set_tenant_context,
+)
 from app.dependencies import get_db, get_db_with_tenant
 from app.dependencies.auth import get_current_user
 from app.modules.assets.models import Asset
@@ -394,9 +398,7 @@ class TestRBACMatrix:
             _own_a_2,
             _own_b_2,
             cross_for_b_id,
-        ) = await _seed_rbac_assets(
-            db_session, TENANT_A_ID, TENANT_B_ID
-        )
+        ) = await _seed_rbac_assets(db_session, TENANT_A_ID, TENANT_B_ID)
 
         # Resolve the URL placeholder.
         url = extra["url"]
@@ -1024,7 +1026,6 @@ class TestPagination:
         ), f"422 message MUST mention 'limit'; got {resp.text}"
 
 
-
 # ---------------------------------------------------------------------------
 # D7c-2 — Text search (`q`) for the command palette
 # ---------------------------------------------------------------------------
@@ -1062,7 +1063,9 @@ class TestSearch:
     ) -> None:
         await set_tenant_context(db_session, None, True)
         for value in ["percent%sign.example", "plain-sign.example"]:
-            db_session.add(Asset(tenant_id=TENANT_A_ID, asset_type="domain", value=value))
+            db_session.add(
+                Asset(tenant_id=TENANT_A_ID, asset_type="domain", value=value)
+            )
         await db_session.flush()
         await db_session.commit()
 
@@ -1071,7 +1074,9 @@ class TestSearch:
         )
 
         assert resp.status_code == 200, resp.text
-        assert [item["value"] for item in resp.json()["items"]] == ["percent%sign.example"]
+        assert [item["value"] for item in resp.json()["items"]] == [
+            "percent%sign.example"
+        ]
 
     @pytest.mark.asyncio
     async def test_q_longer_than_100_characters_returns_422(
@@ -1114,6 +1119,7 @@ class TestSearch:
 
         assert blank.status_code == unfiltered.status_code == 200
         assert blank.json() == unfiltered.json()
+
 
 # ---------------------------------------------------------------------------
 # T11.7 — Events spy

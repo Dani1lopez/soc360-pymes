@@ -2,6 +2,7 @@
 
 PR4 #260: must accept 1..300 inclusive and reject 0, 301, non-integers.
 """
+
 from __future__ import annotations
 
 import pytest

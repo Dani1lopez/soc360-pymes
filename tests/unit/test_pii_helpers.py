@@ -1,4 +1,5 @@
 """Tests for app/core/pii.py — PII sanitization helpers."""
+
 from __future__ import annotations
 
 

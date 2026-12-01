@@ -9,6 +9,7 @@ Verifies that _acquire_session_cap_lock:
 6. Handles generic DBAPIError wrappers (asyncpg maps LockNotAvailableError
    through DBAPIError, not OperationalError).
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -376,4 +377,3 @@ class TestIsLockTimeoutErrorDetection:
         exc = _make_dbapi_error(fake_orig)
         with patch.dict("sys.modules", {"asyncpg": None}):
             assert _is_lock_timeout_error(exc) is False
-

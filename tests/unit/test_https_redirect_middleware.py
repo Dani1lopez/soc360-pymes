@@ -1,4 +1,5 @@
 """Tests for app/core/middleware.py — HTTPSRedirectMiddleware."""
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock
@@ -37,7 +38,9 @@ class TestHTTPSRedirectMiddleware:
         return HTTPSRedirectMiddleware(mock_app)
 
     @pytest.mark.asyncio
-    async def test_redirects_http_to_https_in_production(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_redirects_http_to_https_in_production(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """HTTP requests in production MUST receive 307 redirect to HTTPS."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "production")
 
@@ -64,7 +67,9 @@ class TestHTTPSRedirectMiddleware:
         assert headers["location"].startswith("https://")
 
     @pytest.mark.asyncio
-    async def test_no_redirect_when_https(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_no_redirect_when_https(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """Requests already using HTTPS MUST NOT be redirected."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "production")
 
@@ -88,7 +93,9 @@ class TestHTTPSRedirectMiddleware:
         assert start["status"] == 200
 
     @pytest.mark.asyncio
-    async def test_no_redirect_in_development(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_no_redirect_in_development(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """HTTP requests in development MUST NOT be redirected."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "development")
 
@@ -112,7 +119,9 @@ class TestHTTPSRedirectMiddleware:
         assert start["status"] == 200
 
     @pytest.mark.asyncio
-    async def test_respects_x_forwarded_proto_https(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_respects_x_forwarded_proto_https(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """Requests with X-Forwarded-Proto: https MUST NOT be redirected."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "production")
         monkeypatch.setattr(settings, "TRUSTED_PROXIES", ["10.0.0.1"])
@@ -141,7 +150,9 @@ class TestHTTPSRedirectMiddleware:
         assert start["status"] == 200
 
     @pytest.mark.asyncio
-    async def test_rejects_x_forwarded_proto_from_untrusted_client(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_rejects_x_forwarded_proto_from_untrusted_client(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         monkeypatch.setattr(settings, "ENVIRONMENT", "production")
         monkeypatch.setattr(settings, "TRUSTED_PROXIES", ["10.0.0.1"])
 

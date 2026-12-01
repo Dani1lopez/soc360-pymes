@@ -509,7 +509,14 @@ class TestLoginEnumerationResistance:
             exc1.value.detail == exc2.value.detail
         ), f"Every failure must return identical detail. Got: {exc1.value.detail}, {exc2.value.detail}"
         detail_lower = exc1.value.detail.lower()
-        for forbidden in ("no existe", "no encontrado", "locked", "bloqueada", "inactivo", "activo"):
+        for forbidden in (
+            "no existe",
+            "no encontrado",
+            "locked",
+            "bloqueada",
+            "inactivo",
+            "activo",
+        ):
             assert forbidden not in detail_lower
 
     # ------------------------------------------------------------------ #

@@ -5,6 +5,7 @@ These tests verify that:
 2. Provider instances are cached (singleton pattern) within a process
 3. Unknown provider names raise LLMResponseError with a safe (no key) message
 """
+
 from __future__ import annotations
 
 import pytest
@@ -140,7 +141,9 @@ class TestProviderSingletonCache:
 
         # Second call with SAME provider name → same object (cached)
         provider_a2 = get_llm_provider()
-        assert provider_a is provider_a2, "Same provider name must return the same cached instance"
+        assert (
+            provider_a is provider_a2
+        ), "Same provider name must return the same cached instance"
 
         # Third call: LLM_PROVIDER="anthropic" → different singleton slot
         monkeypatch.setattr("app.core.llm.settings.LLM_PROVIDER", "anthropic")
@@ -211,7 +214,10 @@ class TestOllamaProviderConfig:
 
         provider = _create_provider("ollama")
 
-        assert f"{provider._base_url}{provider.ENDPOINT}" == "http://localhost:11434/v1/chat/completions"
+        assert (
+            f"{provider._base_url}{provider.ENDPOINT}"
+            == "http://localhost:11434/v1/chat/completions"
+        )
 
     def test_ollama_provider_uses_ollama_model(self):
         """Ollama provider model is taken from settings.OLLAMA_MODEL."""
@@ -327,7 +333,9 @@ class TestEdgeCases:
         """URL ending with /v1/ is normalized to /v1 (no double slash)."""
         from app.core.llm import OpenAICompatProvider
 
-        result = OpenAICompatProvider._normalize_ollama_url("http://localhost:11434/v1/")
+        result = OpenAICompatProvider._normalize_ollama_url(
+            "http://localhost:11434/v1/"
+        )
         assert result == "http://localhost:11434/v1"
 
 

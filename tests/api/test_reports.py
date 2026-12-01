@@ -93,9 +93,9 @@ class TestHappyPath:
             headers=admin_a_headers,
             json=_report_payload(TENANT_A_ID, asset_id),
         )
-        assert resp.status_code == 201, (
-            f"expected 201, got {resp.status_code}: {resp.text}"
-        )
+        assert (
+            resp.status_code == 201
+        ), f"expected 201, got {resp.status_code}: {resp.text}"
         body = resp.json()
         assert body["status"] == "pending"
         assert body["generated_at"] is None
@@ -411,9 +411,7 @@ class TestReportDownload:
         db_session: AsyncSession,
     ) -> None:
         asset_id = await _seed_asset(db_session, "198.51.100.22")
-        report = await _seed_report(
-            db_session, asset_id=asset_id, name="iso-download"
-        )
+        report = await _seed_report(db_session, asset_id=asset_id, name="iso-download")
 
         resp = await tenant_client.get(
             f"/api/v1/reports/{report.id}/download",

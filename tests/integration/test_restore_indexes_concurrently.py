@@ -447,8 +447,7 @@ def test_scn_3_4_auto_recovery_drops_invalid_index_and_rebuilds() -> None:
         # indisvalid=false through the same UPDATE pg_index trick SCN-3.2
         # uses to mark the catalog row invalid.
         _sync_execute(
-            f"CREATE INDEX {target} ON public.users "
-            "(lower((email)::text))"
+            f"CREATE INDEX {target} ON public.users " "(lower((email)::text))"
         )
         _set_index_validity(target, False)
 

@@ -1,4 +1,5 @@
 """Tests for app/core/middleware.py — SecurityHeadersMiddleware."""
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock
@@ -91,7 +92,9 @@ class TestSecurityHeadersMiddleware:
         assert headers["content-security-policy"] == "default-src 'self'"
 
     @pytest.mark.asyncio
-    async def test_injects_hsts_in_production(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_injects_hsts_in_production(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """Response MUST include Strict-Transport-Security when ENVIRONMENT=production."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "production")
 
@@ -111,7 +114,9 @@ class TestSecurityHeadersMiddleware:
         assert "strict-transport-security" in headers
 
     @pytest.mark.asyncio
-    async def test_no_hsts_in_development(self, middleware, monkeypatch: pytest.MonkeyPatch):
+    async def test_no_hsts_in_development(
+        self, middleware, monkeypatch: pytest.MonkeyPatch
+    ):
         """Response MUST NOT include Strict-Transport-Security when ENVIRONMENT=development."""
         monkeypatch.setattr(settings, "ENVIRONMENT", "development")
 

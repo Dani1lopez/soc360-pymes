@@ -39,13 +39,16 @@ async def _count_active(db: AsyncSession, user_id: UUID) -> int:
     # users subquery, so a session without tenant/superadmin context sees zero
     # rows regardless of what was actually persisted.
     await db.execute(text("SET LOCAL app.is_superadmin = 'true'"))
-    return await db.scalar(
-        select(func.count())
-        .select_from(RefreshToken)
-        .where(RefreshToken.user_id == user_id)
-        .where(RefreshToken.revoked_at.is_(None))
-        .where(RefreshToken.expires_at > datetime.now(timezone.utc))
-    ) or 0
+    return (
+        await db.scalar(
+            select(func.count())
+            .select_from(RefreshToken)
+            .where(RefreshToken.user_id == user_id)
+            .where(RefreshToken.revoked_at.is_(None))
+            .where(RefreshToken.expires_at > datetime.now(timezone.utc))
+        )
+        or 0
+    )
 
 
 async def _ensure_user_exists(db: AsyncSession) -> None:
@@ -63,18 +66,31 @@ async def _ensure_user_exists(db: AsyncSession) -> None:
         return
 
     await db.execute(
-        pg_insert(Tenant).values(
-            id=UUID(TENANT_A_ID), name="Empresa Alpha", slug="empresa-alpha",
-            plan="starter", is_active=True, max_assets=50,
-        ).on_conflict_do_nothing(index_elements=["id"])
+        pg_insert(Tenant)
+        .values(
+            id=UUID(TENANT_A_ID),
+            name="Empresa Alpha",
+            slug="empresa-alpha",
+            plan="starter",
+            is_active=True,
+            max_assets=50,
+        )
+        .on_conflict_do_nothing(index_elements=["id"])
     )
     await db.flush()
     await db.execute(
-        pg_insert(User).values(
-            id=UUID(ADMIN_A_ID), tenant_id=UUID(TENANT_A_ID),
-            email=ADMIN_A_EMAIL, hashed_password=hash_password(ADMIN_A_PASSWORD),
-            full_name="Admin Alpha", role="admin", is_active=True, is_superadmin=False,
-        ).on_conflict_do_nothing(index_elements=["id"])
+        pg_insert(User)
+        .values(
+            id=UUID(ADMIN_A_ID),
+            tenant_id=UUID(TENANT_A_ID),
+            email=ADMIN_A_EMAIL,
+            hashed_password=hash_password(ADMIN_A_PASSWORD),
+            full_name="Admin Alpha",
+            role="admin",
+            is_active=True,
+            is_superadmin=False,
+        )
+        .on_conflict_do_nothing(index_elements=["id"])
     )
     await db.flush()
 
@@ -89,18 +105,18 @@ async def _cleanup_user_tokens(db: AsyncSession, user_id: UUID) -> None:
     await db.flush()
 
 
-async def _seed_active_tokens(
-    db: AsyncSession, user_id: UUID, count: int
-) -> list[str]:
+async def _seed_active_tokens(db: AsyncSession, user_id: UUID, count: int) -> list[str]:
     """Insert `count` active refresh tokens and return raw token strings."""
     tokens: list[str] = []
     for i in range(count):
         raw = f"seed_{user_id}_{i}_{datetime.now(timezone.utc).isoformat()}"
-        db.add(RefreshToken(
-            user_id=user_id,
-            token_hash=_hash_token(raw),
-            expires_at=datetime.now(timezone.utc) + timedelta(days=7),
-        ))
+        db.add(
+            RefreshToken(
+                user_id=user_id,
+                token_hash=_hash_token(raw),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+            )
+        )
         tokens.append(raw)
     await db.flush()
     return tokens
@@ -176,9 +192,9 @@ async def test_session_cap_burst_from_zero_active(isolated_db_session):
     check = isolated_db_session()
     async with check.begin():
         final_count = await _count_active(check, user_id)
-    assert final_count == MAX_ACTIVE_SESSIONS, (
-        f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"
-    )
+    assert (
+        final_count == MAX_ACTIVE_SESSIONS
+    ), f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"
 
 
 @pytest.mark.asyncio
@@ -207,9 +223,9 @@ async def test_session_cap_burst_from_four_active(isolated_db_session):
     check = isolated_db_session()
     async with check.begin():
         final_count = await _count_active(check, user_id)
-    assert final_count == MAX_ACTIVE_SESSIONS, (
-        f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"
-    )
+    assert (
+        final_count == MAX_ACTIVE_SESSIONS
+    ), f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"
 
 
 @pytest.mark.asyncio
@@ -238,6 +254,6 @@ async def test_session_cap_burst_from_five_active(isolated_db_session):
     check = isolated_db_session()
     async with check.begin():
         final_count = await _count_active(check, user_id)
-    assert final_count == MAX_ACTIVE_SESSIONS, (
-        f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"
-    )
+    assert (
+        final_count == MAX_ACTIVE_SESSIONS
+    ), f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"

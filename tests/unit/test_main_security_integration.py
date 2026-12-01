@@ -1,4 +1,5 @@
 """Tests for app/main.py — security integration guards."""
+
 from __future__ import annotations
 
 import pytest
@@ -39,5 +40,3 @@ class TestMainSecurityIntegration:
         monkeypatch.setattr(settings, "ENVIRONMENT", "development")
         app = create_app()
         assert app.openapi_url == "/api/openapi.json"
-
-

@@ -255,9 +255,7 @@ class TestRateLimiterIntegration:
         assert second.retry_after <= first.retry_after
         assert second.retry_after <= settings.RATE_LIMIT_IP_THROTTLE_SECONDS
 
-    async def test_per_account_lockout_escalation_unchanged(
-        self, limiter: RateLimiter
-    ):
+    async def test_per_account_lockout_escalation_unchanged(self, limiter: RateLimiter):
         """The canonical per-account lockout still escalates as before."""
         for i in range(6):
             await limiter.record_failure(f"10.0.1.{i}", "victim@test.com")

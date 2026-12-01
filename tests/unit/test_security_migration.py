@@ -5,6 +5,7 @@ password hashing/verification. After migrating python-jose → PyJWT and
 passlib → direct bcrypt, these tests MUST still pass — they assert the
 externally observable contract, not the internal library used.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -27,6 +28,7 @@ from app.core.config import settings
 # ---------------------------------------------------------------------------
 # JWT approval tests (contract: HS256 tokens, same claims, same errors)
 # ---------------------------------------------------------------------------
+
 
 class TestJWTApproval:
     """Capture the current JWT contract before migrating python-jose → PyJWT."""
@@ -112,6 +114,7 @@ class TestJWTApproval:
 
         # exp should be roughly ~3600 seconds from now
         import time as _time
+
         now_ts = int(_time.time())
         assert payload["exp"] - now_ts > 3500  # at least ~58 min
         assert payload["exp"] - now_ts < 3700  # at most ~62 min
@@ -204,7 +207,9 @@ class TestJWTApproval:
         )
         payload = decode_access_token(token)
         payload.pop("typ")
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+        forged = jwt.encode(
+            payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+        )
 
         with pytest.raises(InvalidTokenError):
             decode_access_token(forged)
@@ -218,7 +223,9 @@ class TestJWTApproval:
         )
         payload = decode_access_token(token)
         payload["typ"] = "refresh"
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+        forged = jwt.encode(
+            payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+        )
 
         with pytest.raises(InvalidTokenError):
             decode_access_token(forged)
@@ -232,7 +239,9 @@ class TestJWTApproval:
         )
         payload = decode_access_token(token)
         payload.pop("aud")
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+        forged = jwt.encode(
+            payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+        )
 
         with pytest.raises(InvalidTokenError):
             decode_access_token(forged)
@@ -246,7 +255,9 @@ class TestJWTApproval:
         )
         payload = decode_access_token(token)
         payload["aud"] = "other-service"
-        forged = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+        forged = jwt.encode(
+            payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+        )
 
         with pytest.raises(InvalidTokenError):
             decode_access_token(forged)
@@ -255,6 +266,7 @@ class TestJWTApproval:
 # ---------------------------------------------------------------------------
 # Password hashing approval tests (contract: bcrypt, 72-byte limit)
 # ---------------------------------------------------------------------------
+
 
 class TestPasswordHashingApproval:
     """Capture the current password hashing contract before migrating passlib → direct bcrypt."""
@@ -302,6 +314,7 @@ class TestPasswordHashingApproval:
 # ---------------------------------------------------------------------------
 # Validation boundary defense
 # ---------------------------------------------------------------------------
+
 
 class TestPasswordLengthValidationApproval:
     """Service-level validation must still work post-migration."""

@@ -9,6 +9,7 @@ for new messages, eliminating the busy-poll entirely.  Pending (unacked)
 messages from a previous crash are still recovered by calling
 ``read_pending()`` before the blocking read on each iteration.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -20,6 +21,7 @@ import pytest
 # ---------------------------------------------------------------------------
 # read_new() — blocking XREADGROUP
 # ---------------------------------------------------------------------------
+
 
 class TestReadNewUsesBlockingXreadgroup:
     """Verify read_new() passes block=5000 to xreadgroup()."""
@@ -44,9 +46,9 @@ class TestReadNewUsesBlockingXreadgroup:
 
         mock_redis.xreadgroup.assert_awaited_once()
         call_kwargs = mock_redis.xreadgroup.call_args.kwargs
-        assert call_kwargs.get("block") == 5000, (
-            f"xreadgroup must be called with block=5000, got {call_kwargs.get('block')}"
-        )
+        assert (
+            call_kwargs.get("block") == 5000
+        ), f"xreadgroup must be called with block=5000, got {call_kwargs.get('block')}"
 
     @pytest.mark.asyncio
     async def test_read_new_uses_greater_than_id_for_new_messages(self):
@@ -70,9 +72,9 @@ class TestReadNewUsesBlockingXreadgroup:
         # Third positional arg is the streams dict
         streams_dict = call_args.args[2]
         stream_key = f"events:{consumer.event_type}"
-        assert streams_dict[stream_key] == ">", (
-            f"read_new must use '>' for new messages, got {streams_dict[stream_key]}"
-        )
+        assert (
+            streams_dict[stream_key] == ">"
+        ), f"read_new must use '>' for new messages, got {streams_dict[stream_key]}"
 
     @pytest.mark.asyncio
     async def test_read_new_returns_empty_list_when_no_messages(self):
@@ -101,12 +103,17 @@ class TestReadNewUsesBlockingXreadgroup:
         mock_redis = AsyncMock()
         mock_redis.xgroup_create = AsyncMock()
         # Simulate xreadgroup returning one stream with two messages
-        mock_redis.xreadgroup = AsyncMock(return_value=[
-            (b"events:auth.login", [
-                (b"100-0", {b"user_id": b"u1", b"email_hash": b"a" * 32}),
-                (b"101-0", {b"user_id": b"u2", b"email_hash": b"b" * 32}),
-            ]),
-        ])
+        mock_redis.xreadgroup = AsyncMock(
+            return_value=[
+                (
+                    b"events:auth.login",
+                    [
+                        (b"100-0", {b"user_id": b"u1", b"email_hash": b"a" * 32}),
+                        (b"101-0", {b"user_id": b"u2", b"email_hash": b"b" * 32}),
+                    ],
+                ),
+            ]
+        )
 
         consumer = EventConsumer(
             redis_client=mock_redis,
@@ -147,6 +154,7 @@ class TestReadNewUsesBlockingXreadgroup:
 # ---------------------------------------------------------------------------
 # _consumer_loop — runtime behaviour (no source inspection)
 # ---------------------------------------------------------------------------
+
 
 class TestConsumerLoopRuntimeBehavior:
     """Runtime tests for _consumer_loop — no inspect.getsource().
@@ -239,9 +247,9 @@ class TestConsumerLoopRuntimeBehavior:
         # On iteration 1, pending was non-empty, so read_new should NOT
         # have been called.  On iteration 2, pending raised CancelledError
         # before read_new.  So read_new should have 0 calls.
-        assert mock_consumer.read_new.await_count == 0, (
-            "read_new must NOT be called when pending messages exist"
-        )
+        assert (
+            mock_consumer.read_new.await_count == 0
+        ), "read_new must NOT be called when pending messages exist"
 
         # The pending message must have been acked.
         mock_consumer.ack.assert_awaited()
@@ -290,14 +298,15 @@ class TestConsumerLoopRuntimeBehavior:
                 )
 
         # No sleep(1) call must appear — the old busy-poll is gone.
-        assert not any(d == 1.0 for d in sleep_calls), (
-            f"asyncio.sleep(1) busy-poll detected in calls: {sleep_calls}"
-        )
+        assert not any(
+            d == 1.0 for d in sleep_calls
+        ), f"asyncio.sleep(1) busy-poll detected in calls: {sleep_calls}"
 
 
 # ---------------------------------------------------------------------------
 # _consumer_loop — cancellation
 # ---------------------------------------------------------------------------
+
 
 class TestConsumerLoopCancellation:
     """Verify _consumer_loop properly handles asyncio.CancelledError."""
@@ -359,6 +368,7 @@ class TestConsumerLoopCancellation:
 # _consumer_loop — error backoff (non-cancellation)
 # ---------------------------------------------------------------------------
 
+
 class TestConsumerLoopErrorBackoff:
     """Verify _consumer_loop backs off on unexpected errors instead of busy-looping."""
 
@@ -406,8 +416,10 @@ class TestConsumerLoopErrorBackoff:
                 )
 
         # At least one backoff sleep must have occurred.
-        assert len(sleep_durations) >= 1, "Expected at least one backoff sleep after errors"
+        assert (
+            len(sleep_durations) >= 1
+        ), "Expected at least one backoff sleep after errors"
         # The backoff must match the configured constant.
-        assert all(d == _ERROR_BACKOFF_SECONDS for d in sleep_durations), (
-            f"Expected backoff of {_ERROR_BACKOFF_SECONDS}s, got {sleep_durations}"
-        )
+        assert all(
+            d == _ERROR_BACKOFF_SECONDS for d in sleep_durations
+        ), f"Expected backoff of {_ERROR_BACKOFF_SECONDS}s, got {sleep_durations}"

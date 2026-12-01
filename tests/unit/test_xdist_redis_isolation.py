@@ -26,6 +26,7 @@ Mapping rules (bounded to Redis's default 16 logical databases):
   Toxiproxy. Indices that cannot map into 1..13 without colliding with
   those reservations are rejected instead of silently colliding.
 """
+
 from __future__ import annotations
 
 import os
@@ -159,6 +160,7 @@ class TestToxiproxySerialOnlyGuard:
                 coro.send(None)
         finally:
             coro.close()
+
 
 # ---------------------------------------------------------------------------
 # tenant_client event-bus singleton race (fixture-resolution-order hazard)
@@ -334,7 +336,9 @@ class TestTenantClientEventBusRace:
         from app.event_bus import EventBus
         from tests.conftest import _rebind_event_bus_if_stale
 
-        test_redis = RealAsyncRedis(host="localhost", port=6379, db=14, password="secret")
+        test_redis = RealAsyncRedis(
+            host="localhost", port=6379, db=14, password="secret"
+        )
         same_target_no_auth = RealAsyncRedis(host="localhost", port=6379, db=14)
         stale_bus = self._make_fake_event_bus(same_target_no_auth)
 

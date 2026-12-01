@@ -1,4 +1,5 @@
 """Tests for app/core/config.py — SECRET_KEY strength validation (issue #250)."""
+
 from __future__ import annotations
 
 import pytest

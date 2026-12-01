@@ -3,15 +3,29 @@ from __future__ import annotations
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import ADMIN_A_ID, ADMIN_B_ID, SUPERADMIN_ID, TENANT_A_ID, TENANT_B_ID
+from tests.conftest import (
+    ADMIN_A_ID,
+    ADMIN_B_ID,
+    SUPERADMIN_ID,
+    TENANT_A_ID,
+    TENANT_B_ID,
+)
 
 
 # POST /api/v1/tenants/
 
-async def test_create_tenant_superadmin_ok(client: AsyncClient, superadmin_headers, seed_data):
+
+async def test_create_tenant_superadmin_ok(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.post(
         "/api/v1/tenants/",
-        json={"name": "Nueva Empresa", "slug": "nueva-empresa", "plan": "pro", "max_assets": 25},
+        json={
+            "name": "Nueva Empresa",
+            "slug": "nueva-empresa",
+            "plan": "pro",
+            "max_assets": 25,
+        },
         headers=superadmin_headers,
     )
     assert resp.status_code == 201
@@ -21,16 +35,25 @@ async def test_create_tenant_superadmin_ok(client: AsyncClient, superadmin_heade
     assert data["is_active"] is True
 
 
-async def test_create_tenant_forbidden_for_admin(client: AsyncClient, admin_a_headers, seed_data):
+async def test_create_tenant_forbidden_for_admin(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.post(
         "/api/v1/tenants/",
-        json={"name": "Intento", "slug": "intento-admin", "plan": "free", "max_assets": 5},
+        json={
+            "name": "Intento",
+            "slug": "intento-admin",
+            "plan": "free",
+            "max_assets": 5,
+        },
         headers=admin_a_headers,
     )
     assert resp.status_code == 403
 
 
-async def test_create_tenant_forbidden_for_analyst(client: AsyncClient, analyst_a_headers, seed_data):
+async def test_create_tenant_forbidden_for_analyst(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     resp = await client.post(
         "/api/v1/tenants/",
         json={"name": "Intento", "slug": "intento-analyst"},
@@ -40,11 +63,15 @@ async def test_create_tenant_forbidden_for_analyst(client: AsyncClient, analyst_
 
 
 async def test_create_tenant_unauthenticated(client: AsyncClient):
-    resp = await client.post("/api/v1/tenants/", json={"name": "Sin auth", "slug": "sin-auth"})
+    resp = await client.post(
+        "/api/v1/tenants/", json={"name": "Sin auth", "slug": "sin-auth"}
+    )
     assert resp.status_code == 401
 
 
-async def test_create_tenant_duplicate_slug(client: AsyncClient, superadmin_headers, seed_data):
+async def test_create_tenant_duplicate_slug(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.post(
         "/api/v1/tenants/",
         json={"name": "Otra Alpha", "slug": "empresa-alpha"},
@@ -53,7 +80,9 @@ async def test_create_tenant_duplicate_slug(client: AsyncClient, superadmin_head
     assert resp.status_code == 409
 
 
-async def test_create_tenant_max_assets_zero(client: AsyncClient, superadmin_headers, seed_data):
+async def test_create_tenant_max_assets_zero(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.post(
         "/api/v1/tenants/",
         json={"name": "Empresa", "slug": "empresa-cero", "max_assets": 0},
@@ -64,8 +93,11 @@ async def test_create_tenant_max_assets_zero(client: AsyncClient, superadmin_hea
 
 # GET /api/v1/tenants/
 
+
 @pytest.mark.integration
-async def test_superadmin_sees_all_tenants(client: AsyncClient, superadmin_headers, seed_data):
+async def test_superadmin_sees_all_tenants(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.get("/api/v1/tenants/", headers=superadmin_headers)
     assert resp.status_code == 200
     slugs = [t["slug"] for t in resp.json()]
@@ -73,12 +105,16 @@ async def test_superadmin_sees_all_tenants(client: AsyncClient, superadmin_heade
     assert "empresa-beta" in slugs
 
 
-async def test_list_tenants_forbidden_for_admin(client: AsyncClient, admin_a_headers, seed_data):
+async def test_list_tenants_forbidden_for_admin(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.get("/api/v1/tenants/", headers=admin_a_headers)
     assert resp.status_code == 403
 
 
-async def test_list_tenants_forbidden_for_viewer(client: AsyncClient, viewer_a_headers, seed_data):
+async def test_list_tenants_forbidden_for_viewer(
+    client: AsyncClient, viewer_a_headers, seed_data
+):
     resp = await client.get("/api/v1/tenants/", headers=viewer_a_headers)
     assert resp.status_code == 403
 
@@ -88,17 +124,27 @@ async def test_list_tenants_unauthenticated(client: AsyncClient):
     assert resp.status_code == 401
 
 
-async def test_list_tenants_pagination_offset(client: AsyncClient, superadmin_headers, seed_data):
-    resp1 = await client.get("/api/v1/tenants/?offset=0&limit=1", headers=superadmin_headers)
-    resp2 = await client.get("/api/v1/tenants/?offset=1&limit=1", headers=superadmin_headers)
+async def test_list_tenants_pagination_offset(
+    client: AsyncClient, superadmin_headers, seed_data
+):
+    resp1 = await client.get(
+        "/api/v1/tenants/?offset=0&limit=1", headers=superadmin_headers
+    )
+    resp2 = await client.get(
+        "/api/v1/tenants/?offset=1&limit=1", headers=superadmin_headers
+    )
     assert resp1.status_code == 200
     assert resp2.status_code == 200
     assert len(resp1.json()) == len(resp2.json()) == 1
     assert resp1.json()[0]["id"] != resp2.json()[0]["id"]
 
 
-async def test_list_tenants_include_inactive(client: AsyncClient, superadmin_headers, seed_data):
-    del_resp = await client.delete(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
+async def test_list_tenants_include_inactive(
+    client: AsyncClient, superadmin_headers, seed_data
+):
+    del_resp = await client.delete(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
     assert del_resp.status_code == 204
 
     resp_active = await client.get(
@@ -118,35 +164,51 @@ async def test_list_tenants_include_inactive(client: AsyncClient, superadmin_hea
 
 # GET /api/v1/tenants/{tenant_id}
 
+
 @pytest.mark.integration
-async def test_superadmin_can_access_any_tenant_details(client: AsyncClient, superadmin_headers, seed_data):
-    resp_a = await client.get(f"/api/v1/tenants/{TENANT_A_ID}", headers=superadmin_headers)
-    resp_b = await client.get(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
+async def test_superadmin_can_access_any_tenant_details(
+    client: AsyncClient, superadmin_headers, seed_data
+):
+    resp_a = await client.get(
+        f"/api/v1/tenants/{TENANT_A_ID}", headers=superadmin_headers
+    )
+    resp_b = await client.get(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
     assert resp_a.status_code == 200
     assert resp_b.status_code == 200
     assert resp_a.json()["id"] == TENANT_A_ID
     assert resp_b.json()["id"] == TENANT_B_ID
 
 
-async def test_get_tenant_admin_own_tenant(client: AsyncClient, admin_a_headers, seed_data):
+async def test_get_tenant_admin_own_tenant(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.get(f"/api/v1/tenants/{TENANT_A_ID}", headers=admin_a_headers)
     assert resp.status_code == 200
 
 
-async def test_get_tenant_analyst_own_tenant(client: AsyncClient, analyst_a_headers, seed_data):
+async def test_get_tenant_analyst_own_tenant(
+    client: AsyncClient, analyst_a_headers, seed_data
+):
     resp = await client.get(f"/api/v1/tenants/{TENANT_A_ID}", headers=analyst_a_headers)
     assert resp.status_code == 200
 
 
 @pytest.mark.integration
-async def test_rls_admin_a_cannot_access_tenant_b_details(client: AsyncClient, admin_a_headers, seed_data):
+async def test_rls_admin_a_cannot_access_tenant_b_details(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.get(f"/api/v1/tenants/{TENANT_B_ID}", headers=admin_a_headers)
-    assert resp.status_code == 403, "Cross-tenant tenant access MUST return 403 (unified contract, RK-6)."
+    assert (
+        resp.status_code == 403
+    ), "Cross-tenant tenant access MUST return 403 (unified contract, RK-6)."
 
 
 async def test_get_tenant_not_found(client: AsyncClient, superadmin_headers, seed_data):
     resp = await client.get(
-        "/api/v1/tenants/00000000-0000-0000-0000-000000000000", headers=superadmin_headers
+        "/api/v1/tenants/00000000-0000-0000-0000-000000000000",
+        headers=superadmin_headers,
     )
     assert resp.status_code == 404
 
@@ -158,7 +220,10 @@ async def test_get_tenant_unauthenticated(client: AsyncClient):
 
 # PATCH /api/v1/tenants/{tenant_id}
 
-async def test_update_tenant_superadmin_ok(client: AsyncClient, superadmin_headers, seed_data):
+
+async def test_update_tenant_superadmin_ok(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.patch(
         f"/api/v1/tenants/{TENANT_A_ID}",
         json={"plan": "enterprise", "max_assets": 500},
@@ -169,14 +234,20 @@ async def test_update_tenant_superadmin_ok(client: AsyncClient, superadmin_heade
     assert resp.json()["max_assets"] == 500
 
 
-async def test_update_tenant_forbidden_for_admin(client: AsyncClient, admin_a_headers, seed_data):
+async def test_update_tenant_forbidden_for_admin(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.patch(
-        f"/api/v1/tenants/{TENANT_A_ID}", json={"plan": "enterprise"}, headers=admin_a_headers
+        f"/api/v1/tenants/{TENANT_A_ID}",
+        json={"plan": "enterprise"},
+        headers=admin_a_headers,
     )
     assert resp.status_code == 403
 
 
-async def test_update_tenant_not_found(client: AsyncClient, superadmin_headers, seed_data):
+async def test_update_tenant_not_found(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.patch(
         "/api/v1/tenants/00000000-0000-0000-0000-000000000000",
         json={"plan": "pro"},
@@ -186,14 +257,20 @@ async def test_update_tenant_not_found(client: AsyncClient, superadmin_headers, 
 
 
 @pytest.mark.integration
-async def test_update_plan_updates_max_assets(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.get(f"/api/v1/tenants/{TENANT_A_ID}", headers=superadmin_headers)
+async def test_update_plan_updates_max_assets(
+    client: AsyncClient, superadmin_headers, seed_data
+):
+    resp = await client.get(
+        f"/api/v1/tenants/{TENANT_A_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 200
     assert resp.json()["plan"] == "starter"
     assert resp.json()["max_assets"] == 50
 
     resp = await client.patch(
-        f"/api/v1/tenants/{TENANT_A_ID}", json={"plan": "enterprise"}, headers=superadmin_headers
+        f"/api/v1/tenants/{TENANT_A_ID}",
+        json={"plan": "enterprise"},
+        headers=superadmin_headers,
     )
     assert resp.status_code == 200
     assert resp.json()["plan"] == "enterprise"
@@ -201,9 +278,13 @@ async def test_update_plan_updates_max_assets(client: AsyncClient, superadmin_he
 
 
 @pytest.mark.integration
-async def test_update_plan_free_sets_max_assets_10(client: AsyncClient, superadmin_headers, seed_data):
+async def test_update_plan_free_sets_max_assets_10(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.patch(
-        f"/api/v1/tenants/{TENANT_A_ID}", json={"plan": "free"}, headers=superadmin_headers
+        f"/api/v1/tenants/{TENANT_A_ID}",
+        json={"plan": "free"},
+        headers=superadmin_headers,
     )
     assert resp.status_code == 200
     assert resp.json()["plan"] == "free"
@@ -211,9 +292,13 @@ async def test_update_plan_free_sets_max_assets_10(client: AsyncClient, superadm
 
 
 @pytest.mark.integration
-async def test_update_plan_pro_sets_max_assets_100(client: AsyncClient, superadmin_headers, seed_data):
+async def test_update_plan_pro_sets_max_assets_100(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.patch(
-        f"/api/v1/tenants/{TENANT_A_ID}", json={"plan": "pro"}, headers=superadmin_headers
+        f"/api/v1/tenants/{TENANT_A_ID}",
+        json={"plan": "pro"},
+        headers=superadmin_headers,
     )
     assert resp.status_code == 200
     assert resp.json()["plan"] == "pro"
@@ -247,7 +332,9 @@ async def test_update_plan_rejects_max_assets_exceeding_plan_limit(
 
 
 @pytest.mark.integration
-async def test_tenant_plan_upgrade_downgrade_flow(client: AsyncClient, superadmin_headers, seed_data):
+async def test_tenant_plan_upgrade_downgrade_flow(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.post(
         "/api/v1/tenants/",
         json={"name": "Plan Test", "slug": "plan-test", "plan": "free"},
@@ -259,7 +346,9 @@ async def test_tenant_plan_upgrade_downgrade_flow(client: AsyncClient, superadmi
 
     for plan, max_assets in [("pro", 100), ("enterprise", 500), ("starter", 25)]:
         resp = await client.patch(
-            f"/api/v1/tenants/{tenant_id}", json={"plan": plan}, headers=superadmin_headers
+            f"/api/v1/tenants/{tenant_id}",
+            json={"plan": plan},
+            headers=superadmin_headers,
         )
         assert resp.status_code == 200
         assert resp.json()["max_assets"] == max_assets
@@ -267,16 +356,23 @@ async def test_tenant_plan_upgrade_downgrade_flow(client: AsyncClient, superadmi
 
 # DELETE /api/v1/tenants/{tenant_id}
 
+
 @pytest.mark.integration
-async def test_deactivate_tenant_cascades_to_users(client: AsyncClient, superadmin_headers, seed_data):
+async def test_deactivate_tenant_cascades_to_users(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.get(f"/api/v1/users/{ADMIN_B_ID}", headers=superadmin_headers)
     assert resp.status_code == 200
     assert resp.json()["is_active"] is True
 
-    resp = await client.delete(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
+    resp = await client.delete(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 204
 
-    resp = await client.get(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
+    resp = await client.get(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 200
     assert resp.json()["is_active"] is False
 
@@ -285,30 +381,46 @@ async def test_deactivate_tenant_cascades_to_users(client: AsyncClient, superadm
     assert resp.json()["is_active"] is False
 
 
-async def test_deactivate_tenant_forbidden_for_admin(client: AsyncClient, admin_a_headers, seed_data):
-    resp = await client.delete(f"/api/v1/tenants/{TENANT_A_ID}", headers=admin_a_headers)
+async def test_deactivate_tenant_forbidden_for_admin(
+    client: AsyncClient, admin_a_headers, seed_data
+):
+    resp = await client.delete(
+        f"/api/v1/tenants/{TENANT_A_ID}", headers=admin_a_headers
+    )
     assert resp.status_code == 403
 
 
-async def test_deactivate_tenant_not_found(client: AsyncClient, superadmin_headers, seed_data):
+async def test_deactivate_tenant_not_found(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.delete(
-        "/api/v1/tenants/00000000-0000-0000-0000-000000000000", headers=superadmin_headers
+        "/api/v1/tenants/00000000-0000-0000-0000-000000000000",
+        headers=superadmin_headers,
     )
     assert resp.status_code == 404
 
 
-async def test_deactivate_already_inactive_tenant(client: AsyncClient, superadmin_headers, seed_data):
+async def test_deactivate_already_inactive_tenant(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     await client.delete(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
-    resp = await client.delete(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
+    resp = await client.delete(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 409
 
 
 @pytest.mark.integration
-async def test_deactivated_tenant_users_cannot_login(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.delete(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
+async def test_deactivated_tenant_users_cannot_login(
+    client: AsyncClient, superadmin_headers, seed_data
+):
+    resp = await client.delete(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 204
     resp = await client.post(
-        "/api/v1/auth/login", json={"email": "admin@beta.test", "password": "AdminBeta123!"}
+        "/api/v1/auth/login",
+        json={"email": "admin@beta.test", "password": "AdminBeta123!"},
     )
     assert resp.status_code == 401
 
@@ -319,14 +431,18 @@ async def test_deactivated_tenant_users_tokens_revoked(
 ):
     resp = await client.get("/api/v1/users/me", headers=admin_b_headers)
     assert resp.status_code == 200
-    resp = await client.delete(f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers)
+    resp = await client.delete(
+        f"/api/v1/tenants/{TENANT_B_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 204
     resp = await client.get("/api/v1/users/me", headers=admin_b_headers)
     assert resp.status_code == 401
 
 
 @pytest.mark.integration
-async def test_complete_tenant_lifecycle(client: AsyncClient, superadmin_headers, seed_data):
+async def test_complete_tenant_lifecycle(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     """The tenant and all three user roles remain stored but inactive after deletion."""
     resp = await client.post(
         "/api/v1/tenants/",
@@ -358,25 +474,33 @@ async def test_complete_tenant_lifecycle(client: AsyncClient, superadmin_headers
         assert resp.status_code == 200
         assert resp.json()["is_active"] is True
 
-    resp = await client.delete(f"/api/v1/tenants/{tenant_id}", headers=superadmin_headers)
+    resp = await client.delete(
+        f"/api/v1/tenants/{tenant_id}", headers=superadmin_headers
+    )
     assert resp.status_code == 204
 
     for user_id in users:
         resp = await client.get(f"/api/v1/users/{user_id}", headers=superadmin_headers)
         assert resp.status_code == 200
-        assert resp.json()["is_active"] is False, f"Usuario {user_id} debería estar inactivo"
+        assert (
+            resp.json()["is_active"] is False
+        ), f"Usuario {user_id} debería estar inactivo"
         assert resp.json()["tenant_id"] == tenant_id
 
     resp = await client.post(
-        "/api/v1/auth/login", json={"email": "admin@testcorp.test", "password": "Password123!"}
+        "/api/v1/auth/login",
+        json={"email": "admin@testcorp.test", "password": "Password123!"},
     )
     assert resp.status_code == 401
 
 
 # Cross-tenant user visibility under the tenant context
 
+
 @pytest.mark.integration
-async def test_rls_admin_a_cannot_see_tenant_b_users_in_list(client: AsyncClient, admin_a_headers, seed_data):
+async def test_rls_admin_a_cannot_see_tenant_b_users_in_list(
+    client: AsyncClient, admin_a_headers, seed_data
+):
     resp = await client.get("/api/v1/users/", headers=admin_a_headers)
     assert resp.status_code == 200
     users = resp.json()
@@ -386,13 +510,19 @@ async def test_rls_admin_a_cannot_see_tenant_b_users_in_list(client: AsyncClient
 
 
 @pytest.mark.integration
-async def test_rls_admin_a_query_params_cannot_bypass_isolation(client: AsyncClient, admin_a_headers, seed_data):
-    resp = await client.get(f"/api/v1/users/?tenant_id={TENANT_B_ID}", headers=admin_a_headers)
+async def test_rls_admin_a_query_params_cannot_bypass_isolation(
+    client: AsyncClient, admin_a_headers, seed_data
+):
+    resp = await client.get(
+        f"/api/v1/users/?tenant_id={TENANT_B_ID}", headers=admin_a_headers
+    )
     assert resp.status_code == 403
 
 
 @pytest.mark.integration
-async def test_superadmin_sees_all_users_across_tenants(client: AsyncClient, superadmin_headers, seed_data):
+async def test_superadmin_sees_all_users_across_tenants(
+    client: AsyncClient, superadmin_headers, seed_data
+):
     resp = await client.get("/api/v1/users/", headers=superadmin_headers)
     assert resp.status_code == 200
     user_ids = [user["id"] for user in resp.json()]
@@ -402,15 +532,21 @@ async def test_superadmin_sees_all_users_across_tenants(client: AsyncClient, sup
 
 
 @pytest.mark.integration
-async def test_superadmin_can_filter_users_by_tenant(client: AsyncClient, superadmin_headers, seed_data):
-    resp = await client.get(f"/api/v1/users/?tenant_id={TENANT_B_ID}", headers=superadmin_headers)
+async def test_superadmin_can_filter_users_by_tenant(
+    client: AsyncClient, superadmin_headers, seed_data
+):
+    resp = await client.get(
+        f"/api/v1/users/?tenant_id={TENANT_B_ID}", headers=superadmin_headers
+    )
     assert resp.status_code == 200
     for user in resp.json():
         assert user["tenant_id"] == TENANT_B_ID
 
 
 @pytest.mark.integration
-async def test_cross_tenant_isolation_complete(client: AsyncClient, admin_a_headers, admin_b_headers, seed_data):
+async def test_cross_tenant_isolation_complete(
+    client: AsyncClient, admin_a_headers, admin_b_headers, seed_data
+):
     resp_a = await client.get("/api/v1/users/", headers=admin_a_headers)
     assert resp_a.status_code == 200
     users_a = {user["id"] for user in resp_a.json()}

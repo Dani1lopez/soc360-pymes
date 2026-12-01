@@ -23,9 +23,7 @@ async def test_app_role_not_superuser(
 ):
     """Spec #11: active connection role must be soc360_app and NOT a superuser."""
     result = await db_session.execute(
-        text(
-            "SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user"
-        )
+        text("SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user")
     )
     row = result.fetchone()
     assert row is not None, "current_user role not found in pg_roles"
@@ -132,9 +130,9 @@ async def test_all_tenant_tables_have_rls_enabled_and_forced(
     )
     rows = result.fetchall()
     found_tables = {row[0] for row in rows}
-    assert expected_tables <= found_tables, (
-        f"Missing expected tables: {sorted(expected_tables - found_tables)}"
-    )
+    assert (
+        expected_tables <= found_tables
+    ), f"Missing expected tables: {sorted(expected_tables - found_tables)}"
     not_enabled = [row[0] for row in rows if not row[1]]
     not_forced = [row[0] for row in rows if not row[2]]
     assert not not_enabled, f"Tables missing ENABLE ROW LEVEL SECURITY: {not_enabled}"

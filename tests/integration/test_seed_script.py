@@ -3,6 +3,7 @@
 Tests the seed script components without actually running the full script
 against a database (which would be slow and require specific env vars).
 """
+
 from __future__ import annotations
 
 import importlib
@@ -67,10 +68,13 @@ class TestSeedPasswordValidation:
 
     @pytest.mark.parametrize("missing_var", sorted(_DEFAULT_SEED_ENV))
     @pytest.mark.parametrize("value", [None, ""])
-    def test_rejects_a_single_missing_or_empty_variable(self, missing_var, value, capsys):
+    def test_rejects_a_single_missing_or_empty_variable(
+        self, missing_var, value, capsys
+    ):
         """Each variable is required on its own, and an empty value counts as missing."""
         with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
             import scripts.seed_db as seed_mod
+
             func = seed_mod._validate_seed_passwords
 
         env = dict(_DEFAULT_SEED_ENV)
@@ -89,8 +93,9 @@ class TestSeedPasswordValidation:
         """Should not raise when all required env vars are set."""
         with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
             import scripts.seed_db as seed_mod
+
             func = seed_mod._validate_seed_passwords
-        
+
         # Should not raise with all vars set
         with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
             func()
@@ -103,18 +108,19 @@ class TestSeedDataBuilder:
         """Should return tenant, superadmin, and list of tenant users."""
         with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
             import scripts.seed_db as seed_mod
+
             tenant, superadmin, users = seed_mod._build_seed_data()
-        
+
         # Tenant
         assert tenant["slug"] == "acme-corp"
         assert tenant["is_active"] is True
-        
+
         # Superadmin
         assert superadmin["email"] == "superadmin@soc360.local"
         assert superadmin["role"] == "superadmin"
         assert superadmin["is_superadmin"] is True
         assert superadmin["tenant_id"] is None
-        
+
         # Tenant users
         assert len(users) == 3
         roles = {u["role"] for u in users}
@@ -124,8 +130,9 @@ class TestSeedDataBuilder:
         """Passwords should be bcrypt hashed, not plaintext."""
         with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
             import scripts.seed_db as seed_mod
+
             tenant, superadmin, users = seed_mod._build_seed_data()
-        
+
         configured = set(_DEFAULT_SEED_ENV.values())
         for user in [superadmin, *users]:
             assert user["hashed_password"].startswith("$2b$")

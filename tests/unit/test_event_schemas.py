@@ -1,4 +1,5 @@
 """Tests for event_schemas.py (T2.1) — Pydantic models for auth.login event."""
+
 from __future__ import annotations
 
 import uuid
@@ -50,6 +51,7 @@ class TestBaseEvent:
         errors = exc_info.value.errors()
         assert any(e["loc"] == ("tenant_id",) for e in errors)
 
+
 class TestAuthLoginEvent:
     """Validate AuthLoginEvent Pydantic model."""
 
@@ -94,6 +96,7 @@ class TestAuthLoginEvent:
             )
         errors = exc_info.value.errors()
         assert any(e["loc"] == ("email_hash",) for e in errors)
+
 
 class TestAuthLoginEventSerialization:
     """Validate serialization/deserialization of AuthLoginEvent."""
@@ -168,6 +171,7 @@ class TestAuthSuperadminLoginEvent:
         assert event.event_type == "system.auth.login"
         assert event.is_superadmin is True
         assert event.tenant_id is None
+
 
 class TestAuthSuperadminLoginEventSerialization:
     """Validate serialization of AuthSuperadminLoginEvent."""

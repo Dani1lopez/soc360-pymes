@@ -4,6 +4,7 @@ Phase 2 covers the primitive auth module directly; Phase 4 covers end-to-end.
 Tests follow the documented ``monkeypatch.setattr(settings, "METRICS_TOKEN", ...)``
 + ``_current_bytes.cache_clear()`` contract from design rev 16.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -84,7 +85,10 @@ class TestExtractHeaderMissing:
 
 class TestExtractHeaderDuplicates:
     def test_single_header_passes_extraction(self) -> None:
-        assert metrics_auth._extract_header(_mock_request([(b"x-metrics-token", b"abc")])) == "abc"
+        assert (
+            metrics_auth._extract_header(_mock_request([(b"x-metrics-token", b"abc")]))
+            == "abc"
+        )
 
     @pytest.mark.parametrize(
         "raw_pairs",
@@ -101,15 +105,25 @@ class TestExtractHeaderDuplicates:
 class TestExtractHeaderByteCap:
     def test_at_limit_passes_extraction(self) -> None:
         payload = b"a" * 256
-        assert metrics_auth._extract_header(_mock_request([(b"x-metrics-token", payload)])) == "a" * 256
+        assert (
+            metrics_auth._extract_header(_mock_request([(b"x-metrics-token", payload)]))
+            == "a" * 256
+        )
 
     def test_over_limit_returns_empty(self) -> None:
-        assert metrics_auth._extract_header(_mock_request([(b"x-metrics-token", b"a" * 257)])) == ""
+        assert (
+            metrics_auth._extract_header(
+                _mock_request([(b"x-metrics-token", b"a" * 257)])
+            )
+            == ""
+        )
 
     def test_one_megabyte_whitespace_payload_rejected_via_byte_cap(self) -> None:
         """1 MB whitespace payload MUST be rejected at the byte cap before ``isspace()`` work."""
         assert (
-            metrics_auth._extract_header(_mock_request([(b"x-metrics-token", b" " * (1 << 20))]))
+            metrics_auth._extract_header(
+                _mock_request([(b"x-metrics-token", b" " * (1 << 20))])
+            )
             == ""
         )
 
@@ -118,34 +132,59 @@ class TestExtractHeaderWhitespace:
     @pytest.mark.parametrize(
         "value",
         [
-            " abc", "abc ", "a b", "\tabc", "abc\n", "a\tb", "a\rb",
+            " abc",
+            "abc ",
+            "a b",
+            "\tabc",
+            "abc\n",
+            "a\tb",
+            "a\rb",
         ],
     )
     def test_whitespace_rejected_not_stripped(self, value: str) -> None:
         """Whitespace MUST be rejected (NOT ``.strip()``-normalized)."""
         assert (
-            metrics_auth._extract_header(_mock_request([(b"x-metrics-token", value.encode("utf-8"))]))
+            metrics_auth._extract_header(
+                _mock_request([(b"x-metrics-token", value.encode("utf-8"))])
+            )
             == ""
         )
 
 
 class TestExtractHeaderNonAscii:
     def test_ascii_passes(self) -> None:
-        assert metrics_auth._extract_header(_mock_request([(b"x-metrics-token", b"abc-def_123")])) == "abc-def_123"
+        assert (
+            metrics_auth._extract_header(
+                _mock_request([(b"x-metrics-token", b"abc-def_123")])
+            )
+            == "abc-def_123"
+        )
 
     def test_raw_ff_byte_rejected(self) -> None:
         """0xff is not a valid UTF-8 start byte; Starlette latin-1-decodes it; ``isascii()`` rejects."""
-        assert metrics_auth._extract_header(_mock_request([(b"x-metrics-token", b"abc\xff")])) == ""
+        assert (
+            metrics_auth._extract_header(
+                _mock_request([(b"x-metrics-token", b"abc\xff")])
+            )
+            == ""
+        )
 
     def test_overlong_utf8_rejected(self) -> None:
         """Overlong UTF-8 (0xc0 0x80) rejected under latin-1 + isascii."""
-        assert metrics_auth._extract_header(_mock_request([(b"x-metrics-token", b"abc\xc0\x80")])) == ""
+        assert (
+            metrics_auth._extract_header(
+                _mock_request([(b"x-metrics-token", b"abc\xc0\x80")])
+            )
+            == ""
+        )
 
 
 class TestVerifyMetricsToken:
     """``verify_metrics_token`` MUST use a non-short-circuiting bitwise combinator."""
 
-    def test_empty_presented_never_authenticates(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_empty_presented_never_authenticates(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _install_tokens(monkeypatch, current="current-token")
         assert metrics_auth.verify_metrics_token("") is False
 
@@ -157,24 +196,34 @@ class TestVerifyMetricsToken:
         _install_tokens(monkeypatch, current="current-token")
         assert metrics_auth.verify_metrics_token("wrong-token") is False
 
-    def test_case_mismatched_token_rejected(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_case_mismatched_token_rejected(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _install_tokens(monkeypatch, current="current-token")
         assert metrics_auth.verify_metrics_token("Current-Token") is False
 
-    def test_previous_token_matches_during_overlap(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_previous_token_matches_during_overlap(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _install_tokens(monkeypatch, current="new-abc", previous="old-xyz")
         assert metrics_auth.verify_metrics_token("new-abc") is True
         assert metrics_auth.verify_metrics_token("old-xyz") is True
 
-    def test_previous_token_without_current_is_rejected(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_previous_token_without_current_is_rejected(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _install_tokens(monkeypatch, previous="old-xyz")
         assert metrics_auth.verify_metrics_token("old-xyz") is False
 
-    def test_unrelated_token_rejected_when_both_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_unrelated_token_rejected_when_both_set(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _install_tokens(monkeypatch, current="new-abc", previous="old-xyz")
         assert metrics_auth.verify_metrics_token("never-set") is False
 
-    def test_only_current_set_rejects_previous_value(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_only_current_set_rejects_previous_value(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _install_tokens(monkeypatch, current="current-only")
         assert metrics_auth.verify_metrics_token("current-only") is True
         assert metrics_auth.verify_metrics_token("some-old-value") is False
@@ -184,7 +233,9 @@ class TestVerifyMetricsToken:
         assert metrics_auth.verify_metrics_token("") is False
         assert metrics_auth.verify_metrics_token("anything") is False
 
-    def test_previous_token_revoked_after_drop(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_previous_token_revoked_after_drop(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Spec #3: After ``METRICS_TOKEN_PREVIOUS`` is removed, the old token MUST NOT authenticate.
 
         During rotation overlap, both ``current`` and ``previous`` authenticate. After
@@ -213,9 +264,9 @@ class TestProductionStartupValidator:
         """Spec #1: ``ENVIRONMENT=production`` + empty ``METRICS_TOKEN`` MUST raise."""
         with pytest.raises(ValidationError) as exc_info:
             _make_settings(ENVIRONMENT="production", METRICS_TOKEN=None)
-        assert "METRICS_TOKEN" in str(exc_info.value), (
-            f"ValidationError should mention METRICS_TOKEN, got: {exc_info.value!r}"
-        )
+        assert "METRICS_TOKEN" in str(
+            exc_info.value
+        ), f"ValidationError should mention METRICS_TOKEN, got: {exc_info.value!r}"
 
     def test_prod_with_only_previous_token_aborts_startup(self) -> None:
         """Spec #1: ``METRICS_TOKEN_PREVIOUS`` alone MUST NOT satisfy production."""
@@ -225,9 +276,9 @@ class TestProductionStartupValidator:
                 METRICS_TOKEN=None,
                 METRICS_TOKEN_PREVIOUS=SecretStr("previous-only"),
             )
-        assert "METRICS_TOKEN" in str(exc_info.value), (
-            f"ValidationError should mention METRICS_TOKEN, got: {exc_info.value!r}"
-        )
+        assert "METRICS_TOKEN" in str(
+            exc_info.value
+        ), f"ValidationError should mention METRICS_TOKEN, got: {exc_info.value!r}"
 
     def test_prod_with_current_token_succeeds(self) -> None:
         """Spec #1 (positive): production with a valid current token MUST NOT raise."""
@@ -251,7 +302,10 @@ class TestUnauthorizedResponseByteIdentity:
 
     def test_body_contains_only_unauthorized_detail(self) -> None:
         from json import loads
-        assert loads(metrics_auth._unauthorized_response().body) == {"detail": "unauthorized"}
+
+        assert loads(metrics_auth._unauthorized_response().body) == {
+            "detail": "unauthorized"
+        }
 
     def test_two_calls_are_byte_identical(self) -> None:
         first = metrics_auth._unauthorized_response()
@@ -269,7 +323,9 @@ class TestCachedBytes:
         _install_tokens(monkeypatch, current="cur", previous="prev")
         assert metrics_auth._previous_bytes() == b"prev"
 
-    def test_none_settings_yield_empty_bytes(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_none_settings_yield_empty_bytes(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _install_tokens(monkeypatch)
         assert metrics_auth._current_bytes() == b""
         assert metrics_auth._previous_bytes() == b""

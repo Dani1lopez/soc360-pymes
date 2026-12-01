@@ -62,9 +62,7 @@ class TestTrustedProxyForwardedFor:
         assert resolved == _CLIENT
 
     def test_forwarded_for_honoured_from_trusted_single_ip(self) -> None:
-        resolved = resolve_client_ip(
-            "10.0.0.1", _CLIENT, trusted=["10.0.0.1"]
-        )
+        resolved = resolve_client_ip("10.0.0.1", _CLIENT, trusted=["10.0.0.1"])
         assert resolved == _CLIENT
 
     def test_loopback_peer_trusted_by_default(self) -> None:

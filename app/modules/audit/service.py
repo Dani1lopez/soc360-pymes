@@ -14,7 +14,11 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.database import get_session_with_tenant
+from app.core.database import (
+    _TENANT_CONTEXT_KEY,
+    get_session_with_tenant,
+    set_tenant_context,
+)
 from app.modules.audit.models import AUDIT_ACTOR_TYPES, AuditEvent
 
 MAX_METADATA_BYTES = 4096
@@ -113,6 +117,7 @@ async def record_audit_event(
     metadata: dict[str, Any] | None = None,
     tenant_id: UUID | None = None,
     ip: str | None = None,
+    flush: bool = True,
 ) -> AuditEvent:
     """Append an audit event inside the caller's active session/transaction.
 
@@ -139,7 +144,8 @@ async def record_audit_event(
         ip_hash=hash_ip(ip),
     )
     session.add(event)
-    await session.flush()
+    if flush:
+        await session.flush()
     return event
 
 
@@ -173,6 +179,55 @@ async def record_audit_event_isolated(
             tenant_id=resolved_tenant_id,
             ip=ip,
         )
+
+
+async def record_audit_event_on_auth_session(
+    db: AsyncSession,
+    *,
+    action: str,
+    target_type: str,
+    target_id: str | UUID | None,
+    actor: AuditActor,
+    metadata: dict[str, Any] | None = None,
+    tenant_id: UUID | None = None,
+    ip: str | None = None,
+) -> AuditEvent | None:
+    """Persist an audit event on an auth router DB session in its own commit.
+
+    Auth endpoints use ``get_db()`` (no tenant RLS context) and may raise
+    ``HTTPException`` immediately after recording a failed login. Committing
+    here guarantees the security event survives the error response while
+    staying inside the test harness savepoint. Non-AsyncSession mocks in
+    isolated unit tests are skipped safely.
+    """
+    if not isinstance(db, AsyncSession):
+        return None
+    resolved_tenant_id = tenant_id if tenant_id is not None else actor.tenant_id
+    info = getattr(db, "info", None)
+    had_ctx = isinstance(info, dict) and _TENANT_CONTEXT_KEY in info
+    prev_ctx = info.get(_TENANT_CONTEXT_KEY) if had_ctx else None
+    try:
+        await set_tenant_context(
+            db, resolved_tenant_id, is_superadmin=(resolved_tenant_id is None)
+        )
+        event = await record_audit_event(
+            db,
+            action=action,
+            target_type=target_type,
+            target_id=target_id,
+            actor=actor,
+            metadata=metadata,
+            tenant_id=resolved_tenant_id,
+            ip=ip,
+        )
+        await db.commit()
+        return event
+    finally:
+        if isinstance(info, dict):
+            if had_ctx:
+                info[_TENANT_CONTEXT_KEY] = prev_ctx
+            else:
+                info.pop(_TENANT_CONTEXT_KEY, None)
 
 
 def encode_cursor(created_at: datetime, event_id: UUID) -> str:

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from jwt import InvalidTokenError
 from redis.exceptions import RedisError
@@ -22,6 +24,11 @@ from app.core.outage import (
 from app.core.rate_limit import RateLimiter
 from app.core.security import decode_access_token
 from app.dependencies import DBDep, RedisDep, CurrentUserDep
+from app.modules.audit.service import (
+    AuditActor,
+    hash_audit_value,
+    record_audit_event_on_auth_session,
+)
 from app.modules.auth.schemas import (
     ChangePasswordRequest,
     LoginRequest,
@@ -152,6 +159,19 @@ async def login(
             except Exception:
                 _record_partial_rate_limit(_FLOW_ID_AUTH_LOGIN_RATE_RECORD)
                 logger.warning("rate_limit_record_failed", reason="redis_error", ip=ip)
+        await record_audit_event_on_auth_session(
+            db,
+            action="auth.login_failed",
+            target_type="auth",
+            target_id=None,
+            actor=AuditActor(actor_type="system"),
+            metadata={
+                "email_hash": hash_audit_value(body.email, purpose="email"),
+                "status_code": exc.status_code,
+            },
+            tenant_id=None,
+            ip=ip,
+        )
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
     # Success — reset failure counters
@@ -162,6 +182,22 @@ async def login(
             _record_partial_rate_limit(_FLOW_ID_AUTH_LOGIN_RATE_RECORD)
             logger.warning("rate_limit_reset_failed", reason="redis_error", ip=ip)
 
+    try:
+        payload = decode_access_token(token_response.access_token)
+    except InvalidTokenError:
+        payload = {}
+    login_uid = UUID(payload["sub"]) if payload.get("sub") else None
+    login_tid = UUID(payload["tenant_id"]) if payload.get("tenant_id") else None
+    await record_audit_event_on_auth_session(
+        db,
+        action="auth.login_succeeded",
+        target_type="user",
+        target_id=login_uid,
+        actor=AuditActor(actor_type="user", user_id=login_uid, tenant_id=login_tid),
+        metadata={"method": "password"},
+        tenant_id=login_tid,
+        ip=ip,
+    )
     _set_refresh_cookie(response, refresh_token)
     return token_response
 
@@ -286,6 +322,20 @@ async def logout(
                 logger.warning("rate_limit_record_failed", reason="redis_error", ip=ip)
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
+    await record_audit_event_on_auth_session(
+        db,
+        action="auth.logout",
+        target_type="user",
+        target_id=current_user.id,
+        actor=AuditActor(
+            actor_type="user",
+            user_id=current_user.id,
+            tenant_id=current_user.tenant_id,
+        ),
+        metadata={},
+        tenant_id=current_user.tenant_id,
+        ip=ip,
+    )
     _clear_refresh_cookie(response)
     return {"detail": "Sesion cerrada correctamente"}
 

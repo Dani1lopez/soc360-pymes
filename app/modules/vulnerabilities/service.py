@@ -28,6 +28,7 @@ from app.event_schemas import (
     VulnerabilityStatus,
     VulnerabilityUpdatedEvent,
 )
+from app.modules.audit.service import AuditActor, record_audit_event
 from app.modules.vulnerabilities.models import Vulnerability
 from app.modules.vulnerabilities.schemas import VulnerabilityCreate, VulnerabilityUpdate
 
@@ -299,6 +300,7 @@ async def update_vulnerability(
 
     changed_fields: list[str] = []
     closing = False
+    previous_status = vulnerability.status
     if "status" in update_data and update_data["status"] != vulnerability.status:
         if update_data["status"] == "open":
             vulnerability.closed_at = None
@@ -334,6 +336,17 @@ async def update_vulnerability(
     if closing:
         # Materialize the SQL clock value before synchronous response serialization.
         await db.refresh(vulnerability, attribute_names=["closed_at"])
+    if "status" in changed_fields:
+        await record_audit_event(
+            db,
+            action="vulnerability.status_changed",
+            target_type="vulnerability",
+            target_id=vulnerability.id,
+            actor=AuditActor(actor_type="system", tenant_id=vulnerability.tenant_id),
+            metadata={"from_status": previous_status, "to_status": vulnerability.status},
+            tenant_id=vulnerability.tenant_id,
+            flush=False,
+        )
     await db.commit()
 
     # Nothing public changed: no event. The flush and commit still ran, but a

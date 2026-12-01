@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T17:48:04.584Z",
+  "title": "Design System: SOC360 PyMEs",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Form Paper"
+      },
+      "paper-top": {
+        "role": "neutral",
+        "displayName": "Sheet Paper"
+      },
+      "paper-shade": {
+        "role": "neutral",
+        "displayName": "Paper Shade"
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground"
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Inspection Ink",
+        "tonalRamp": [
+          "oklch(15% 0.04 185)",
+          "oklch(26% 0.04 185)",
+          "oklch(38% 0.04 185)",
+          "oklch(49% 0.04 185)",
+          "oklch(61% 0.04 185)",
+          "oklch(72% 0.04 185)",
+          "oklch(83% 0.04 185)",
+          "oklch(95% 0.04 185)"
+        ]
+      },
+      "ink-soft": {
+        "role": "primary",
+        "displayName": "Soft Ink"
+      },
+      "carbon": {
+        "role": "secondary",
+        "displayName": "Carbon Pink"
+      },
+      "stamp": {
+        "role": "tertiary",
+        "displayName": "Stamp Violet",
+        "tonalRamp": [
+          "oklch(15% 0.04 295)",
+          "oklch(26% 0.04 295)",
+          "oklch(38% 0.04 295)",
+          "oklch(49% 0.04 295)",
+          "oklch(61% 0.04 295)",
+          "oklch(72% 0.04 295)",
+          "oklch(83% 0.04 295)",
+          "oklch(95% 0.04 295)"
+        ]
+      },
+      "stamp-deep": {
+        "role": "tertiary",
+        "displayName": "Stamp Violet Deep"
+      },
+      "severity-critical": {
+        "role": "severity",
+        "displayName": "Critical"
+      },
+      "severity-high": {
+        "role": "severity",
+        "displayName": "High"
+      },
+      "severity-medium": {
+        "role": "severity",
+        "displayName": "Medium"
+      },
+      "severity-low": {
+        "role": "severity",
+        "displayName": "Low"
+      },
+      "severity-info": {
+        "role": "severity",
+        "displayName": "Info"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings and the closing line."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Station and sheet titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Paragraphs and lede."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chips, tickets, metadata and nav, in mono."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-out-quick",
+        "value": "160ms ease-out",
+        "purpose": "Colour and border transitions."
+      },
+      {
+        "name": "stamp-press",
+        "value": "180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Stamp button straightening on hover; pins appearing."
+      },
+      {
+        "name": "stamp-drop",
+        "value": "220ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The \"Revisado\" verdict landing."
+      },
+      {
+        "name": "inspection-run",
+        "value": "12000ms, once",
+        "purpose": "Hero timeline: inventory, scan, findings, report."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "40rem"
+      },
+      {
+        "name": "wide",
+        "value": "60rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Stamp Button",
+      "kind": "button",
+      "refersTo": "button-stamp",
+      "description": "Main call to action, one per screen.",
+      "html": "<a class=\"ds-stamp\" href=\"#\">Probar la demo</a>",
+      "css": ".ds-stamp{display:inline-flex;align-items:center;min-height:3rem;padding:.7rem 1.4rem;border:2px solid #4b2e83;outline:1px solid #4b2e83;outline-offset:-6px;background:#4b2e83;color:#fff;font-family:'Azeret Mono',ui-monospace,monospace;font-size:.95rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;transform:rotate(-1.5deg);transition:transform 180ms cubic-bezier(.2,.8,.2,1),background-color 160ms ease-out}.ds-stamp:hover{transform:rotate(0);background:#3b2268}.ds-stamp:focus-visible{outline:2px solid #4b2e83;outline-offset:3px}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action in the nav.",
+      "html": "<a class=\"ds-outline\" href=\"#\">Entrar</a>",
+      "css": ".ds-outline{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 .9rem;border:1px solid #14504a;color:#14504a;background:#eef1ec;font-family:'Azeret Mono',ui-monospace,monospace;font-size:.8125rem;text-decoration:none;transition:background-color 160ms ease-out,color 160ms ease-out}.ds-outline:hover{background:#14504a;color:#eef1ec}.ds-outline:focus-visible{outline:2px solid #4b2e83;outline-offset:3px}"
+    },
+    {
+      "name": "Severity Chip",
+      "kind": "chip",
+      "refersTo": "severity-chip",
+      "description": "Grades a finding.",
+      "html": "<span class=\"ds-chip\">Crítica</span> <span class=\"ds-chip ds-chip-high\">Alta</span> <span class=\"ds-chip ds-chip-medium\">Media</span>",
+      "css": ".ds-chip{display:inline-block;padding:.05rem .4rem;border:1.5px solid currentColor;color:#b42318;font-family:'Azeret Mono',ui-monospace,monospace;font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase}.ds-chip-high{color:#9a3d0c}.ds-chip-medium{color:#775600}"
+    },
+    {
+      "name": "Ticket",
+      "kind": "custom",
+      "refersTo": "ticket",
+      "description": "Carbon-copy finding number.",
+      "html": "<span class=\"ds-ticket\">01</span>",
+      "css": ".ds-ticket{display:inline-grid;place-items:center;width:2.2rem;height:1.7rem;background:#f2b8c6;color:#14504a;font-family:'Azeret Mono',ui-monospace,monospace;font-size:.75rem;font-weight:600;clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%,12% 50%)}"
+    },
+    {
+      "name": "Verdict Stamp",
+      "kind": "custom",
+      "refersTo": "button-stamp",
+      "description": "\"Revisado\" stamp on the sheet.",
+      "html": "<span class=\"ds-verdict\">Revisado</span>",
+      "css": ".ds-verdict{display:inline-block;padding:.3rem .7rem;border:2px solid #4b2e83;color:#4b2e83;font-family:'Azeret Mono',ui-monospace,monospace;font-size:.85rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;transform:rotate(-6deg)}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "Top bar on form paper.",
+      "html": "<nav class=\"ds-nav\"><strong>SOC360 <span>PyMEs</span></strong><a href=\"#\">Cómo funciona</a><a href=\"#\">Planes</a></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:1.5rem;padding:1rem 1.5rem;border-bottom:1px solid #14504a;background:#eef1ec;color:#14504a;font-family:'Archivo Variable',Archivo,sans-serif}.ds-nav strong{margin-right:auto;font-weight:750}.ds-nav strong span{font-weight:450}.ds-nav a{padding-block:.35rem;color:inherit;text-decoration:none;border-bottom:1px solid transparent;font-family:'Azeret Mono',ui-monospace,monospace;font-size:.8125rem;transition:border-color 160ms ease-out}.ds-nav a:hover{border-bottom-color:currentColor}.ds-nav a:focus-visible{outline:2px solid #4b2e83;outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La revisión",
+    "overview": "The page is a vehicle inspection line (ITV) printed on form paper. A company's network goes through four stations (Inventario, Escaneo, Defectos, Informe), an inspection sheet fills in with graded defects, and the result is stamped. Every visual choice comes from that object: ruled paper, one ink, a carbon copy, a rubber stamp, and severity colours that read like an inspector's grades.",
+    "keyCharacteristics": [
+      "Ruled form paper as the ground (a 2rem grid at 7% ink).",
+      "One ink (deep teal) for all text and rules.",
+      "Pink only as the carbon copy, violet only as the stamp.",
+      "Square corners everywhere.",
+      "A numbered margin column, like a printed form.",
+      "Archivo condensed for words, Azeret Mono for labels, numbers and data."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Text and rules use Inspection Ink or Soft Ink only. A new colour for text needs a severity meaning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stamp Rule",
+        "body": "Violet appears where something is approved or must be acted on: the main CTA, the verdict, focus. One stamp-coloured action per screen.",
+        "section": "colors"
+      },
+      {
+        "name": "The 12px Floor Rule",
+        "body": "No visible text under 0.75rem (12px), including metadata and disclaimers.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono-for-Data Rule",
+        "body": "Numbers, hosts, ports, times and labels go in Azeret Mono; sentences never do.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper-Not-Plastic Rule",
+        "body": "No box-shadow, blur or glow. Separate surfaces with a rule or a paper tone.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do set every surface on Form Paper (#eef1ec) with the 2rem ruled grid.",
+      "Do keep text in Inspection Ink (#14504a) or Soft Ink (#3d6a64).",
+      "Do use Azeret Mono for numbers, hosts, ports and labels.",
+      "Do keep one Stamp Violet action per screen.",
+      "Do show the final, stamped state without motion when `prefers-reduced-motion` is set.",
+      "Do keep severity colours tied to the app's five real levels."
+    ],
+    "donts": [
+      "Don't round corners or add shadows, blurs or gradients.",
+      "Don't use Carbon Pink for text or large fills.",
+      "Don't use dark \"hacker\" themes, neon, shields or padlock imagery.",
+      "Don't set visible text under 12px.",
+      "Don't loop the hero animation; it plays once and rests."
+    ]
+  }
+}

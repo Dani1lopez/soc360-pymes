@@ -238,12 +238,22 @@ class TestRoleHelpers:
     @pytest.mark.parametrize(
         ("user_role", "required_role", "expected"),
         [
-            ("admin", "viewer", True),
+            ("viewer", "viewer", True),
+            ("viewer", "analyst", False),
             ("viewer", "admin", False),
-            ("superadmin", "admin", True),
+            ("viewer", "superadmin", False),
+            ("analyst", "viewer", True),
+            ("analyst", "analyst", True),
             ("analyst", "admin", False),
-            ("unknown", "viewer", False),
-            ("viewer", "unknown", True),
+            ("analyst", "superadmin", False),
+            ("admin", "viewer", True),
+            ("admin", "analyst", True),
+            ("admin", "admin", True),
+            ("admin", "superadmin", False),
+            ("superadmin", "viewer", True),
+            ("superadmin", "analyst", True),
+            ("superadmin", "admin", True),
+            ("superadmin", "superadmin", True),
         ],
     )
     def test_has_minimum_role_matrix(
@@ -253,6 +263,15 @@ class TestRoleHelpers:
         expected: bool,
     ):
         assert has_minimum_role(user_role, required_role) is expected
+
+    @pytest.mark.parametrize("user_role", ["viewer", "unknown-user"])
+    def test_has_minimum_role_rejects_unknown_required_role(self, user_role: str):
+        with pytest.raises(ValueError, match="unknown-required"):
+            has_minimum_role(user_role, "unknown-required")
+
+    @pytest.mark.parametrize("required_role", ["viewer", "analyst", "admin", "superadmin"])
+    def test_has_minimum_role_denies_unknown_user_role(self, required_role: str):
+        assert has_minimum_role("unknown-user", required_role) is False
 
     @pytest.mark.parametrize(
         ("assigner_role", "target_role", "expected"),

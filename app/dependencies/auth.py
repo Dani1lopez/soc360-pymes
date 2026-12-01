@@ -19,7 +19,12 @@ from app.core.metrics import METRIC_OUTAGES
 from app.core.outage import _FLOW_ID_AUTH_CURRENT_USER_DEP
 from app.core.rate_limit import UserRateLimiter
 from app.core.redis import check_redis_healthy, get_redis
-from app.core.security import decode_access_token, has_minimum_role, is_token_revoked
+from app.core.security import (
+    decode_access_token,
+    get_required_role_level,
+    has_minimum_role,
+    is_token_revoked,
+)
 from app.modules.tenants.models import Tenant
 from app.modules.users.models import User
 
@@ -193,6 +198,9 @@ async def enforce_enrichment_rate_limit(
 
 
 def require_role(minimum_role: str):
+    """Crea una dependencia y lanza ValueError si el rol mínimo no existe."""
+    get_required_role_level(minimum_role)
+
     async def _check(
         current_user: User = Depends(get_current_user),
     ) -> User:

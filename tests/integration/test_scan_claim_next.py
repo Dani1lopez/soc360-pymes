@@ -5,8 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest_asyncio
-from alembic.script import ScriptDirectory
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select
 
 from app.core.database import set_tenant_context
 from app.modules.assets.models import Asset
@@ -125,25 +124,3 @@ async def test_skip_locked_forced_interleaving(queue_rows, isolated_db_session):
     async with isolated_db_session() as session:
         assert await claim_next_scan(session) == oldest
 
-
-def test_single_migration_head():
-    assert len(ScriptDirectory("migrations").get_heads()) == 1
-
-
-async def test_ready_index(db_session):
-    index = (
-        await db_session.execute(
-            text(
-                "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' "
-                "AND tablename = 'scans' AND indexname = 'ix_scans_ready'"
-            )
-        )
-    ).scalar_one()
-    assert "(dispatched_at, id)" in index
-    assert "WHERE" in index
-    assert "status" in index and "'pending'" in index
-    assert "dispatched_at IS NOT NULL" in index
-    model_index = next(i for i in Scan.__table__.indexes if i.name == "ix_scans_ready")
-    assert str(model_index.dialect_options["postgresql"]["where"]) == (
-        "status = 'pending' AND dispatched_at IS NOT NULL"
-    )

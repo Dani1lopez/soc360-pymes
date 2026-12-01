@@ -374,14 +374,8 @@ async def test_replayed_rotated_token_revokes_family_and_access_tokens(
 # ---------------------------------------------------------------------------
 
 
-async def test_unknown_refresh_token_rejects_without_revoking_sessions(
-    production_tx_client, db_session: AsyncSession, seed_data
-):
-    """S3: an unknown token is 401 and does not touch other sessions."""
-    client, fake_redis = production_tx_client
-    await _release_fixture_savepoint(db_session)
-
-    user_id = UUID(ADMIN_A_ID)
+async def _login_and_rotate(client: AsyncClient) -> tuple[str, str, str]:
+    """Log in, rotate once, and return (access token, first refresh, rotated refresh)."""
     login_response = await client.post(
         "/api/v1/auth/login",
         json={"email": ADMIN_A_EMAIL, "password": ADMIN_A_PASSWORD},
@@ -394,6 +388,18 @@ async def test_unknown_refresh_token_rejects_without_revoking_sessions(
     assert rotated.status_code == 200
     second = rotated.cookies.get("refresh_token")
     assert second is not None
+    return access, first, second
+
+
+async def test_unknown_refresh_token_rejects_without_revoking_sessions(
+    production_tx_client, db_session: AsyncSession, seed_data
+):
+    """S3: an unknown token is 401 and does not touch other sessions."""
+    client, fake_redis = production_tx_client
+    await _release_fixture_savepoint(db_session)
+
+    user_id = UUID(ADMIN_A_ID)
+    access, first, second = await _login_and_rotate(client)
     jtis_before = await _active_jtis(fake_redis, ADMIN_A_ID)
     active_before = await _active_count(db_session, user_id)
     # Non-trivial baseline: the committed version must match the live JWT.
@@ -428,18 +434,7 @@ async def test_expired_refresh_token_rejects_without_revoking_sessions(
     await _release_fixture_savepoint(db_session)
 
     user_id = UUID(ADMIN_A_ID)
-    login_response = await client.post(
-        "/api/v1/auth/login",
-        json={"email": ADMIN_A_EMAIL, "password": ADMIN_A_PASSWORD},
-    )
-    assert login_response.status_code == 200
-    access = login_response.json()["access_token"]
-    first = login_response.cookies.get("refresh_token")
-    assert first is not None
-    rotated = await _refresh(client, first)
-    assert rotated.status_code == 200
-    second = rotated.cookies.get("refresh_token")
-    assert second is not None
+    access, first, second = await _login_and_rotate(client)
 
     # Expire the *current* token without revoking it.
     await db_session.execute(
@@ -482,18 +477,7 @@ async def test_expired_rotated_token_is_not_treated_as_reuse(
     await _release_fixture_savepoint(db_session)
 
     user_id = UUID(ADMIN_A_ID)
-    login_response = await client.post(
-        "/api/v1/auth/login",
-        json={"email": ADMIN_A_EMAIL, "password": ADMIN_A_PASSWORD},
-    )
-    assert login_response.status_code == 200
-    access = login_response.json()["access_token"]
-    first = login_response.cookies.get("refresh_token")
-    assert first is not None
-    rotated = await _refresh(client, first)
-    assert rotated.status_code == 200
-    second = rotated.cookies.get("refresh_token")
-    assert second is not None
+    access, first, second = await _login_and_rotate(client)
 
     # Expire the rotated predecessor without touching its rotation marker.
     await db_session.execute(

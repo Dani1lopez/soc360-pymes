@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from uuid import UUID
 
+import pytest
 from fakeredis.aioredis import FakeRedis
 from httpx import AsyncClient, ASGITransport, Response
 from sqlalchemy import func, select, text, update
@@ -365,26 +366,23 @@ async def test_replay_cleanup_preserves_jwt_tracked_after_replay_commit(
         assert await shared_redis.exists(f"revoked:{new_jti}") == 0
 
 
-async def test_refresh_token_revoked_after_lock(
-    client: AsyncClient, seed_data, db_session: AsyncSession
-):
-    refresh_token = await _login_and_get_refresh_token(client)
-    user_id = UUID(ADMIN_A_ID)
-    before_total = await _count_refresh_tokens(db_session, user_id)
-
-    record = await _get_refresh_record(db_session, refresh_token)
-    assert record is not None
+def _mark_revoked(record) -> None:
     record.revoked_at = datetime.now(timezone.utc)
-    await db_session.flush()
-
-    response = await _refresh_with_cookie(client, refresh_token)
-
-    assert response.status_code == 401
-    assert await _count_refresh_tokens(db_session, user_id) == before_total
 
 
-async def test_refresh_token_expired(
-    client: AsyncClient, seed_data, db_session: AsyncSession
+def _mark_expired(record) -> None:
+    record.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+
+
+@pytest.mark.parametrize(
+    "make_unusable",
+    [
+        pytest.param(_mark_revoked, id="revoked"),
+        pytest.param(_mark_expired, id="expired"),
+    ],
+)
+async def test_unusable_refresh_token_is_rejected_without_new_rows(
+    client: AsyncClient, seed_data, db_session: AsyncSession, make_unusable
 ):
     refresh_token = await _login_and_get_refresh_token(client)
     user_id = UUID(ADMIN_A_ID)
@@ -392,7 +390,7 @@ async def test_refresh_token_expired(
 
     record = await _get_refresh_record(db_session, refresh_token)
     assert record is not None
-    record.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    make_unusable(record)
     await db_session.flush()
 
     response = await _refresh_with_cookie(client, refresh_token)

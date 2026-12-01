@@ -35,37 +35,83 @@ async def test_create_tenant_superadmin_ok(
     assert data["is_active"] is True
 
 
-async def test_create_tenant_forbidden_for_admin(
-    client: AsyncClient, admin_a_headers, seed_data
-):
-    resp = await client.post(
-        "/api/v1/tenants/",
-        json={
-            "name": "Intento",
-            "slug": "intento-admin",
-            "plan": "free",
-            "max_assets": 5,
-        },
-        headers=admin_a_headers,
-    )
+@pytest.mark.parametrize(
+    ("actor", "method", "path", "json_body"),
+    [
+        pytest.param(
+            "admin",
+            "POST",
+            "/api/v1/tenants/",
+            {
+                "name": "Intento",
+                "slug": "intento-admin",
+                "plan": "free",
+                "max_assets": 5,
+            },
+            id="create-as-admin",
+        ),
+        pytest.param(
+            "analyst",
+            "POST",
+            "/api/v1/tenants/",
+            {"name": "Intento", "slug": "intento-analyst"},
+            id="create-as-analyst",
+        ),
+        pytest.param("admin", "GET", "/api/v1/tenants/", None, id="list-as-admin"),
+        pytest.param("viewer", "GET", "/api/v1/tenants/", None, id="list-as-viewer"),
+        pytest.param(
+            "admin",
+            "PATCH",
+            f"/api/v1/tenants/{TENANT_A_ID}",
+            {"plan": "enterprise"},
+            id="update-as-admin",
+        ),
+        pytest.param(
+            "admin",
+            "DELETE",
+            f"/api/v1/tenants/{TENANT_A_ID}",
+            None,
+            id="deactivate-as-admin",
+        ),
+    ],
+)
+async def test_non_superadmin_cannot_manage_tenants(
+    client: AsyncClient,
+    admin_a_headers,
+    analyst_a_headers,
+    viewer_a_headers,
+    seed_data,
+    actor: str,
+    method: str,
+    path: str,
+    json_body: dict | None,
+) -> None:
+    headers = {
+        "admin": admin_a_headers,
+        "analyst": analyst_a_headers,
+        "viewer": viewer_a_headers,
+    }[actor]
+    resp = await client.request(method, path, json=json_body, headers=headers)
     assert resp.status_code == 403
 
 
-async def test_create_tenant_forbidden_for_analyst(
-    client: AsyncClient, analyst_a_headers, seed_data
-):
-    resp = await client.post(
-        "/api/v1/tenants/",
-        json={"name": "Intento", "slug": "intento-analyst"},
-        headers=analyst_a_headers,
-    )
-    assert resp.status_code == 403
-
-
-async def test_create_tenant_unauthenticated(client: AsyncClient):
-    resp = await client.post(
-        "/api/v1/tenants/", json={"name": "Sin auth", "slug": "sin-auth"}
-    )
+@pytest.mark.parametrize(
+    ("method", "path", "json_body"),
+    [
+        pytest.param(
+            "POST",
+            "/api/v1/tenants/",
+            {"name": "Sin auth", "slug": "sin-auth"},
+            id="create",
+        ),
+        pytest.param("GET", "/api/v1/tenants/", None, id="list"),
+        pytest.param("GET", f"/api/v1/tenants/{TENANT_A_ID}", None, id="get"),
+    ],
+)
+async def test_tenant_endpoints_require_authentication(
+    client: AsyncClient, method: str, path: str, json_body: dict | None
+) -> None:
+    resp = await client.request(method, path, json=json_body)
     assert resp.status_code == 401
 
 
@@ -103,25 +149,6 @@ async def test_superadmin_sees_all_tenants(
     slugs = [t["slug"] for t in resp.json()]
     assert "empresa-alpha" in slugs
     assert "empresa-beta" in slugs
-
-
-async def test_list_tenants_forbidden_for_admin(
-    client: AsyncClient, admin_a_headers, seed_data
-):
-    resp = await client.get("/api/v1/tenants/", headers=admin_a_headers)
-    assert resp.status_code == 403
-
-
-async def test_list_tenants_forbidden_for_viewer(
-    client: AsyncClient, viewer_a_headers, seed_data
-):
-    resp = await client.get("/api/v1/tenants/", headers=viewer_a_headers)
-    assert resp.status_code == 403
-
-
-async def test_list_tenants_unauthenticated(client: AsyncClient):
-    resp = await client.get("/api/v1/tenants/")
-    assert resp.status_code == 401
 
 
 async def test_list_tenants_pagination_offset(
@@ -181,17 +208,12 @@ async def test_superadmin_can_access_any_tenant_details(
     assert resp_b.json()["id"] == TENANT_B_ID
 
 
-async def test_get_tenant_admin_own_tenant(
-    client: AsyncClient, admin_a_headers, seed_data
-):
-    resp = await client.get(f"/api/v1/tenants/{TENANT_A_ID}", headers=admin_a_headers)
-    assert resp.status_code == 200
-
-
-async def test_get_tenant_analyst_own_tenant(
-    client: AsyncClient, analyst_a_headers, seed_data
-):
-    resp = await client.get(f"/api/v1/tenants/{TENANT_A_ID}", headers=analyst_a_headers)
+@pytest.mark.parametrize("actor", ["admin", "analyst"])
+async def test_admin_and_analyst_read_own_tenant(
+    client: AsyncClient, admin_a_headers, analyst_a_headers, seed_data, actor: str
+) -> None:
+    headers = {"admin": admin_a_headers, "analyst": analyst_a_headers}[actor]
+    resp = await client.get(f"/api/v1/tenants/{TENANT_A_ID}", headers=headers)
     assert resp.status_code == 200
 
 
@@ -213,11 +235,6 @@ async def test_get_tenant_not_found(client: AsyncClient, superadmin_headers, see
     assert resp.status_code == 404
 
 
-async def test_get_tenant_unauthenticated(client: AsyncClient):
-    resp = await client.get(f"/api/v1/tenants/{TENANT_A_ID}")
-    assert resp.status_code == 401
-
-
 # PATCH /api/v1/tenants/{tenant_id}
 
 
@@ -232,17 +249,6 @@ async def test_update_tenant_superadmin_ok(
     assert resp.status_code == 200
     assert resp.json()["plan"] == "enterprise"
     assert resp.json()["max_assets"] == 500
-
-
-async def test_update_tenant_forbidden_for_admin(
-    client: AsyncClient, admin_a_headers, seed_data
-):
-    resp = await client.patch(
-        f"/api/v1/tenants/{TENANT_A_ID}",
-        json={"plan": "enterprise"},
-        headers=admin_a_headers,
-    )
-    assert resp.status_code == 403
 
 
 async def test_update_tenant_not_found(
@@ -379,15 +385,6 @@ async def test_deactivate_tenant_cascades_to_users(
     resp = await client.get(f"/api/v1/users/{ADMIN_B_ID}", headers=superadmin_headers)
     assert resp.status_code == 200
     assert resp.json()["is_active"] is False
-
-
-async def test_deactivate_tenant_forbidden_for_admin(
-    client: AsyncClient, admin_a_headers, seed_data
-):
-    resp = await client.delete(
-        f"/api/v1/tenants/{TENANT_A_ID}", headers=admin_a_headers
-    )
-    assert resp.status_code == 403
 
 
 async def test_deactivate_tenant_not_found(

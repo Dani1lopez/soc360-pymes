@@ -297,18 +297,61 @@ class TestTenantIsolation:
         assert body["items"][0]["id"] == str(report_a.id)
 
 
+def _check_markdown_download(resp, report_id: str) -> None:
+    assert resp.headers["content-type"].startswith("text/markdown")
+    assert "# Informe Trimestral" in resp.text
+    assert "198.51.100.20" in resp.text
+    assert "TLS 1.0 enabled" in resp.text
+    assert "INTERNAL_RAW_DO_NOT_LEAK" not in resp.text
+
+
+def _check_json_download(resp, report_id: str) -> None:
+    assert resp.headers["content-type"].startswith("application/json")
+    body = resp.json()
+    assert body["report"]["id"] == report_id
+    assert body["asset"]["value"] == "198.51.100.20"
+    assert body["summary_counts"]["total_vulnerabilities"] == 1
+    assert body["summary_counts"]["by_severity"]["high"] == 1
+    assert body["vulnerabilities"][0]["title"] == "TLS 1.0 enabled"
+    assert "raw_output" not in body["scans"][0]
+
+
+def _check_pdf_download(resp, report_id: str) -> None:
+    assert resp.headers["content-type"].startswith("application/pdf")
+    assert resp.content.startswith(b"%PDF-")
+    assert b"INTERNAL_RAW_DO_NOT_LEAK" not in resp.content
+
+
+_DOWNLOAD_CHECKS = {
+    "markdown": _check_markdown_download,
+    "json": _check_json_download,
+    "pdf": _check_pdf_download,
+}
+
+
 # ---------------------------------------------------------------------------
 # Report download (3B)
 # ---------------------------------------------------------------------------
 class TestReportDownload:
     @pytest.mark.asyncio
-    async def test_download_markdown_and_json_with_real_asset_scan_and_vuln(
+    @pytest.mark.parametrize(
+        ("fmt", "actor"),
+        [
+            pytest.param("markdown", "admin", id="markdown"),
+            pytest.param("json", "viewer", id="json"),
+            pytest.param("pdf", "viewer", id="pdf"),
+        ],
+    )
+    async def test_download_renders_each_format_without_raw_scan_output(
         self,
         tenant_client: AsyncClient,
         admin_a_headers: dict,
         viewer_a_headers: dict,
         db_session: AsyncSession,
+        fmt: str,
+        actor: str,
     ) -> None:
+        headers = {"admin": admin_a_headers, "viewer": viewer_a_headers}[actor]
         asset_id = await _seed_asset(db_session, "198.51.100.20")
         report = await _seed_report(
             db_session,
@@ -339,51 +382,18 @@ class TestReportDownload:
         db_session.add(vuln)
         await db_session.commit()
 
-        md_resp = await tenant_client.get(
-            f"/api/v1/reports/{report.id}/download",
-            headers=admin_a_headers,
+        query = "" if fmt == "markdown" else f"?format={fmt}"
+        resp = await tenant_client.get(
+            f"/api/v1/reports/{report.id}/download{query}",
+            headers=headers,
         )
-        assert md_resp.status_code == 200, md_resp.text
-        assert md_resp.headers["content-type"].startswith("text/markdown")
+        assert resp.status_code == 200, resp.text
+        extension = {"markdown": "md", "json": "json", "pdf": "pdf"}[fmt]
         assert (
-            md_resp.headers["content-disposition"]
-            == 'attachment; filename="report-Informe-Trimestral.md"'
+            resp.headers["content-disposition"]
+            == f'attachment; filename="report-Informe-Trimestral.{extension}"'
         )
-        assert "# Informe Trimestral" in md_resp.text
-        assert "198.51.100.20" in md_resp.text
-        assert "TLS 1.0 enabled" in md_resp.text
-        assert "INTERNAL_RAW_DO_NOT_LEAK" not in md_resp.text
-
-        json_resp = await tenant_client.get(
-            f"/api/v1/reports/{report.id}/download?format=json",
-            headers=viewer_a_headers,
-        )
-        assert json_resp.status_code == 200, json_resp.text
-        assert json_resp.headers["content-type"].startswith("application/json")
-        assert (
-            json_resp.headers["content-disposition"]
-            == 'attachment; filename="report-Informe-Trimestral.json"'
-        )
-        body = json_resp.json()
-        assert body["report"]["id"] == str(report.id)
-        assert body["asset"]["value"] == "198.51.100.20"
-        assert body["summary_counts"]["total_vulnerabilities"] == 1
-        assert body["summary_counts"]["by_severity"]["high"] == 1
-        assert body["vulnerabilities"][0]["title"] == "TLS 1.0 enabled"
-        assert "raw_output" not in body["scans"][0]
-
-        pdf_resp = await tenant_client.get(
-            f"/api/v1/reports/{report.id}/download?format=pdf",
-            headers=viewer_a_headers,
-        )
-        assert pdf_resp.status_code == 200, pdf_resp.text
-        assert pdf_resp.headers["content-type"].startswith("application/pdf")
-        assert (
-            pdf_resp.headers["content-disposition"]
-            == 'attachment; filename="report-Informe-Trimestral.pdf"'
-        )
-        assert pdf_resp.content.startswith(b"%PDF-")
-        assert b"INTERNAL_RAW_DO_NOT_LEAK" not in pdf_resp.content
+        _DOWNLOAD_CHECKS[fmt](resp, str(report.id))
 
     @pytest.mark.asyncio
     async def test_download_rejects_invalid_format_with_422(

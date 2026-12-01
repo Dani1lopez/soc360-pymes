@@ -832,46 +832,34 @@ class TestConfigContract:
         ), "the 422 detail MUST name the offending key"
 
     @pytest.mark.asyncio
-    async def test_vulnerability_with_empty_checks_is_422_naming_checks(
+    @pytest.mark.parametrize(
+        ("scan_type", "config", "named_key"),
+        [
+            pytest.param("vulnerability", {"checks": []}, "checks", id="empty-checks"),
+            pytest.param(
+                "web", {"paths": ["admin"]}, "config.paths", id="relative-path"
+            ),
+        ],
+    )
+    async def test_invalid_typed_config_is_422_naming_the_key(
         self,
         tenant_client: AsyncClient,
         admin_a_headers: dict,
         db_session: AsyncSession,
+        scan_type: str,
+        config: dict,
+        named_key: str,
     ) -> None:
         asset_id = await _seed_asset(db_session, "192.0.2.53")
         resp = await tenant_client.post(
             "/api/v1/scans/",
             headers=admin_a_headers,
-            json=_typed_scan_payload(
-                TENANT_A_ID, asset_id, "vulnerability", {"checks": []}
-            ),
+            json=_typed_scan_payload(TENANT_A_ID, asset_id, scan_type, config),
         )
         assert (
             resp.status_code == 422
-        ), f"empty checks MUST be 422, got {resp.status_code}: {resp.text[:300]}"
-        assert "checks" in _detail_text(
-            resp
-        ), "the 422 detail MUST name the offending key"
-
-    @pytest.mark.asyncio
-    async def test_web_with_a_path_not_starting_with_slash_is_422_naming_paths(
-        self,
-        tenant_client: AsyncClient,
-        admin_a_headers: dict,
-        db_session: AsyncSession,
-    ) -> None:
-        asset_id = await _seed_asset(db_session, "192.0.2.53")
-        resp = await tenant_client.post(
-            "/api/v1/scans/",
-            headers=admin_a_headers,
-            json=_typed_scan_payload(
-                TENANT_A_ID, asset_id, "web", {"paths": ["admin"]}
-            ),
-        )
-        assert (
-            resp.status_code == 422
-        ), f"a relative path MUST be 422, got {resp.status_code}: {resp.text[:300]}"
-        assert "config.paths" in _detail_text(
+        ), f"invalid config MUST be 422, got {resp.status_code}: {resp.text[:300]}"
+        assert named_key in _detail_text(
             resp
         ), "the 422 detail MUST name the offending key"
 

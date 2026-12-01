@@ -162,22 +162,34 @@ def _make_client_with_session(
 
 
 @pytest.mark.asyncio
-async def test_session_cap_burst_from_zero_active(isolated_db_session):
-    """6 parallel logins from 0 active sessions → exactly 5 active after."""
+@pytest.mark.parametrize(
+    "seeded_active",
+    [
+        pytest.param(0, id="from-zero"),
+        pytest.param(4, id="from-four"),
+        pytest.param(5, id="from-five"),
+    ],
+)
+async def test_session_cap_burst_holds_at_max(isolated_db_session, seeded_active: int):
+    """6 parallel logins from N active sessions → exactly MAX_ACTIVE_SESSIONS after."""
     user_id = UUID(ADMIN_A_ID)
 
-    # Seed user (committed so login queries can find it)
+    # Seed user + N active tokens (committed so login queries can find them)
     seed = isolated_db_session()
     async with seed.begin():
         await _ensure_user_exists(seed)
         await _cleanup_user_tokens(seed, user_id)
+        if seeded_active:
+            await _seed_active_tokens(seed, user_id, seeded_active)
         await seed.commit()
 
-    # Verify starting state: 0 active
+    # Verify starting state
     verify = isolated_db_session()
     async with verify.begin():
         start_count = await _count_active(verify, user_id)
-    assert start_count == 0, f"Expected 0 active, got {start_count}"
+    assert (
+        start_count == seeded_active
+    ), f"Expected {seeded_active} active, got {start_count}"
 
     # Fire 6 parallel logins, each with its own DB session
     async def _do_login():
@@ -189,68 +201,6 @@ async def test_session_cap_burst_from_zero_active(isolated_db_session):
     assert all(r is not None for r in results), "All logins should succeed"
 
     # Verify final state: exactly MAX_ACTIVE_SESSIONS
-    check = isolated_db_session()
-    async with check.begin():
-        final_count = await _count_active(check, user_id)
-    assert (
-        final_count == MAX_ACTIVE_SESSIONS
-    ), f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"
-
-
-@pytest.mark.asyncio
-async def test_session_cap_burst_from_four_active(isolated_db_session):
-    """6 parallel logins from 4 active sessions → exactly 5 active after."""
-    user_id = UUID(ADMIN_A_ID)
-
-    # Seed user + 4 active tokens (committed)
-    seed = isolated_db_session()
-    async with seed.begin():
-        await _ensure_user_exists(seed)
-        await _cleanup_user_tokens(seed, user_id)
-        await _seed_active_tokens(seed, user_id, 4)
-        await seed.commit()
-
-    # Fire 6 parallel logins
-    async def _do_login():
-        client = _make_client_with_session(isolated_db_session)
-        async with client:
-            return await _login_via_client(client)
-
-    results = await asyncio.gather(*[_do_login() for _ in range(6)])
-    assert all(r is not None for r in results)
-
-    # Verify: exactly 5
-    check = isolated_db_session()
-    async with check.begin():
-        final_count = await _count_active(check, user_id)
-    assert (
-        final_count == MAX_ACTIVE_SESSIONS
-    ), f"Expected {MAX_ACTIVE_SESSIONS} active sessions, got {final_count}"
-
-
-@pytest.mark.asyncio
-async def test_session_cap_burst_from_five_active(isolated_db_session):
-    """6 parallel logins from 5 active sessions → exactly 5 active after."""
-    user_id = UUID(ADMIN_A_ID)
-
-    # Seed user + 5 active tokens (committed)
-    seed = isolated_db_session()
-    async with seed.begin():
-        await _ensure_user_exists(seed)
-        await _cleanup_user_tokens(seed, user_id)
-        await _seed_active_tokens(seed, user_id, 5)
-        await seed.commit()
-
-    # Fire 6 parallel logins
-    async def _do_login():
-        client = _make_client_with_session(isolated_db_session)
-        async with client:
-            return await _login_via_client(client)
-
-    results = await asyncio.gather(*[_do_login() for _ in range(6)])
-    assert all(r is not None for r in results)
-
-    # Verify: exactly 5
     check = isolated_db_session()
     async with check.begin():
         final_count = await _count_active(check, user_id)

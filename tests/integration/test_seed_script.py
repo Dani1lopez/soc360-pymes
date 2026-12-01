@@ -104,8 +104,8 @@ class TestSeedPasswordValidation:
 class TestSeedDataBuilder:
     """Test _build_seed_data() function."""
 
-    def test_returns_tenant_superadmin_and_users(self):
-        """Should return tenant, superadmin, and list of tenant users."""
+    def test_builds_tenant_superadmin_and_hashed_users(self):
+        """Should return the tenant, superadmin and tenant users; passwords are bcrypt-hashed."""
         with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
             import scripts.seed_db as seed_mod
 
@@ -126,13 +126,7 @@ class TestSeedDataBuilder:
         roles = {u["role"] for u in users}
         assert roles == {"admin", "analyst", "viewer"}
 
-    def test_passwords_are_hashed(self):
-        """Passwords should be bcrypt hashed, not plaintext."""
-        with patch.dict(os.environ, _DEFAULT_SEED_ENV, clear=False):
-            import scripts.seed_db as seed_mod
-
-            tenant, superadmin, users = seed_mod._build_seed_data()
-
+        # Passwords should be bcrypt hashed, not plaintext
         configured = set(_DEFAULT_SEED_ENV.values())
         for user in [superadmin, *users]:
             assert user["hashed_password"].startswith("$2b$")

@@ -40,8 +40,18 @@ async def test_get_me_analyst(client: AsyncClient, analyst_a_headers, seed_data)
     assert resp.json()["role"] == "analyst"
 
 
-async def test_get_me_unauthenticated(client: AsyncClient):
-    resp = await client.get("/api/v1/users/me")
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("/api/v1/users/me", id="me"),
+        pytest.param("/api/v1/users/", id="list"),
+        pytest.param(f"/api/v1/users/{ANALYST_A_ID}", id="get-user"),
+    ],
+)
+async def test_user_endpoints_require_authentication(
+    client: AsyncClient, path: str
+) -> None:
+    resp = await client.get(path)
     assert resp.status_code == 401
 
 
@@ -189,41 +199,23 @@ async def test_admin_cannot_create_superadmin(
 
 
 @pytest.mark.integration
-async def test_analyst_cannot_create_any_user(
-    client: AsyncClient, analyst_a_headers, seed_data
+@pytest.mark.parametrize("actor", ["analyst", "viewer"])
+async def test_non_admin_actor_cannot_create_any_user(
+    client: AsyncClient, analyst_a_headers, viewer_a_headers, seed_data, actor: str
 ):
-    """Analyst no puede crear usuarios de ningun tipo."""
+    """Analyst and viewer cannot create users of any role."""
+    headers = {"analyst": analyst_a_headers, "viewer": viewer_a_headers}[actor]
     for role in ["viewer", "analyst", "admin"]:
         resp = await client.post(
             "/api/v1/users/",
             json={
-                "email": f"analyst-tries-{role}@alpha.test",
+                "email": f"{actor}-tries-{role}@alpha.test",
                 "password": "Password123!",
                 "full_name": f"Test {role}",
                 "role": role,
                 "tenant_id": TENANT_A_ID,
             },
-            headers=analyst_a_headers,
-        )
-        assert resp.status_code == 403
-
-
-@pytest.mark.integration
-async def test_viewer_cannot_create_any_user(
-    client: AsyncClient, viewer_a_headers, seed_data
-):
-    """Viewer no puede crear usuarios de ningun tipo."""
-    for role in ["viewer", "analyst", "admin"]:
-        resp = await client.post(
-            "/api/v1/users/",
-            json={
-                "email": f"viewer-tries-{role}@alpha.test",
-                "password": "Password123!",
-                "full_name": f"Test {role}",
-                "role": role,
-                "tenant_id": TENANT_A_ID,
-            },
-            headers=viewer_a_headers,
+            headers=headers,
         )
         assert resp.status_code == 403
 
@@ -391,11 +383,6 @@ async def test_list_users_pagination(client: AsyncClient, admin_a_headers, seed_
     assert len(resp.json()) == 1
 
 
-async def test_list_users_unauthenticated(client: AsyncClient):
-    resp = await client.get("/api/v1/users/")
-    assert resp.status_code == 401
-
-
 # GET /api/v1/users/{user_id}
 
 
@@ -432,11 +419,6 @@ async def test_get_user_viewer_cannot_see_other_user(
 ):
     resp = await client.get(f"/api/v1/users/{ANALYST_A_ID}", headers=viewer_a_headers)
     assert resp.status_code == 403
-
-
-async def test_get_user_unauthenticated(client: AsyncClient):
-    resp = await client.get(f"/api/v1/users/{ANALYST_A_ID}")
-    assert resp.status_code == 401
 
 
 # PATCH /api/v1/users/{user_id}

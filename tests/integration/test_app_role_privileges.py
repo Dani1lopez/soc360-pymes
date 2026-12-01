@@ -74,32 +74,22 @@ async def test_app_role_owns_no_tables(
 
 
 @pytest.mark.asyncio
-async def test_destructive_ddl_drop_table_fails(
+@pytest.mark.parametrize(
+    "statement",
+    [
+        pytest.param("DROP TABLE IF EXISTS assets CASCADE", id="drop-table"),
+        pytest.param("ALTER TABLE assets RENAME TO assets_renamed", id="alter-table"),
+        pytest.param("CREATE TABLE hacker_table (id int)", id="create-table"),
+    ],
+)
+async def test_destructive_and_constructive_ddl_fails(
     db_session: AsyncSession,
+    statement: str,
 ):
-    """Spec #14: DROP TABLE on application tables must raise permission denied."""
+    """Spec #14: DDL on application tables must raise permission denied."""
     with pytest.raises(ProgrammingError):
-        await db_session.execute(text("DROP TABLE IF EXISTS assets CASCADE"))
+        await db_session.execute(text(statement))
     await db_session.rollback()
-
-
-@pytest.mark.asyncio
-async def test_destructive_ddl_alter_table_fails(
-    db_session: AsyncSession,
-):
-    """Spec #14: ALTER TABLE on application tables must raise permission denied."""
-    with pytest.raises(ProgrammingError):
-        await db_session.execute(text("ALTER TABLE assets RENAME TO assets_renamed"))
-    await db_session.rollback()
-
-
-@pytest.mark.asyncio
-async def test_constructive_ddl_fails(
-    db_session: AsyncSession,
-):
-    """Spec #14: CREATE TABLE must raise permission denied."""
-    with pytest.raises(ProgrammingError):
-        await db_session.execute(text("CREATE TABLE hacker_table (id int)"))
 
 
 @pytest.mark.asyncio

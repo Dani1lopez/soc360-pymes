@@ -19,6 +19,7 @@ from app.modules.assets.models import Asset  # noqa: F401
 from app.modules.assets.ownership.models import (  # noqa: F401
     AssetOwnershipDeclaration,
 )
+from app.modules.audit.models import AuditEvent  # noqa: F401
 from app.modules.auth.models import RefreshToken  # noqa: F401
 from app.modules.reports.models import Report  # noqa: F401
 from app.modules.scans.models import Scan  # noqa: F401

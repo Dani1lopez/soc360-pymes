@@ -312,14 +312,24 @@ def _is_lookup_term(bare_term: str) -> bool:
     return base in _SPF_LOOKUP_BARE
 
 
+def _extract_local_all_qualifier(terms: list[str]) -> str | None:
+    for term in terms:
+        qual, bare = _strip_qualifier(term)
+        if bare.lower() == "all":
+            return f"{qual}all"
+    return None
+
+
 async def _count_spf_lookups(
     domain: str,
     terms: list[str],
     *,
     resolver: DnsResolver,
     ancestors: frozenset[str],
-) -> tuple[int, str | None]:
+) -> tuple[int, str | None, str | None]:
     lookups = 0
+    local_all = _extract_local_all_qualifier(terms)
+    redirect_all: str | None = None
     for term in terms:
         _, bare = _strip_qualifier(term)
         lower = bare.lower()
@@ -327,43 +337,47 @@ async def _count_spf_lookups(
             continue
         lookups += 1
         if lookups > MAX_SPF_DNS_LOOKUPS:
-            return lookups, None
+            return lookups, None, local_all or redirect_all
 
         target: str | None = None
+        is_redirect = False
         if lower.startswith("include:"):
             target = normalize_domain(bare.split(":", 1)[1])
         elif lower.startswith("redirect="):
             target = normalize_domain(bare.split("=", 1)[1])
+            is_redirect = True
 
         if target:
             if target in ancestors:
-                return lookups, "spf_include_loop"
+                return lookups, "spf_include_loop", None
             try:
                 sub_txt = await resolver.query_txt(target)
             except DnsNxdomainError:
                 continue
             except DnsTimeoutError:
-                return lookups, "dns_timeout"
+                return lookups, "dns_timeout", None
             except DnsBudgetExceededError:
-                return lookups, "query_budget_exceeded"
+                return lookups, "query_budget_exceeded", None
             except DnsQueryError as exc:
-                return lookups, str(exc)
+                return lookups, str(exc), None
 
             sub_spf = _extract_spf_records(sub_txt)
             if len(sub_spf) == 1:
                 sub_terms = sub_spf[0].split()[1:]
-                sub_count, sub_err = await _count_spf_lookups(
+                sub_count, sub_err, sub_all = await _count_spf_lookups(
                     target,
                     sub_terms,
                     resolver=resolver,
                     ancestors=ancestors | {target},
                 )
                 lookups += sub_count
+                if is_redirect:
+                    redirect_all = sub_all
                 if sub_err:
-                    return lookups, sub_err
+                    return lookups, sub_err, None
                 if lookups > MAX_SPF_DNS_LOOKUPS:
-                    return lookups, None
-    return lookups, None
+                    return lookups, None, local_all or redirect_all
+    return lookups, None, local_all or redirect_all
 
 
 async def check_spf(domain: str, *, resolver: DnsResolver) -> SpfResult:
@@ -389,7 +403,7 @@ async def check_spf(domain: str, *, resolver: DnsResolver) -> SpfResult:
 
     record = spf_records[0]
     terms = record.split()[1:]
-    lookup_count, err = await _count_spf_lookups(
+    lookup_count, err, all_qualifier = await _count_spf_lookups(
         norm, terms, resolver=resolver, ancestors=frozenset({norm})
     )
     if err == "dns_timeout":
@@ -425,15 +439,6 @@ async def check_spf(domain: str, *, resolver: DnsResolver) -> SpfResult:
             error="exceeds_10_dns_lookups",
         )
 
-    all_qualifier: str | None = None
-    has_redirect = False
-    for term in terms:
-        qual, bare = _strip_qualifier(term)
-        if bare.lower() == "all":
-            all_qualifier = f"{qual}all"
-        elif bare.lower().startswith("redirect="):
-            has_redirect = True
-
     if all_qualifier in ("+all", "?all"):
         return SpfResult(
             status="weak_all",
@@ -450,7 +455,7 @@ async def check_spf(domain: str, *, resolver: DnsResolver) -> SpfResult:
             lookup_count=lookup_count,
             mechanisms=terms,
         )
-    if all_qualifier == "-all" or has_redirect:
+    if all_qualifier == "-all":
         return SpfResult(
             status="valid",
             record=record,

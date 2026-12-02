@@ -68,14 +68,15 @@ class TestSecurityHeadersIntegration:
         ],
     )
     async def test_security_headers_on_error_responses(
-        self, method: str, path: str, json_body: dict | None, expected_status: int
+        self,
+        client: AsyncClient,
+        method: str,
+        path: str,
+        json_body: dict | None,
+        expected_status: int,
     ):
         """Security headers should be present on auth 401 and on 404 responses."""
-        app = create_app()
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            resp = await client.request(method, path, json=json_body)
+        resp = await client.request(method, path, json=json_body)
 
         assert resp.status_code == expected_status
         assert resp.headers.get("x-content-type-options") == "nosniff"

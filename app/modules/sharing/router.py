@@ -10,6 +10,11 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from app.core.config import settings
 from app.core.rate_limit import UserRateLimiter
 from app.dependencies import AdminDep, CurrentUserDep, DBWithTenantDep, RedisDep
+from app.modules.sharing.audit import (
+    record_dual_tenant_audit,
+    record_share_viewed,
+    record_single_tenant_audit,
+)
 from app.modules.sharing.grants import GrantNotFoundError, create_share_grant, revoke_share_grant
 from app.modules.sharing.projection import get_supplier_profile_for_customer
 from app.modules.sharing.schemas import (
@@ -71,6 +76,7 @@ async def _enforce_accept_rate_limit(
 )
 async def create_sharing_invitation(
     body: InvitationCreateRequest,
+    request: Request,
     db: DBWithTenantDep,
     current_user: AdminDep,
     redis: RedisDep,
@@ -94,6 +100,16 @@ async def create_sharing_invitation(
         db,
         created_by_tenant_id=current_user.tenant_id,
         direction=body.direction,
+    )
+    await record_single_tenant_audit(
+        db,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.id,
+        action="sharing.invitation_created",
+        target_type="relationship_invitation",
+        target_id=invitation.id,
+        metadata={"direction": body.direction},
+        ip=request.client.host if request.client else None,
     )
     await db.commit()
     return InvitationCreateResponse(
@@ -134,115 +150,23 @@ async def accept_sharing_invitation(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
+    other_tenant_id = (
+        rel.customer_tenant_id
+        if rel.supplier_tenant_id == current_user.tenant_id
+        else rel.supplier_tenant_id
+    )
+    await record_dual_tenant_audit(
+        db,
+        primary_tenant_id=current_user.tenant_id,
+        secondary_tenant_id=other_tenant_id,
+        user_id=current_user.id,
+        action="sharing.invitation_accepted",
+        target_type="tenant_relationship",
+        target_id=rel.id,
+        ip=request.client.host if request.client else None,
+    )
     await db.commit()
     return RelationshipResponse.model_validate(rel)
-
-
-@router.post(
-    "/sharing/relationships/{relationship_id}/grants",
-    response_model=ShareGrantResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_sharing_grant(
-    relationship_id: UUID,
-    body: ShareGrantCreateRequest,
-    db: DBWithTenantDep,
-    current_user: AdminDep,
-) -> ShareGrantResponse:
-    """Create a consented share grant (supplier admin only)."""
-    try:
-        grant = await create_share_grant(
-            db,
-            relationship_id=relationship_id,
-            supplier_tenant_id=current_user.tenant_id,
-            created_by_user_id=current_user.id,
-            scopes=list(body.scopes),
-            expires_at=body.expires_at,
-        )
-    except GrantNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Not found",
-        ) from exc
-    await db.commit()
-    return ShareGrantResponse.model_validate(grant)
-
-
-@router.post(
-    "/sharing/grants/{grant_id}/revoke",
-    response_model=ShareGrantResponse,
-)
-async def revoke_sharing_grant(
-    grant_id: UUID,
-    db: DBWithTenantDep,
-    current_user: AdminDep,
-) -> ShareGrantResponse:
-    """Revoke a share grant immediately (supplier admin only)."""
-    try:
-        grant = await revoke_share_grant(
-            db,
-            grant_id=grant_id,
-            supplier_tenant_id=current_user.tenant_id,
-        )
-    except GrantNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Not found",
-        ) from exc
-    await db.commit()
-    return ShareGrantResponse.model_validate(grant)
-
-
-@router.get(
-    "/suppliers/{relationship_id}/profile",
-    response_model=SupplierProfileResponse,
-)
-async def get_supplier_profile(
-    relationship_id: UUID,
-    db: DBWithTenantDep,
-    current_user: CurrentUserDep,
-) -> SupplierProfileResponse:
-    """Return summarized supplier profile items visible to the customer via RLS."""
-    try:
-        supplier_tenant_id, items = await get_supplier_profile_for_customer(
-            db,
-            relationship_id=relationship_id,
-            customer_tenant_id=current_user.tenant_id,
-        )
-    except LookupError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Not found",
-        ) from exc
-
-    now = datetime.now(UTC)
-    item_responses = []
-    for item in items:
-        is_expired = item.valid_until is not None and item.valid_until < now
-        status_label = (
-            f"caducada el {item.valid_until.date().isoformat()}"
-            if is_expired and item.valid_until is not None
-            else "vigente"
-        )
-        item_responses.append(
-            SharedProfileItemResponse(
-                id=item.id,
-                scope=item.scope,
-                summary=item.summary,
-                evidence_id=item.evidence_id,
-                record_hash=item.record_hash,
-                observed_at=item.observed_at,
-                valid_until=item.valid_until,
-                updated_at=item.updated_at,
-                is_expired=is_expired,
-                status_label=status_label,
-            )
-        )
-    return SupplierProfileResponse(
-        relationship_id=relationship_id,
-        supplier_tenant_id=supplier_tenant_id,
-        items=item_responses,
-    )
 
 
 @router.get(
@@ -276,6 +200,7 @@ async def list_sharing_relationships(
 )
 async def revoke_sharing_relationship(
     relationship_id: UUID,
+    request: Request,
     db: DBWithTenantDep,
     current_user: AdminDep,
 ) -> RelationshipResponse:
@@ -291,6 +216,21 @@ async def revoke_sharing_relationship(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Not found",
         ) from exc
+    other_tenant_id = (
+        rel.customer_tenant_id
+        if rel.supplier_tenant_id == current_user.tenant_id
+        else rel.supplier_tenant_id
+    )
+    await record_dual_tenant_audit(
+        db,
+        primary_tenant_id=current_user.tenant_id,
+        secondary_tenant_id=other_tenant_id,
+        user_id=current_user.id,
+        action="sharing.relationship_revoked",
+        target_type="tenant_relationship",
+        target_id=rel.id,
+        ip=request.client.host if request.client else None,
+    )
     await db.commit()
     return RelationshipResponse.model_validate(rel)
 
@@ -303,6 +243,7 @@ async def revoke_sharing_relationship(
 async def create_sharing_grant(
     relationship_id: UUID,
     body: ShareGrantCreateRequest,
+    request: Request,
     db: DBWithTenantDep,
     current_user: AdminDep,
 ) -> ShareGrantResponse:
@@ -321,6 +262,25 @@ async def create_sharing_grant(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Not found",
         ) from exc
+    from sqlalchemy import select
+    from app.modules.sharing.models import TenantRelationship
+
+    rel = (
+        await db.execute(
+            select(TenantRelationship).where(TenantRelationship.id == relationship_id)
+        )
+    ).scalar_one()
+    await record_dual_tenant_audit(
+        db,
+        primary_tenant_id=current_user.tenant_id,
+        secondary_tenant_id=rel.customer_tenant_id,
+        user_id=current_user.id,
+        action="sharing.grant_created",
+        target_type="share_grant",
+        target_id=grant.id,
+        metadata={"scopes": list(grant.scopes)},
+        ip=request.client.host if request.client else None,
+    )
     await db.commit()
     return ShareGrantResponse.model_validate(grant)
 
@@ -331,6 +291,7 @@ async def create_sharing_grant(
 )
 async def revoke_sharing_grant(
     grant_id: UUID,
+    request: Request,
     db: DBWithTenantDep,
     current_user: AdminDep,
 ) -> ShareGrantResponse:
@@ -346,6 +307,24 @@ async def revoke_sharing_grant(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Not found",
         ) from exc
+    from sqlalchemy import select
+    from app.modules.sharing.models import TenantRelationship
+
+    rel = (
+        await db.execute(
+            select(TenantRelationship).where(TenantRelationship.id == grant.relationship_id)
+        )
+    ).scalar_one()
+    await record_dual_tenant_audit(
+        db,
+        primary_tenant_id=current_user.tenant_id,
+        secondary_tenant_id=rel.customer_tenant_id,
+        user_id=current_user.id,
+        action="sharing.grant_revoked",
+        target_type="share_grant",
+        target_id=grant.id,
+        ip=request.client.host if request.client else None,
+    )
     await db.commit()
     return ShareGrantResponse.model_validate(grant)
 
@@ -356,8 +335,10 @@ async def revoke_sharing_grant(
 )
 async def get_supplier_profile(
     relationship_id: UUID,
+    request: Request,
     db: DBWithTenantDep,
     current_user: CurrentUserDep,
+    redis: RedisDep,
 ) -> SupplierProfileResponse:
     """Return summarized supplier profile items visible to the customer via RLS."""
     try:
@@ -371,6 +352,16 @@ async def get_supplier_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Not found",
         ) from exc
+
+    await record_share_viewed(
+        db,
+        redis,
+        supplier_tenant_id=supplier_tenant_id,
+        customer_tenant_id=current_user.tenant_id,
+        relationship_id=relationship_id,
+        ip=request.client.host if request.client else None,
+    )
+    await db.commit()
 
     now = datetime.now(UTC)
     item_responses = []

@@ -4,217 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Login */
-        post: operations["login_api_v1_auth_login_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Refresh */
-        post: operations["refresh_api_v1_auth_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Logout */
-        post: operations["logout_api_v1_auth_logout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/change-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Change Password */
-        post: operations["change_password_api_v1_auth_change_password_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tenants/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Listar todos los tenants
-         * @description Lista paginada de tenants
-         */
-        get: operations["list_tenants_api_v1_tenants__get"];
-        put?: never;
-        /**
-         * Crear nuevo tenant
-         * @description Crea una nueva organizacion- Solo superadmin
-         */
-        post: operations["create_tenant_api_v1_tenants__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tenants/{tenant_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Obtener tenant por id
-         * @description Obtiene un tenant por id.
-         *
-         *     The cross-tenant pre-check fires inside the Depends (R01 tenants,
-         *     RK-6 unified 403 contract). Cross-tenant access returns 403 with
-         *     a `cross_tenant_access_blocked` log line. The Depends handles both
-         *     the pre-check and the 404-on-missing-row case.
-         */
-        get: operations["get_tenant_api_v1_tenants__tenant_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Desactivar tenant
-         * @description Desactiva un tenant, sus usuarios, y revoca todas las sesiones
-         */
-        delete: operations["deactivate_tenant_api_v1_tenants__tenant_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Actualizar tenant
-         * @description Actualiza campos de un tenant
-         */
-        patch: operations["update_tenant_api_v1_tenants__tenant_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/users/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Me
-         * @description Devuelve el perfil del usuario autenticado
-         */
-        get: operations["get_me_api_v1_users_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Users
-         * @description Lista de usuarios
-         */
-        get: operations["list_users_api_v1_users__get"];
-        put?: never;
-        /**
-         * Create User
-         * @description Crea un nuevo usuario
-         */
-        post: operations["create_user_api_v1_users__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{user_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get User
-         * @description Obtiene un usuario por ID.
-         *
-         *     The cross-tenant pre-check fires inside the Depends (R01, R04, R05).
-         *     A same-tenant admin or the user themselves can read; cross-tenant
-         *     access returns 403 with a `cross_tenant_access_blocked` log line.
-         */
-        get: operations["get_user_api_v1_users__user_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Deactivate User
-         * @description Desactiva un usuario y revoca todas sus sesiones.
-         *
-         *     The cross-tenant pre-check fires inside the Depends (R03, R04, R05).
-         *     The in-router policy checks (self-deactivation 409, superadmin
-         *     deactivation 403, admin-deactivates-admin 403) STAY HERE — they
-         *     are policy rules, not tenant rules.
-         */
-        delete: operations["deactivate_user_api_v1_users__user_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update User
-         * @description Actualiza un usuario.
-         *
-         *     The cross-tenant pre-check fires inside the Depends (R02, R04, R05).
-         *     The in-router policy checks (self-deactivation 409, role hierarchy
-         *     403, admin-modifies-superadmin 403) STAY HERE — they are policy
-         *     rules, not tenant rules.
-         */
-        patch: operations["update_user_api_v1_users__user_id__patch"];
-        trace?: never;
-    };
     "/api/v1/assets/": {
         parameters: {
             query?: never;
@@ -296,23 +85,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/assets/{asset_id}/ownership/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Verify the newest ownership challenge of an asset */
-        post: operations["verify_ownership_api_v1_assets__asset_id__ownership_verify_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/assets/{asset_id}/ownership/approve": {
         parameters: {
             query?: never;
@@ -353,67 +125,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/scans/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List scans (paginated), optionally filtered by asset
-         * @description List scans visible to ``current_user``, newest first.
-         *
-         *     With ``asset_id`` the SAME asset resolution as POST runs first, so an
-         *     invisible or missing asset is 404 rather than an empty page.
-         */
-        get: operations["list_scans_api_v1_scans__get"];
-        put?: never;
-        /**
-         * Create a new scan definition
-         * @description Create a new scan for a visible asset of the effective target tenant.
-         *
-         *     The asset must resolve as ``Asset.id == asset_id`` AND
-         *     ``Asset.tenant_id == effective tenant`` (even for a superadmin — this
-         *     validates the scan/asset coherence, not global visibility). A miss is
-         *     404 ``scan asset not found`` and nothing is persisted.
-         */
-        post: operations["create_scan_api_v1_scans__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/scans/{scan_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a scan by id
-         * @description Return the scan, or 404 if it doesn't exist in the visible scope.
-         */
-        get: operations["get_scan_api_v1_scans__scan_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete a scan
-         * @description Delete a scan. 404 if it doesn't exist in the visible scope.
-         */
-        delete: operations["delete_scan_api_v1_scans__scan_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update a scan
-         * @description Apply a partial update to a scan.
-         */
-        patch: operations["update_scan_api_v1_scans__scan_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/scans/{scan_id}/run": {
+    "/api/v1/assets/{asset_id}/ownership/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -422,22 +134,35 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Dispatch a pending scan for asynchronous execution
-         * @description Commit the dispatch as the source of truth, then ring a best-effort bell.
-         *
-         *     Broker delivery is only a hint to the worker: failure still returns 202
-         *     and preserves the committed dispatch. The periodic pump recovers a lost
-         *     bell by waking the worker to claim pending work from PostgreSQL.
-         */
-        post: operations["run_scan_api_v1_scans__scan_id__run_post"];
+        /** Verify the newest ownership challenge of an asset */
+        post: operations["verify_ownership_api_v1_assets__asset_id__ownership_verify_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/scans/{scan_id}/cancel": {
+    "/api/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audit Events
+         * @description List append-only audit events scoped by tenant RLS with cursor pagination.
+         */
+        get: operations["get_audit_events_api_v1_audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
             header?: never;
@@ -446,154 +171,59 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Cancel a pending or running scan
-         * @description Stop an open scan, regardless of the execution kill switch.
-         *
-         *     Terminal scans return 409; missing or invisible scans return 404.
-         *     The worker observes cancellation and terminates the running subprocess.
-         */
-        post: operations["cancel_scan_api_v1_scans__scan_id__cancel_post"];
+        /** Change Password */
+        post: operations["change_password_api_v1_auth_change_password_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/vulnerabilities/": {
+    "/api/v1/auth/login": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List vulnerabilities (paginated), optionally filtered by scan, status, and severity
-         * @description List vulnerabilities visible to ``current_user``, newest first or by priority.
-         *
-         *     With ``scan_id`` the SAME scan resolution as POST runs first, so an
-         *     invisible or missing scan is 404 rather than an empty page.
-         */
-        get: operations["list_vulnerabilities_api_v1_vulnerabilities__get"];
+        get?: never;
         put?: never;
-        /**
-         * Create a new vulnerability
-         * @description Create a new vulnerability for a visible scan of the effective target tenant.
-         *
-         *     The scan must resolve as ``Scan.id == scan_id`` AND
-         *     ``Scan.tenant_id == effective tenant`` (even for a superadmin — this
-         *     validates the vulnerability/scan coherence, not global visibility). A
-         *     miss is 404 ``vulnerability scan not found`` and nothing is persisted.
-         */
-        post: operations["create_vulnerability_api_v1_vulnerabilities__post"];
+        /** Login */
+        post: operations["login_api_v1_auth_login_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/vulnerabilities/{vulnerability_id}": {
+    "/api/v1/auth/logout": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get a vulnerability by id
-         * @description Return the vulnerability, or 404 if it doesn't exist in the visible scope.
-         */
-        get: operations["get_vulnerability_api_v1_vulnerabilities__vulnerability_id__get"];
+        get?: never;
         put?: never;
-        post?: never;
-        /**
-         * Delete a vulnerability
-         * @description Delete a vulnerability. 404 if it doesn't exist in the visible scope.
-         */
-        delete: operations["delete_vulnerability_api_v1_vulnerabilities__vulnerability_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update a vulnerability
-         * @description Apply a partial update to a vulnerability.
-         */
-        patch: operations["update_vulnerability_api_v1_vulnerabilities__vulnerability_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/reports/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List reports (paginated), optionally filtered
-         * @description List reports visible to ``current_user``, newest first.
-         *
-         *     With ``asset_id`` the SAME asset resolution as POST runs first, so an
-         *     invisible or missing asset is 404 rather than an empty page.
-         */
-        get: operations["list_reports_api_v1_reports__get"];
-        put?: never;
-        /**
-         * Create a new report
-         * @description Create a new report for a visible asset of the effective target tenant.
-         *
-         *     The asset must resolve as ``Asset.id == asset_id`` AND
-         *     ``Asset.tenant_id == effective tenant`` (even for a superadmin — this
-         *     validates the report/asset coherence, not global visibility). A miss is
-         *     404 ``report asset not found`` and nothing is persisted.
-         */
-        post: operations["create_report_api_v1_reports__post"];
+        /** Logout */
+        post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/reports/{report_id}": {
+    "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get a report by id
-         * @description Return the report, or 404 if it doesn't exist in the visible scope.
-         */
-        get: operations["get_report_api_v1_reports__report_id__get"];
+        get?: never;
         put?: never;
-        post?: never;
-        /**
-         * Delete a report
-         * @description Delete a report. 404 if it doesn't exist in the visible scope.
-         */
-        delete: operations["delete_report_api_v1_reports__report_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update a report
-         * @description Apply a partial update to a report.
-         */
-        patch: operations["update_report_api_v1_reports__report_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/reports/{report_id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Download a report as Markdown, JSON, or PDF
-         * @description Download a report rendered from public asset/scan/vulnerability fields.
-         */
-        get: operations["download_report_api_v1_reports__report_id__download_get"];
-        put?: never;
-        post?: never;
+        /** Refresh */
+        post: operations["refresh_api_v1_auth_refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -663,61 +293,6 @@ export interface paths {
         };
         /** List paginated email posture check history for a domain */
         get: operations["get_domain_history_api_v1_email_posture_domains__asset_id__history_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/vulnerabilities/{vulnerability_id}/enrichment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Enrichment */
-        get: operations["get_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_get"];
-        put?: never;
-        /** Request Enrichment */
-        post: operations["request_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/scans/{scan_id}/enrichment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Request Scan Enrichment */
-        post: operations["request_scan_enrichment_api_v1_scans__scan_id__enrichment_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/audit-events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Audit Events
-         * @description List append-only audit events scoped by tenant RLS with cursor pagination.
-         */
-        get: operations["get_audit_events_api_v1_audit_events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -806,7 +381,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/transparency/head": {
+    "/api/v1/reports/": {
         parameters: {
             query?: never;
             header?: never;
@@ -814,10 +389,70 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Latest Tree Head
-         * @description Return the latest Signed Tree Head (public, rate-limited by IP).
+         * List reports (paginated), optionally filtered
+         * @description List reports visible to ``current_user``, newest first.
+         *
+         *     With ``asset_id`` the SAME asset resolution as POST runs first, so an
+         *     invisible or missing asset is 404 rather than an empty page.
          */
-        get: operations["get_latest_tree_head_api_v1_transparency_head_get"];
+        get: operations["list_reports_api_v1_reports__get"];
+        put?: never;
+        /**
+         * Create a new report
+         * @description Create a new report for a visible asset of the effective target tenant.
+         *
+         *     The asset must resolve as ``Asset.id == asset_id`` AND
+         *     ``Asset.tenant_id == effective tenant`` (even for a superadmin — this
+         *     validates the report/asset coherence, not global visibility). A miss is
+         *     404 ``report asset not found`` and nothing is persisted.
+         */
+        post: operations["create_report_api_v1_reports__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a report by id
+         * @description Return the report, or 404 if it doesn't exist in the visible scope.
+         */
+        get: operations["get_report_api_v1_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a report
+         * @description Delete a report. 404 if it doesn't exist in the visible scope.
+         */
+        delete: operations["delete_report_api_v1_reports__report_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a report
+         * @description Apply a partial update to a report.
+         */
+        patch: operations["update_report_api_v1_reports__report_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a report as Markdown, JSON, or PDF
+         * @description Download a report rendered from public asset/scan/vulnerability fields.
+         */
+        get: operations["download_report_api_v1_reports__report_id__download_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -826,7 +461,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/transparency/proof/inclusion": {
+    "/api/v1/scans/": {
         parameters: {
             query?: never;
             header?: never;
@@ -834,19 +469,31 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Inclusion Proof
-         * @description Return Merkle inclusion proof for ``record_hash`` in ``tree_size``.
+         * List scans (paginated), optionally filtered by asset
+         * @description List scans visible to ``current_user``, newest first.
+         *
+         *     With ``asset_id`` the SAME asset resolution as POST runs first, so an
+         *     invisible or missing asset is 404 rather than an empty page.
          */
-        get: operations["get_inclusion_proof_api_v1_transparency_proof_inclusion_get"];
+        get: operations["list_scans_api_v1_scans__get"];
         put?: never;
-        post?: never;
+        /**
+         * Create a new scan definition
+         * @description Create a new scan for a visible asset of the effective target tenant.
+         *
+         *     The asset must resolve as ``Asset.id == asset_id`` AND
+         *     ``Asset.tenant_id == effective tenant`` (even for a superadmin — this
+         *     validates the scan/asset coherence, not global visibility). A miss is
+         *     404 ``scan asset not found`` and nothing is persisted.
+         */
+        post: operations["create_scan_api_v1_scans__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/transparency/proof/consistency": {
+    "/api/v1/scans/{scan_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -854,12 +501,104 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Consistency Proof
-         * @description Return Merkle consistency proof between two sealed tree sizes.
+         * Get a scan by id
+         * @description Return the scan, or 404 if it doesn't exist in the visible scope.
          */
-        get: operations["get_consistency_proof_api_v1_transparency_proof_consistency_get"];
+        get: operations["get_scan_api_v1_scans__scan_id__get"];
         put?: never;
         post?: never;
+        /**
+         * Delete a scan
+         * @description Delete a scan. 404 if it doesn't exist in the visible scope.
+         */
+        delete: operations["delete_scan_api_v1_scans__scan_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a scan
+         * @description Apply a partial update to a scan.
+         */
+        patch: operations["update_scan_api_v1_scans__scan_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending or running scan
+         * @description Stop an open scan, regardless of the execution kill switch.
+         *
+         *     Terminal scans return 409; missing or invisible scans return 404.
+         *     The worker observes cancellation and terminates the running subprocess.
+         */
+        post: operations["cancel_scan_api_v1_scans__scan_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/enrichment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Scan Enrichment */
+        post: operations["request_scan_enrichment_api_v1_scans__scan_id__enrichment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispatch a pending scan for asynchronous execution
+         * @description Commit the dispatch as the source of truth, then ring a best-effort bell.
+         *
+         *     Broker delivery is only a hint to the worker: failure still returns 202
+         *     and preserves the committed dispatch. The periodic pump recovers a lost
+         *     bell by waking the worker to claim pending work from PostgreSQL.
+         */
+        post: operations["run_scan_api_v1_scans__scan_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sharing/grants/{grant_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Sharing Grant
+         * @description Revoke a share grant immediately (supplier admin only).
+         */
+        post: operations["revoke_sharing_grant_api_v1_sharing_grants__grant_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -926,26 +665,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sharing/relationships/{relationship_id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke Sharing Relationship
-         * @description Revoke a relationship immediately.
-         */
-        post: operations["revoke_sharing_relationship_api_v1_sharing_relationships__relationship_id__revoke_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/sharing/relationships/{relationship_id}/grants": {
         parameters: {
             query?: never;
@@ -966,7 +685,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sharing/grants/{grant_id}/revoke": {
+    "/api/v1/sharing/relationships/{relationship_id}/revoke": {
         parameters: {
             query?: never;
             header?: never;
@@ -976,10 +695,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Revoke Sharing Grant
-         * @description Revoke a share grant immediately (supplier admin only).
+         * Revoke Sharing Relationship
+         * @description Revoke a relationship immediately.
          */
-        post: operations["revoke_sharing_grant_api_v1_sharing_grants__grant_id__revoke_post"];
+        post: operations["revoke_sharing_relationship_api_v1_sharing_relationships__relationship_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1000,6 +719,287 @@ export interface paths {
         get: operations["get_supplier_profile_api_v1_suppliers__relationship_id__profile_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar todos los tenants
+         * @description Lista paginada de tenants
+         */
+        get: operations["list_tenants_api_v1_tenants__get"];
+        put?: never;
+        /**
+         * Crear nuevo tenant
+         * @description Crea una nueva organizacion- Solo superadmin
+         */
+        post: operations["create_tenant_api_v1_tenants__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener tenant por id
+         * @description Obtiene un tenant por id.
+         *
+         *     The cross-tenant pre-check fires inside the Depends (R01 tenants,
+         *     RK-6 unified 403 contract). Cross-tenant access returns 403 with
+         *     a `cross_tenant_access_blocked` log line. The Depends handles both
+         *     the pre-check and the 404-on-missing-row case.
+         */
+        get: operations["get_tenant_api_v1_tenants__tenant_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Desactivar tenant
+         * @description Desactiva un tenant, sus usuarios, y revoca todas las sesiones
+         */
+        delete: operations["deactivate_tenant_api_v1_tenants__tenant_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar tenant
+         * @description Actualiza campos de un tenant
+         */
+        patch: operations["update_tenant_api_v1_tenants__tenant_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/transparency/head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Tree Head
+         * @description Return the latest Signed Tree Head (public, rate-limited by IP).
+         */
+        get: operations["get_latest_tree_head_api_v1_transparency_head_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transparency/proof/consistency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Consistency Proof
+         * @description Return Merkle consistency proof between two sealed tree sizes.
+         */
+        get: operations["get_consistency_proof_api_v1_transparency_proof_consistency_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transparency/proof/inclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Inclusion Proof
+         * @description Return Merkle inclusion proof for ``record_hash`` in ``tree_size``.
+         */
+        get: operations["get_inclusion_proof_api_v1_transparency_proof_inclusion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Users
+         * @description Lista de usuarios
+         */
+        get: operations["list_users_api_v1_users__get"];
+        put?: never;
+        /**
+         * Create User
+         * @description Crea un nuevo usuario
+         */
+        post: operations["create_user_api_v1_users__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Me
+         * @description Devuelve el perfil del usuario autenticado
+         */
+        get: operations["get_me_api_v1_users_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get User
+         * @description Obtiene un usuario por ID.
+         *
+         *     The cross-tenant pre-check fires inside the Depends (R01, R04, R05).
+         *     A same-tenant admin or the user themselves can read; cross-tenant
+         *     access returns 403 with a `cross_tenant_access_blocked` log line.
+         */
+        get: operations["get_user_api_v1_users__user_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Deactivate User
+         * @description Desactiva un usuario y revoca todas sus sesiones.
+         *
+         *     The cross-tenant pre-check fires inside the Depends (R03, R04, R05).
+         *     The in-router policy checks (self-deactivation 409, superadmin
+         *     deactivation 403, admin-deactivates-admin 403) STAY HERE — they
+         *     are policy rules, not tenant rules.
+         */
+        delete: operations["deactivate_user_api_v1_users__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update User
+         * @description Actualiza un usuario.
+         *
+         *     The cross-tenant pre-check fires inside the Depends (R02, R04, R05).
+         *     The in-router policy checks (self-deactivation 409, role hierarchy
+         *     403, admin-modifies-superadmin 403) STAY HERE — they are policy
+         *     rules, not tenant rules.
+         */
+        patch: operations["update_user_api_v1_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/vulnerabilities/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List vulnerabilities (paginated), optionally filtered by scan, status, and severity
+         * @description List vulnerabilities visible to ``current_user``, newest first or by priority.
+         *
+         *     With ``scan_id`` the SAME scan resolution as POST runs first, so an
+         *     invisible or missing scan is 404 rather than an empty page.
+         */
+        get: operations["list_vulnerabilities_api_v1_vulnerabilities__get"];
+        put?: never;
+        /**
+         * Create a new vulnerability
+         * @description Create a new vulnerability for a visible scan of the effective target tenant.
+         *
+         *     The scan must resolve as ``Scan.id == scan_id`` AND
+         *     ``Scan.tenant_id == effective tenant`` (even for a superadmin — this
+         *     validates the vulnerability/scan coherence, not global visibility). A
+         *     miss is 404 ``vulnerability scan not found`` and nothing is persisted.
+         */
+        post: operations["create_vulnerability_api_v1_vulnerabilities__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vulnerabilities/{vulnerability_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a vulnerability by id
+         * @description Return the vulnerability, or 404 if it doesn't exist in the visible scope.
+         */
+        get: operations["get_vulnerability_api_v1_vulnerabilities__vulnerability_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a vulnerability
+         * @description Delete a vulnerability. 404 if it doesn't exist in the visible scope.
+         */
+        delete: operations["delete_vulnerability_api_v1_vulnerabilities__vulnerability_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a vulnerability
+         * @description Apply a partial update to a vulnerability.
+         */
+        patch: operations["update_vulnerability_api_v1_vulnerabilities__vulnerability_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/vulnerabilities/{vulnerability_id}/enrichment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Enrichment */
+        get: operations["get_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_get"];
+        put?: never;
+        /** Request Enrichment */
+        post: operations["request_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1054,32 +1054,32 @@ export interface components {
          */
         AssetResponse: {
             /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
              * Id
              * Format: uuid
              */
             id: string;
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "ip" | "domain" | "hostname" | "web_app" | "subnet" | "cloud_resource";
-            /** Value */
-            value: string;
             /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
             /**
-             * Created At
-             * Format: date-time
+             * Type
+             * @enum {string}
              */
-            created_at: string;
+            type: "ip" | "domain" | "hostname" | "web_app" | "subnet" | "cloud_resource";
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+            /** Value */
+            value: string;
         };
         /**
          * AssetUpdate
@@ -1097,47 +1097,47 @@ export interface components {
         };
         /** AuditEventPageResponse */
         AuditEventPageResponse: {
-            /** Items */
-            items: components["schemas"]["AuditEventResponse"][];
-            /** Next Cursor */
-            next_cursor?: string | null;
             /**
              * Has More
              * @default false
              */
             has_more: boolean;
+            /** Items */
+            items: components["schemas"]["AuditEventResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** AuditEventResponse */
         AuditEventResponse: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Tenant Id */
-            tenant_id: string | null;
-            /** Actor User Id */
-            actor_user_id: string | null;
+            /** Action */
+            action: string;
             /**
              * Actor Type
              * @enum {string}
              */
             actor_type: "user" | "system" | "share_grantee";
-            /** Action */
-            action: string;
-            /** Target Type */
-            target_type: string;
-            /** Target Id */
-            target_id: string | null;
-            /** Metadata */
-            metadata: Record<string, never>;
-            /** Ip Hash */
-            ip_hash: string | null;
+            /** Actor User Id */
+            actor_user_id: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ip Hash */
+            ip_hash: string | null;
+            /** Metadata */
+            metadata: Record<string, never>;
+            /** Target Id */
+            target_id: string | null;
+            /** Target Type */
+            target_type: string;
+            /** Tenant Id */
+            tenant_id: string | null;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -1153,26 +1153,26 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
-            /** Value */
-            value: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "cloud_resource";
+            /** Value */
+            value: string;
         };
         /** ConsistencyProofResponse */
         ConsistencyProofResponse: {
             /** First */
             first: number;
-            /** Second */
-            second: number;
             /** First Root */
             first_root: string;
-            /** Second Root */
-            second_root: string;
             /** Hashes */
             hashes: string[];
+            /** Second */
+            second: number;
+            /** Second Root */
+            second_root: string;
         };
         /**
          * CoverageMetric
@@ -1181,8 +1181,6 @@ export interface components {
         CoverageMetric: {
             /** Covered */
             covered: number;
-            /** Total */
-            total: number;
             /**
              * Ratio
              * @description 0..1 fraction rounded to 4 decimals; None when total is 0 (no data, not 0 %).
@@ -1193,6 +1191,8 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /** Total */
+            total: number;
         };
         /**
          * DashboardSummary
@@ -1200,29 +1200,29 @@ export interface components {
          */
         DashboardSummary: {
             /**
-             * Tenant Id
-             * Format: uuid
+             * Actively Exploited Open
+             * @default 0
              */
-            tenant_id: string;
+            actively_exploited_open: number;
+            /** Assets Monitored */
+            assets_monitored: number;
+            coverage_24h: components["schemas"]["CoverageMetric"];
             /**
              * Generated At
              * Format: date-time
              */
             generated_at: string;
-            /** Assets Monitored */
-            assets_monitored: number;
             open_by_severity: components["schemas"]["SeverityCounts"];
-            coverage_24h: components["schemas"]["CoverageMetric"];
-            /** Trend 30D */
-            trend_30d: components["schemas"]["TrendDay"][];
             scan_success_30d: components["schemas"]["ScanSuccessMetric"];
             /**
-             * Actively Exploited Open
-             * @default 0
+             * Tenant Id
+             * Format: uuid
              */
-            actively_exploited_open: number;
+            tenant_id: string;
             /** Threat Intel Updated At */
             threat_intel_updated_at?: string | null;
+            /** Trend 30D */
+            trend_30d: components["schemas"]["TrendDay"][];
         };
         /** DiscoveryConfig */
         DiscoveryConfig: {
@@ -1232,26 +1232,30 @@ export interface components {
         /** DiscoveryScanCreate */
         DiscoveryScanCreate: {
             /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            config: components["schemas"]["DiscoveryConfig"];
+            /** Name */
+            name: string;
+            /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
             /**
-             * Asset Id
-             * Format: uuid
-             */
-            asset_id: string;
-            /** Name */
-            name: string;
-            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "discovery";
-            config: components["schemas"]["DiscoveryConfig"];
         };
         /** DkimResultSchema */
         DkimResultSchema: {
+            /** Found Selectors */
+            found_selectors?: string[];
+            /** Records */
+            records?: components["schemas"]["DkimSelectorResultSchema"][];
             /**
              * Status
              * @enum {string}
@@ -1259,13 +1263,13 @@ export interface components {
             status: "found" | "not_found_in_tested_selectors" | "revoked" | "unknown";
             /** Tested Selectors */
             tested_selectors?: string[];
-            /** Found Selectors */
-            found_selectors?: string[];
-            /** Records */
-            records?: components["schemas"]["DkimSelectorResultSchema"][];
         };
         /** DkimSelectorResultSchema */
         DkimSelectorResultSchema: {
+            /** Key Type */
+            key_type?: string | null;
+            /** Record */
+            record?: string | null;
             /** Selector */
             selector: string;
             /**
@@ -1273,29 +1277,9 @@ export interface components {
              * @enum {string}
              */
             status: "found" | "revoked" | "not_found" | "invalid" | "unknown";
-            /** Record */
-            record?: string | null;
-            /** Key Type */
-            key_type?: string | null;
         };
         /** DmarcResultSchema */
         DmarcResultSchema: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "enforced" | "monitoring" | "partial_enforcement" | "missing" | "invalid" | "unknown";
-            /** Policy */
-            policy?: string | null;
-            /** Subdomain Policy */
-            subdomain_policy?: string | null;
-            /**
-             * Pct
-             * @default 100
-             */
-            pct: number;
-            /** Rua */
-            rua?: string[];
             /**
              * Adkim
              * @default r
@@ -1306,12 +1290,28 @@ export interface components {
              * @default r
              */
             aspf: string;
-            /** Record */
-            record?: string | null;
-            /** Inherited From */
-            inherited_from?: string | null;
             /** Error */
             error?: string | null;
+            /** Inherited From */
+            inherited_from?: string | null;
+            /**
+             * Pct
+             * @default 100
+             */
+            pct: number;
+            /** Policy */
+            policy?: string | null;
+            /** Record */
+            record?: string | null;
+            /** Rua */
+            rua?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "enforced" | "monitoring" | "partial_enforcement" | "missing" | "invalid" | "unknown";
+            /** Subdomain Policy */
+            subdomain_policy?: string | null;
         };
         /** DomainAssetCreate */
         DomainAssetCreate: {
@@ -1320,13 +1320,13 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
-            /** Value */
-            value: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "domain";
+            /** Value */
+            value: string;
         };
         /**
          * EmailPostureCheckRequest
@@ -1339,41 +1339,41 @@ export interface components {
         /** EmailPostureCheckResponse */
         EmailPostureCheckResponse: {
             /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
              * Asset Id
              * Format: uuid
              */
             asset_id: string;
-            /** Domain */
-            domain: string;
             /**
              * Checked At
              * Format: date-time
              */
             checked_at: string;
+            /** Domain */
+            domain: string;
+            /** Guidance */
+            guidance: components["schemas"]["EmailPostureGuidanceItem"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /**
              * Overall
              * @enum {string}
              */
             overall: "protected" | "partial" | "spoofable" | "unknown";
             results: components["schemas"]["EmailPostureResultsSchema"];
-            /** Guidance */
-            guidance: components["schemas"]["EmailPostureGuidanceItem"][];
         };
         /** EmailPostureDomainListResponse */
         EmailPostureDomainListResponse: {
             /** Items */
             items: components["schemas"]["EmailPostureDomainSummary"][];
-            /** Total */
-            total: number;
             /** Limit */
             limit: number;
             /** Offset */
             offset: number;
+            /** Total */
+            total: number;
         };
         /** EmailPostureDomainSummary */
         EmailPostureDomainSummary: {
@@ -1384,18 +1384,18 @@ export interface components {
             asset_id: string;
             /** Domain */
             domain: string;
-            /** Verified */
-            verified: boolean;
             /** Latest Check Id */
             latest_check_id?: string | null;
             /** Latest Checked At */
             latest_checked_at?: string | null;
+            /** Latest Guidance */
+            latest_guidance?: components["schemas"]["EmailPostureGuidanceItem"][];
             /** Latest Overall */
             latest_overall?: ("protected" | "partial" | "spoofable" | "unknown") | null;
             /** Latest Results */
             latest_results?: components["schemas"]["EmailPostureResultsSchema"] | Record<string, never> | null;
-            /** Latest Guidance */
-            latest_guidance?: components["schemas"]["EmailPostureGuidanceItem"][];
+            /** Verified */
+            verified: boolean;
         };
         /** EmailPostureGuidanceItem */
         EmailPostureGuidanceItem: {
@@ -1406,31 +1406,26 @@ export interface components {
              * @enum {string}
              */
             protocol: "spf" | "dmarc" | "dkim" | "mta_sts" | "general";
+            /** Reference Url */
+            reference_url: string;
             /**
              * Severity
              * @enum {string}
              */
             severity: "high" | "medium" | "info";
-            /** Title */
-            title: string;
-            /** What It Means */
-            what_it_means: string;
             /** Steps */
             steps: string[];
             /** Suggested Record */
             suggested_record?: string | null;
             /** Suggested Record Host */
             suggested_record_host?: string | null;
-            /** Reference Url */
-            reference_url: string;
+            /** Title */
+            title: string;
+            /** What It Means */
+            what_it_means: string;
         };
         /** EmailPostureHistoryItem */
         EmailPostureHistoryItem: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
             /**
              * Asset Id
              * Format: uuid
@@ -1441,6 +1436,11 @@ export interface components {
              * Format: date-time
              */
             checked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /**
              * Overall
              * @enum {string}
@@ -1453,57 +1453,57 @@ export interface components {
         EmailPostureHistoryResponse: {
             /** Items */
             items: components["schemas"]["EmailPostureHistoryItem"][];
-            /** Total */
-            total: number;
             /** Limit */
             limit: number;
             /** Offset */
             offset: number;
+            /** Total */
+            total: number;
         };
         /** EmailPostureResultsSchema */
         EmailPostureResultsSchema: {
-            /**
-             * Schema Version
-             * @default 1
-             */
-            schema_version: number;
+            dkim: components["schemas"]["DkimResultSchema"];
+            dmarc: components["schemas"]["DmarcResultSchema"];
             /** Domain */
             domain: string;
+            mta_sts: components["schemas"]["MtaStsResultSchema"];
+            mx: components["schemas"]["MxResultSchema"];
             /**
              * Overall
              * @enum {string}
              */
             overall: "protected" | "partial" | "spoofable" | "unknown";
-            mx: components["schemas"]["MxResultSchema"];
-            spf: components["schemas"]["SpfResultSchema"];
-            dmarc: components["schemas"]["DmarcResultSchema"];
-            dkim: components["schemas"]["DkimResultSchema"];
-            mta_sts: components["schemas"]["MtaStsResultSchema"];
             /** Queries Used */
             queries_used: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            spf: components["schemas"]["SpfResultSchema"];
         };
         /** EnrichmentItemRead */
         EnrichmentItemRead: {
-            /** Function */
-            function: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "ok" | "failed" | "pending" | "missing";
-            /** Content */
-            content?: string | null;
-            /** Error */
-            error?: string | null;
-            /** Model */
-            model?: string | null;
-            /** Prompt Version */
-            prompt_version?: string | null;
             /**
              * Attempts
              * @default 0
              */
             attempts: number;
+            /** Content */
+            content?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Function */
+            function: string;
+            /** Model */
+            model?: string | null;
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed" | "pending" | "missing";
             /** Updated At */
             updated_at?: string | null;
         };
@@ -1514,58 +1514,52 @@ export interface components {
         };
         /** EvidenceExportBundleResponse */
         EvidenceExportBundleResponse: {
-            /** Spec Version */
-            spec_version: string;
             /**
              * Exported At
              * Format: date-time
              */
             exported_at: string;
-            /** Tenant Id */
-            tenant_id: string;
-            /** Records */
-            records: components["schemas"]["EvidenceRecordResponse"][];
             /** Keys */
             keys: components["schemas"]["SigningKeyPublicResponse"][];
+            /** Records */
+            records: components["schemas"]["EvidenceRecordResponse"][];
+            /** Spec Version */
+            spec_version: string;
+            /** Tenant Id */
+            tenant_id: string;
         };
         /** EvidenceListResponse */
         EvidenceListResponse: {
             /** Items */
             items: components["schemas"]["EvidenceRecordResponse"][];
-            /** Total */
-            total: number;
             /** Limit */
             limit: number;
             /** Offset */
             offset: number;
+            /** Total */
+            total: number;
         };
         /** EvidenceRecordResponse */
         EvidenceRecordResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /** Seq */
-            seq: number;
+            /** Key Id */
+            key_id: string;
             /** Kind */
             kind: string;
-            /** Subject */
-            subject: string;
             /**
              * Observed At
              * Format: date-time
              */
             observed_at: string;
-            /** Valid Until */
-            valid_until?: string | null;
-            /** Schema Version */
-            schema_version: number;
             /** Payload */
             payload: Record<string, never>;
             /** Payload Hash */
@@ -1574,47 +1568,53 @@ export interface components {
             prev_hash: string;
             /** Record Hash */
             record_hash: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Seq */
+            seq: number;
             /** Signature */
             signature: string;
-            /** Key Id */
-            key_id: string;
+            /** Subject */
+            subject: string;
             /** Supersedes Id */
             supersedes_id?: string | null;
             /**
-             * Created At
-             * Format: date-time
+             * Tenant Id
+             * Format: uuid
              */
-            created_at: string;
+            tenant_id: string;
+            /** Valid Until */
+            valid_until?: string | null;
         };
         /** FullConfig */
         FullConfig: {
-            /** Host Discovery */
-            host_discovery: boolean;
             /** Checks */
             checks: string[];
+            /** Host Discovery */
+            host_discovery: boolean;
             /** Paths */
             paths: string[];
         };
         /** FullScanCreate */
         FullScanCreate: {
             /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            config: components["schemas"]["FullConfig"];
+            /** Name */
+            name: string;
+            /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
             /**
-             * Asset Id
-             * Format: uuid
-             */
-            asset_id: string;
-            /** Name */
-            name: string;
-            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "full";
-            config: components["schemas"]["FullConfig"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1628,26 +1628,26 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
-            /** Value */
-            value: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "hostname";
+            /** Value */
+            value: string;
         };
         /** InclusionProofResponse */
         InclusionProofResponse: {
-            /** Record Hash */
-            record_hash: string;
-            /** Tree Size */
-            tree_size: number;
-            /** Leaf Index */
-            leaf_index: number;
             /** Hashes */
             hashes: string[];
+            /** Leaf Index */
+            leaf_index: number;
+            /** Record Hash */
+            record_hash: string;
             /** Root Hash */
             root_hash: string;
+            /** Tree Size */
+            tree_size: number;
         };
         /** InvitationAcceptRequest */
         InvitationAcceptRequest: {
@@ -1665,24 +1665,24 @@ export interface components {
         /** InvitationCreateResponse */
         InvitationCreateResponse: {
             /**
-             * Id
-             * Format: uuid
+             * Created At
+             * Format: date-time
              */
-            id: string;
+            created_at: string;
             /** Direction */
             direction: string;
-            /** Token */
-            token: string;
             /**
              * Expires At
              * Format: date-time
              */
             expires_at: string;
             /**
-             * Created At
-             * Format: date-time
+             * Id
+             * Format: uuid
              */
-            created_at: string;
+            id: string;
+            /** Token */
+            token: string;
         };
         /** IpAssetCreate */
         IpAssetCreate: {
@@ -1691,13 +1691,13 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
-            /** Value */
-            value: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "ip";
+            /** Value */
+            value: string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1708,34 +1708,34 @@ export interface components {
         };
         /** MtaStsResultSchema */
         MtaStsResultSchema: {
+            /** Error */
+            error?: string | null;
+            /** Policy Id */
+            policy_id?: string | null;
+            /** Record */
+            record?: string | null;
             /**
              * Status
              * @enum {string}
              */
             status: "present" | "missing" | "invalid" | "unknown";
-            /** Record */
-            record?: string | null;
-            /** Policy Id */
-            policy_id?: string | null;
-            /** Error */
-            error?: string | null;
         };
         /** MxResultSchema */
         MxResultSchema: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "present" | "null_mx" | "missing" | "unknown";
-            /** Hosts */
-            hosts?: string[];
+            /** Error */
+            error?: string | null;
             /**
              * Has Mx
              * @default false
              */
             has_mx: boolean;
-            /** Error */
-            error?: string | null;
+            /** Hosts */
+            hosts?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "present" | "null_mx" | "missing" | "unknown";
         };
         /** OwnershipDeclarationListResponse */
         OwnershipDeclarationListResponse: {
@@ -1758,87 +1758,87 @@ export interface components {
         };
         /** OwnershipDeclarationResponse */
         OwnershipDeclarationResponse: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
+            /** Approved By User Id */
+            approved_by_user_id: string | null;
             /**
              * Asset Id
              * Format: uuid
              */
             asset_id: string;
             /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /** Method */
-            method: string;
-            /** Status */
-            status: string;
-            /** Token */
-            token: string;
-            /** Declared By User Id */
-            declared_by_user_id: string | null;
-            /** Approved By User Id */
-            approved_by_user_id: string | null;
-            /** Verified At */
-            verified_at: string | null;
-            /** Resolved Fingerprint */
-            resolved_fingerprint: string | null;
-            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /** RelationshipListResponse */
-        RelationshipListResponse: {
-            /** Items */
-            items: components["schemas"]["RelationshipResponse"][];
-            /** Total */
-            total: number;
-            /** Limit */
-            limit: number;
-            /** Offset */
-            offset: number;
-        };
-        /** RelationshipResponse */
-        RelationshipResponse: {
+            /** Declared By User Id */
+            declared_by_user_id: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /**
-             * Supplier Tenant Id
-             * Format: uuid
-             */
-            supplier_tenant_id: string;
-            /**
-             * Customer Tenant Id
-             * Format: uuid
-             */
-            customer_tenant_id: string;
+            /** Method */
+            method: string;
+            /** Resolved Fingerprint */
+            resolved_fingerprint: string | null;
             /** Status */
             status: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Token */
+            token: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Verified At */
+            verified_at: string | null;
+        };
+        /** RelationshipListResponse */
+        RelationshipListResponse: {
+            /** Items */
+            items: components["schemas"]["RelationshipResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** RelationshipResponse */
+        RelationshipResponse: {
+            /** Activated At */
+            activated_at?: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Activated At */
-            activated_at?: string | null;
+            /**
+             * Customer Tenant Id
+             * Format: uuid
+             */
+            customer_tenant_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Revoked At */
             revoked_at?: string | null;
             /** Revoked By Tenant Id */
             revoked_by_tenant_id?: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Supplier Tenant Id
+             * Format: uuid
+             */
+            supplier_tenant_id: string;
         };
         /**
          * ReportCreate
@@ -1849,17 +1849,14 @@ export interface components {
          */
         ReportCreate: {
             /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /**
              * Asset Id
              * Format: uuid
              */
             asset_id: string;
             /** Name */
             name: string;
+            /** Report Metadata */
+            report_metadata?: Record<string, never> | null;
             /**
              * Report Type
              * @enum {string}
@@ -1867,8 +1864,11 @@ export interface components {
             report_type: "vulnerability" | "executive" | "technical" | "compliance";
             /** Summary */
             summary?: string | null;
-            /** Report Metadata */
-            report_metadata?: Record<string, never> | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
         };
         /**
          * ReportListResponse
@@ -1877,12 +1877,12 @@ export interface components {
         ReportListResponse: {
             /** Items */
             items: components["schemas"]["ReportResponse"][];
-            /** Total */
-            total: number;
             /** Limit */
             limit: number;
             /** Offset */
             offset: number;
+            /** Total */
+            total: number;
         };
         /**
          * ReportResponse
@@ -1890,22 +1890,26 @@ export interface components {
          */
         ReportResponse: {
             /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /**
              * Asset Id
              * Format: uuid
              */
             asset_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Generated At */
+            generated_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Name */
             name: string;
+            /** Report Metadata */
+            report_metadata: Record<string, never> | null;
             /**
              * Report Type
              * @enum {string}
@@ -1918,15 +1922,11 @@ export interface components {
             status: "pending" | "generating" | "completed" | "failed";
             /** Summary */
             summary: string | null;
-            /** Report Metadata */
-            report_metadata: Record<string, never> | null;
-            /** Generated At */
-            generated_at: string | null;
             /**
-             * Created At
-             * Format: date-time
+             * Tenant Id
+             * Format: uuid
              */
-            created_at: string;
+            tenant_id: string;
             /**
              * Updated At
              * Format: date-time
@@ -1944,16 +1944,16 @@ export interface components {
          *     rejected with 422 instead of reaching the database.
          */
         ReportUpdate: {
+            /** Generated At */
+            generated_at?: string | null;
             /** Name */
             name?: string | null;
+            /** Report Metadata */
+            report_metadata?: Record<string, never> | null;
             /** Status */
             status?: ("pending" | "generating" | "completed" | "failed") | null;
             /** Summary */
             summary?: string | null;
-            /** Report Metadata */
-            report_metadata?: Record<string, never> | null;
-            /** Generated At */
-            generated_at?: string | null;
         };
         /**
          * RoleEnum
@@ -1970,15 +1970,15 @@ export interface components {
         /** ScanLimits */
         ScanLimits: {
             /**
-             * Daily Max
-             * @default 5
-             */
-            daily_max: number;
-            /**
              * Concurrent Max
              * @default 1
              */
             concurrent_max: number;
+            /**
+             * Daily Max
+             * @default 5
+             */
+            daily_max: number;
         };
         /**
          * ScanListResponse
@@ -1987,12 +1987,12 @@ export interface components {
         ScanListResponse: {
             /** Items */
             items: components["schemas"]["ScanResponse"][];
-            /** Total */
-            total: number;
             /** Limit */
             limit: number;
             /** Offset */
             offset: number;
+            /** Total */
+            total: number;
         };
         /**
          * ScanResponse
@@ -2006,45 +2006,45 @@ export interface components {
          */
         ScanResponse: {
             /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Completed At */
+            completed_at: string | null;
+            /** Config */
+            config: Record<string, never> | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure Reason */
+            failure_reason: string | null;
+            /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Name */
+            name: string;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "completed" | "failed" | "cancelled";
             /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
             /**
-             * Asset Id
-             * Format: uuid
-             */
-            asset_id: string;
-            /** Name */
-            name: string;
-            /**
              * Type
              * @enum {string}
              */
             type: "discovery" | "vulnerability" | "web" | "full";
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "running" | "completed" | "failed" | "cancelled";
-            /** Config */
-            config: Record<string, never> | null;
-            /** Started At */
-            started_at: string | null;
-            /** Completed At */
-            completed_at: string | null;
-            /** Failure Reason */
-            failure_reason: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
             /**
              * Updated At
              * Format: date-time
@@ -2081,12 +2081,12 @@ export interface components {
          *     execution slices, never by an HTTP client.
          */
         ScanUpdate: {
+            /** Config */
+            config?: Record<string, never> | null;
             /** Name */
             name?: string | null;
             /** Type */
             type?: ("discovery" | "vulnerability" | "web" | "full") | null;
-            /** Config */
-            config?: Record<string, never> | null;
         };
         /**
          * SeverityCounts
@@ -2104,30 +2104,39 @@ export interface components {
              */
             high: number;
             /**
-             * Medium
+             * Info
              * @default 0
              */
-            medium: number;
+            info: number;
             /**
              * Low
              * @default 0
              */
             low: number;
             /**
-             * Info
+             * Medium
              * @default 0
              */
-            info: number;
+            medium: number;
         };
         /** ShareGrantCreateRequest */
         ShareGrantCreateRequest: {
-            /** Scopes */
-            scopes: ("email_posture" | "vulnerability_summary" | "kev_exposure" | "scan_activity" | "ownership" | "impersonation_alerts" | "remediation_metrics")[];
             /** Expires At */
             expires_at?: string | null;
+            /** Scopes */
+            scopes: ("email_posture" | "vulnerability_summary" | "kev_exposure" | "scan_activity" | "ownership" | "impersonation_alerts" | "remediation_metrics")[];
         };
         /** ShareGrantResponse */
         ShareGrantResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By User Id */
+            created_by_user_id?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -2138,95 +2147,86 @@ export interface components {
              * Format: uuid
              */
             relationship_id: string;
-            /** Scopes */
-            scopes: string[];
-            /** Expires At */
-            expires_at?: string | null;
             /** Revoked At */
             revoked_at?: string | null;
-            /** Created By User Id */
-            created_by_user_id?: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
+            /** Scopes */
+            scopes: string[];
         };
         /** SharedProfileItemResponse */
         SharedProfileItemResponse: {
+            /** Evidence Id */
+            evidence_id?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /** Scope */
-            scope: string;
-            /** Summary */
-            summary: Record<string, never>;
-            /** Evidence Id */
-            evidence_id?: string | null;
-            /** Record Hash */
-            record_hash?: string | null;
-            /**
-             * Observed At
-             * Format: date-time
-             */
-            observed_at: string;
-            /** Valid Until */
-            valid_until?: string | null;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
             /**
              * Is Expired
              * @default false
              */
             is_expired: boolean;
             /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Record Hash */
+            record_hash?: string | null;
+            /** Scope */
+            scope: string;
+            /**
              * Status Label
              * @default vigente
              */
             status_label: string;
+            /** Summary */
+            summary: Record<string, never>;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until?: string | null;
         };
         /** SignedTreeHeadResponse */
         SignedTreeHeadResponse: {
-            /** Tree Size */
-            tree_size: number;
+            /** Key Id */
+            key_id: string;
+            /** Public Key */
+            public_key?: string | null;
             /** Root Hash */
             root_hash: string;
+            /** Signature */
+            signature: string;
             /**
              * Signed At
              * Format: date-time
              */
             signed_at: string;
-            /** Signature */
-            signature: string;
-            /** Key Id */
-            key_id: string;
-            /** Public Key */
-            public_key?: string | null;
+            /** Tree Size */
+            tree_size: number;
         };
         /** SigningKeyPublicResponse */
         SigningKeyPublicResponse: {
-            /** Key Id */
-            key_id: string;
-            /** Public Key */
-            public_key: string;
-            /** Status */
-            status: string;
             /**
              * Activated At
              * Format: date-time
              */
             activated_at: string;
+            /** Key Id */
+            key_id: string;
+            /** Public Key */
+            public_key: string;
             /** Retired At */
             retired_at?: string | null;
-            /** Revoked At */
-            revoked_at?: string | null;
             /** Revocation Reason */
             revocation_reason?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /** Status */
+            status: string;
         };
         /** SigningKeyRevokeRequest */
         SigningKeyRevokeRequest: {
@@ -2235,15 +2235,10 @@ export interface components {
         };
         /** SpfResultSchema */
         SpfResultSchema: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "valid" | "softfail_all" | "weak_all" | "missing" | "multiple_records" | "too_many_lookups" | "invalid" | "unknown";
-            /** Record */
-            record?: string | null;
             /** All Qualifier */
             all_qualifier?: string | null;
+            /** Error */
+            error?: string | null;
             /**
              * Lookup Count
              * @default 0
@@ -2251,8 +2246,13 @@ export interface components {
             lookup_count: number;
             /** Mechanisms */
             mechanisms?: string[];
-            /** Error */
-            error?: string | null;
+            /** Record */
+            record?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "valid" | "softfail_all" | "weak_all" | "missing" | "multiple_records" | "too_many_lookups" | "invalid" | "unknown";
         };
         /** SubnetAssetCreate */
         SubnetAssetCreate: {
@@ -2261,16 +2261,18 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
-            /** Value */
-            value: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "subnet";
+            /** Value */
+            value: string;
         };
         /** SupplierProfileResponse */
         SupplierProfileResponse: {
+            /** Items */
+            items: components["schemas"]["SharedProfileItemResponse"][];
             /**
              * Relationship Id
              * Format: uuid
@@ -2281,15 +2283,16 @@ export interface components {
              * Format: uuid
              */
             supplier_tenant_id: string;
-            /** Items */
-            items: components["schemas"]["SharedProfileItemResponse"][];
         };
         /** TenantCreate */
         TenantCreate: {
+            /**
+             * Max Assets
+             * @default 10
+             */
+            max_assets: number;
             /** Name */
             name: string;
-            /** Slug */
-            slug?: string | null;
             /**
              * Plan
              * @default free
@@ -2297,48 +2300,45 @@ export interface components {
              */
             plan: "free" | "starter" | "pro" | "enterprise";
             /**
-             * Max Assets
-             * @default 10
-             */
-            max_assets: number;
-            /**
              * @default {
-             *       "scan_schedule": "0 2 * * *",
-             *       "severity_threshold": "medium",
-             *       "timezone": "Europe/Madrid",
+             *       "baseline_reset_requested": false,
+             *       "log_buffer_max": 500,
              *       "scan_limits": {
              *         "concurrent_max": 1,
              *         "daily_max": 5
              *       },
-             *       "log_buffer_max": 500,
-             *       "baseline_reset_requested": false
+             *       "scan_schedule": "0 2 * * *",
+             *       "severity_threshold": "medium",
+             *       "timezone": "Europe/Madrid"
              *     }
              */
             settings: components["schemas"]["TenantSettings"];
+            /** Slug */
+            slug?: string | null;
         };
         /** TenantResponse */
         TenantResponse: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Slug */
-            slug: string;
-            /** Plan */
-            plan: string;
-            /** Is Active */
-            is_active: boolean;
-            /** Max Assets */
-            max_assets: number;
-            settings: components["schemas"]["TenantSettings"];
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Max Assets */
+            max_assets: number;
+            /** Name */
+            name: string;
+            /** Plan */
+            plan: string;
+            settings: components["schemas"]["TenantSettings"];
+            /** Slug */
+            slug: string;
             /**
              * Updated At
              * Format: date-time
@@ -2347,8 +2347,25 @@ export interface components {
         };
         /** TenantSettings */
         TenantSettings: {
+            /**
+             * Baseline Reset Requested
+             * @default false
+             */
+            baseline_reset_requested: boolean;
+            /**
+             * Log Buffer Max
+             * @default 500
+             */
+            log_buffer_max: number;
             /** Notification Email */
             notification_email?: string | null;
+            /**
+             * @default {
+             *       "concurrent_max": 1,
+             *       "daily_max": 5
+             *     }
+             */
+            scan_limits: components["schemas"]["ScanLimits"];
             /**
              * Scan Schedule
              * @default 0 2 * * *
@@ -2365,53 +2382,38 @@ export interface components {
              * @default Europe/Madrid
              */
             timezone: string;
-            /**
-             * @default {
-             *       "daily_max": 5,
-             *       "concurrent_max": 1
-             *     }
-             */
-            scan_limits: components["schemas"]["ScanLimits"];
-            /**
-             * Log Buffer Max
-             * @default 500
-             */
-            log_buffer_max: number;
-            /**
-             * Baseline Reset Requested
-             * @default false
-             */
-            baseline_reset_requested: boolean;
         };
         /** TenantUpdate */
         TenantUpdate: {
-            /** Name */
-            name?: string | null;
-            /** Plan */
-            plan?: ("free" | "starter" | "pro" | "enterprise") | null;
             /** Is Active */
             is_active?: boolean | null;
             /** Max Assets */
             max_assets?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Plan */
+            plan?: ("free" | "starter" | "pro" | "enterprise") | null;
             settings?: components["schemas"]["TenantSettings"] | null;
         };
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
             access_token: string;
+            /** Expires In */
+            expires_in: number;
             /**
              * Token Type
              * @default bearer
              */
             token_type: string;
-            /** Expires In */
-            expires_in: number;
         };
         /**
          * TrendDay
          * @description Findings opened and closed on one UTC calendar day.
          */
         TrendDay: {
+            /** Closed */
+            closed: number;
             /**
              * Day
              * Format: date
@@ -2419,8 +2421,6 @@ export interface components {
             day: string;
             /** Opened */
             opened: number;
-            /** Closed */
-            closed: number;
         };
         /** UserCreate */
         UserCreate: {
@@ -2429,10 +2429,10 @@ export interface components {
              * @description Email unico del usuario
              */
             email: string;
-            /** Password */
-            password: string;
             /** Full Name */
             full_name: string;
+            /** Password */
+            password: string;
             /** @description Rol del usuario */
             role: components["schemas"]["RoleEnum"];
             /**
@@ -2444,26 +2444,26 @@ export interface components {
         /** UserResponse */
         UserResponse: {
             /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Tenant Id */
-            tenant_id: string | null;
-            /** Email */
-            email: string;
-            /** Full Name */
-            full_name: string;
-            role: components["schemas"]["RoleEnum"];
-            /** Is Active */
-            is_active: boolean;
-            /** Is Superadmin */
-            is_superadmin: boolean;
-            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Superadmin */
+            is_superadmin: boolean;
+            role: components["schemas"]["RoleEnum"];
+            /** Tenant Id */
+            tenant_id: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -2476,9 +2476,9 @@ export interface components {
             email?: string | null;
             /** Full Name */
             full_name?: string | null;
-            role?: components["schemas"]["RoleEnum"] | null;
             /** Is Active */
             is_active?: boolean | null;
+            role?: components["schemas"]["RoleEnum"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2503,43 +2503,43 @@ export interface components {
          *     lifecycle server-side.
          */
         VulnerabilityCreate: {
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
+            /** Cve Id */
+            cve_id?: string | null;
+            /** Cvss Score */
+            cvss_score?: number | null;
+            /** Description */
+            description?: string | null;
             /**
              * Scan Id
              * Format: uuid
              */
             scan_id: string;
-            /** Title */
-            title: string;
-            /** Description */
-            description?: string | null;
             /**
              * Severity
              * @enum {string}
              */
             severity: "critical" | "high" | "medium" | "low" | "info";
-            /** Cve Id */
-            cve_id?: string | null;
-            /** Cvss Score */
-            cvss_score?: number | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Title */
+            title: string;
             /** Vulnerability Metadata */
             vulnerability_metadata?: Record<string, never> | null;
         };
         /** VulnerabilityEnrichmentRead */
         VulnerabilityEnrichmentRead: {
+            /** Items */
+            items: components["schemas"]["EnrichmentItemRead"][];
+            /** Level */
+            level: string;
             /**
              * Vulnerability Id
              * Format: uuid
              */
             vulnerability_id: string;
-            /** Level */
-            level: string;
-            /** Items */
-            items: components["schemas"]["EnrichmentItemRead"][];
         };
         /**
          * VulnerabilityListResponse
@@ -2548,39 +2548,54 @@ export interface components {
         VulnerabilityListResponse: {
             /** Items */
             items: components["schemas"]["VulnerabilityResponse"][];
-            /** Total */
-            total: number;
             /** Limit */
             limit: number;
             /** Offset */
             offset: number;
             /** Threat Intel Updated At */
             threat_intel_updated_at?: string | null;
+            /** Total */
+            total: number;
         };
         /**
          * VulnerabilityResponse
          * @description The public Vulnerabilities response.
          */
         VulnerabilityResponse: {
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Cve Id */
+            cve_id: string | null;
+            /** Cvss Score */
+            cvss_score: number | null;
+            /** Description */
+            description: string | null;
+            /** Epss Percentile */
+            epss_percentile?: number | null;
+            /** Epss Score */
+            epss_score?: number | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /**
-             * Tenant Id
-             * Format: uuid
+             * In Kev
+             * @default false
              */
-            tenant_id: string;
+            in_kev: boolean;
+            /** Kev Due Date */
+            kev_due_date?: string | null;
             /**
              * Scan Id
              * Format: uuid
              */
             scan_id: string;
-            /** Title */
-            title: string;
-            /** Description */
-            description: string | null;
             /**
              * Severity
              * @enum {string}
@@ -2591,56 +2606,41 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "fixed" | "accepted_risk" | "false_positive";
-            /** Cve Id */
-            cve_id: string | null;
-            /** Cvss Score */
-            cvss_score: number | null;
-            /** Vulnerability Metadata */
-            vulnerability_metadata: Record<string, never> | null;
             /**
-             * Created At
-             * Format: date-time
+             * Tenant Id
+             * Format: uuid
              */
-            created_at: string;
+            tenant_id: string;
+            /** Title */
+            title: string;
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
-            /** Closed At */
-            closed_at: string | null;
-            /** Epss Score */
-            epss_score?: number | null;
-            /** Epss Percentile */
-            epss_percentile?: number | null;
-            /**
-             * In Kev
-             * @default false
-             */
-            in_kev: boolean;
-            /** Kev Due Date */
-            kev_due_date?: string | null;
+            /** Vulnerability Metadata */
+            vulnerability_metadata: Record<string, never> | null;
         };
         /** VulnerabilityScanCreate */
         VulnerabilityScanCreate: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            config: components["schemas"]["VulnerabilityConfig"];
+            /** Name */
+            name: string;
             /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
             /**
-             * Asset Id
-             * Format: uuid
-             */
-            asset_id: string;
-            /** Name */
-            name: string;
-            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "vulnerability";
-            config: components["schemas"]["VulnerabilityConfig"];
         };
         /**
          * VulnerabilityUpdate
@@ -2654,12 +2654,12 @@ export interface components {
          *     PATCH.
          */
         VulnerabilityUpdate: {
-            /** Status */
-            status?: ("open" | "fixed" | "accepted_risk" | "false_positive") | null;
-            /** Description */
-            description?: string | null;
             /** Cvss Score */
             cvss_score?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Status */
+            status?: ("open" | "fixed" | "accepted_risk" | "false_positive") | null;
             /** Vulnerability Metadata */
             vulnerability_metadata?: Record<string, never> | null;
         };
@@ -2670,13 +2670,13 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
-            /** Value */
-            value: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "web_app";
+            /** Value */
+            value: string;
         };
         /** WebConfig */
         WebConfig: {
@@ -2686,23 +2686,23 @@ export interface components {
         /** WebScanCreate */
         WebScanCreate: {
             /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            config: components["schemas"]["WebConfig"];
+            /** Name */
+            name: string;
+            /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
             /**
-             * Asset Id
-             * Format: uuid
-             */
-            asset_id: string;
-            /** Name */
-            name: string;
-            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "web";
-            config: components["schemas"]["WebConfig"];
         };
     };
     responses: never;
@@ -2713,478 +2713,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    login_api_v1_auth_login_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    refresh_api_v1_auth_refresh_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                refresh_token?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    logout_api_v1_auth_logout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                refresh_token?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_password_api_v1_auth_change_password_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangePasswordRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_tenants_api_v1_tenants__get: {
-        parameters: {
-            query?: {
-                offset?: number;
-                limit?: number;
-                include_inactive?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_tenant_api_v1_tenants__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TenantCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_tenant_api_v1_tenants__tenant_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    deactivate_tenant_api_v1_tenants__tenant_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_tenant_api_v1_tenants__tenant_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TenantUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_me_api_v1_users_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-        };
-    };
-    list_users_api_v1_users__get: {
-        parameters: {
-            query?: {
-                /** @description Filtrar por tenant (solo superadmin) */
-                tenant_id?: string | null;
-                include_inactive?: boolean;
-                offset?: number;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_user_api_v1_users__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_user_api_v1_users__user_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    deactivate_user_api_v1_users__user_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_user_api_v1_users__user_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_assets_api_v1_assets__get: {
         parameters: {
             query?: {
@@ -3414,37 +2942,6 @@ export interface operations {
             };
         };
     };
-    verify_ownership_api_v1_assets__asset_id__ownership_verify_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OwnershipDeclarationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     approve_ownership_api_v1_assets__asset_id__ownership_approve_post: {
         parameters: {
             query?: never;
@@ -3507,12 +3004,46 @@ export interface operations {
             };
         };
     };
-    list_scans_api_v1_scans__get: {
+    verify_ownership_api_v1_assets__asset_id__ownership_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnershipDeclarationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_events_api_v1_audit_events_get: {
         parameters: {
             query?: {
-                offset?: number;
+                action?: string | null;
+                target_type?: string | null;
+                from_dt?: string | null;
+                to_dt?: string | null;
+                cursor?: string | null;
                 limit?: number;
-                asset_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -3526,7 +3057,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanListResponse"];
+                    "application/json": components["schemas"]["AuditEventPageResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3540,7 +3071,7 @@ export interface operations {
             };
         };
     };
-    create_scan_api_v1_scans__post: {
+    change_password_api_v1_auth_change_password_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3549,40 +3080,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DiscoveryScanCreate"] | components["schemas"]["VulnerabilityScanCreate"] | components["schemas"]["WebScanCreate"] | components["schemas"]["FullScanCreate"];
+                "application/json": components["schemas"]["ChangePasswordRequest"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScanResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_scan_api_v1_scans__scan_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scan_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3590,7 +3090,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanResponse"];
+                    "application/json": Record<string, never>;
                 };
             };
             /** @description Validation Error */
@@ -3604,47 +3104,16 @@ export interface operations {
             };
         };
     };
-    delete_scan_api_v1_scans__scan_id__delete: {
+    login_api_v1_auth_login_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                scan_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_scan_api_v1_scans__scan_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scan_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ScanUpdate"];
+                "application/json": components["schemas"]["LoginRequest"];
             };
         };
         responses: {
@@ -3654,7 +3123,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanResponse"];
+                    "application/json": components["schemas"]["TokenResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3668,45 +3137,14 @@ export interface operations {
             };
         };
     };
-    run_scan_api_v1_scans__scan_id__run_post: {
+    logout_api_v1_auth_logout_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                scan_id: string;
+            path?: never;
+            cookie?: {
+                refresh_token?: string | null;
             };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScanResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cancel_scan_api_v1_scans__scan_id__cancel_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scan_id: string;
-            };
-            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3716,7 +3154,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanResponse"];
+                    "application/json": Record<string, never>;
                 };
             };
             /** @description Validation Error */
@@ -3730,17 +3168,73 @@ export interface operations {
             };
         };
     };
-    list_vulnerabilities_api_v1_vulnerabilities__get: {
+    refresh_api_v1_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                refresh_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_dashboard_summary_get: {
         parameters: {
             query?: {
-                offset?: number;
+                tenant_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_domains_api_v1_email_posture_domains_get: {
+        parameters: {
+            query?: {
                 limit?: number;
-                scan_id?: string | null;
-                status?: ("open" | "fixed" | "accepted_risk" | "false_positive") | null;
-                severity?: ("critical" | "high" | "medium" | "low" | "info") | null;
-                /** @description Case-insensitive substring search; blank values are ignored. */
-                q?: string | null;
-                sort?: "recent" | "priority";
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -3754,7 +3248,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VulnerabilityListResponse"];
+                    "application/json": components["schemas"]["EmailPostureDomainListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3768,26 +3262,95 @@ export interface operations {
             };
         };
     };
-    create_vulnerability_api_v1_vulnerabilities__post: {
+    check_domain_api_v1_email_posture_domains__asset_id__check_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmailPostureCheckRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPostureCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_domain_history_api_v1_email_posture_domains__asset_id__history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPostureHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_evidence_records_api_v1_evidence_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VulnerabilityCreate"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VulnerabilityResponse"];
+                    "application/json": components["schemas"]["EvidenceListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3801,12 +3364,44 @@ export interface operations {
             };
         };
     };
-    get_vulnerability_api_v1_vulnerabilities__vulnerability_id__get: {
+    export_evidence_bundle_api_v1_evidence_export_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceExportBundleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_signing_key_api_v1_evidence_keys__key_id__retire_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                vulnerability_id: string;
+                key_id: string;
             };
             cookie?: never;
         };
@@ -3818,7 +3413,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VulnerabilityResponse"];
+                    "application/json": components["schemas"]["SigningKeyPublicResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3832,47 +3427,18 @@ export interface operations {
             };
         };
     };
-    delete_vulnerability_api_v1_vulnerabilities__vulnerability_id__delete: {
+    revoke_signing_key_api_v1_evidence_keys__key_id__revoke_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                vulnerability_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_vulnerability_api_v1_vulnerabilities__vulnerability_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vulnerability_id: string;
+                key_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VulnerabilityUpdate"];
+                "application/json": components["schemas"]["SigningKeyRevokeRequest"];
             };
         };
         responses: {
@@ -3882,7 +3448,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VulnerabilityResponse"];
+                    "application/json": components["schemas"]["SigningKeyPublicResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4079,8 +3645,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
-                    "text/markdown": string;
                     "application/pdf": string;
+                    "text/markdown": string;
                 };
             };
             /** @description Validation Error */
@@ -4094,42 +3660,12 @@ export interface operations {
             };
         };
     };
-    get_summary_api_v1_dashboard_summary_get: {
+    list_scans_api_v1_scans__get: {
         parameters: {
             query?: {
-                tenant_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardSummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_domains_api_v1_email_posture_domains_get: {
-        parameters: {
-            query?: {
-                limit?: number;
                 offset?: number;
+                limit?: number;
+                asset_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -4143,7 +3679,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmailPostureDomainListResponse"];
+                    "application/json": components["schemas"]["ScanListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4157,28 +3693,26 @@ export interface operations {
             };
         };
     };
-    check_domain_api_v1_email_posture_domains__asset_id__check_post: {
+    create_scan_api_v1_scans__post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                asset_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["EmailPostureCheckRequest"] | null;
+                "application/json": components["schemas"]["DiscoveryScanCreate"] | components["schemas"]["VulnerabilityScanCreate"] | components["schemas"]["WebScanCreate"] | components["schemas"]["FullScanCreate"];
             };
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmailPostureCheckResponse"];
+                    "application/json": components["schemas"]["ScanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4192,46 +3726,12 @@ export interface operations {
             };
         };
     };
-    get_domain_history_api_v1_email_posture_domains__asset_id__history_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EmailPostureHistoryResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_get: {
+    get_scan_api_v1_scans__scan_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                vulnerability_id: string;
+                scan_id: string;
             };
             cookie?: never;
         };
@@ -4243,7 +3743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VulnerabilityEnrichmentRead"];
+                    "application/json": components["schemas"]["ScanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4257,24 +3757,88 @@ export interface operations {
             };
         };
     };
-    request_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_post: {
+    delete_scan_api_v1_scans__scan_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                vulnerability_id: string;
+                scan_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            202: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EnrichmentQueued"];
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_scan_api_v1_scans__scan_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_scan_api_v1_scans__scan_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4319,125 +3883,24 @@ export interface operations {
             };
         };
     };
-    get_audit_events_api_v1_audit_events_get: {
-        parameters: {
-            query?: {
-                action?: string | null;
-                target_type?: string | null;
-                from_dt?: string | null;
-                to_dt?: string | null;
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuditEventPageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_evidence_records_api_v1_evidence_get: {
-        parameters: {
-            query?: {
-                kind?: string | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EvidenceListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    export_evidence_bundle_api_v1_evidence_export_get: {
-        parameters: {
-            query?: {
-                from?: string | null;
-                to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EvidenceExportBundleResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    retire_signing_key_api_v1_evidence_keys__key_id__retire_post: {
+    run_scan_api_v1_scans__scan_id__run_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                key_id: string;
+                scan_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SigningKeyPublicResponse"];
+                    "application/json": components["schemas"]["ScanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4451,46 +3914,13 @@ export interface operations {
             };
         };
     };
-    revoke_signing_key_api_v1_evidence_keys__key_id__revoke_post: {
+    revoke_sharing_grant_api_v1_sharing_grants__grant_id__revoke_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                key_id: string;
+                grant_id: string;
             };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SigningKeyRevokeRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SigningKeyPublicResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_latest_tree_head_api_v1_transparency_head_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -4501,62 +3931,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SignedTreeHeadResponse"];
-                };
-            };
-        };
-    };
-    get_inclusion_proof_api_v1_transparency_proof_inclusion_get: {
-        parameters: {
-            query: {
-                record_hash: string;
-                tree_size: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InclusionProofResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_consistency_proof_api_v1_transparency_proof_consistency_get: {
-        parameters: {
-            query: {
-                first: number;
-                second: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConsistencyProofResponse"];
+                    "application/json": components["schemas"]["ShareGrantResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4668,37 +4043,6 @@ export interface operations {
             };
         };
     };
-    revoke_sharing_relationship_api_v1_sharing_relationships__relationship_id__revoke_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                relationship_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RelationshipResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_sharing_grant_api_v1_sharing_relationships__relationship_id__grants_post: {
         parameters: {
             query?: never;
@@ -4734,12 +4078,12 @@ export interface operations {
             };
         };
     };
-    revoke_sharing_grant_api_v1_sharing_grants__grant_id__revoke_post: {
+    revoke_sharing_relationship_api_v1_sharing_relationships__relationship_id__revoke_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                grant_id: string;
+                relationship_id: string;
             };
             cookie?: never;
         };
@@ -4751,7 +4095,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShareGrantResponse"];
+                    "application/json": components["schemas"]["RelationshipResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4783,6 +4127,662 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tenants_api_v1_tenants__get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_tenant_api_v1_tenants__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tenant_api_v1_tenants__tenant_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_tenant_api_v1_tenants__tenant_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tenant_api_v1_tenants__tenant_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_latest_tree_head_api_v1_transparency_head_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedTreeHeadResponse"];
+                };
+            };
+        };
+    };
+    get_consistency_proof_api_v1_transparency_proof_consistency_get: {
+        parameters: {
+            query: {
+                first: number;
+                second: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsistencyProofResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_inclusion_proof_api_v1_transparency_proof_inclusion_get: {
+        parameters: {
+            query: {
+                record_hash: string;
+                tree_size: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InclusionProofResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_users__get: {
+        parameters: {
+            query?: {
+                /** @description Filtrar por tenant (solo superadmin) */
+                tenant_id?: string | null;
+                include_inactive?: boolean;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_user_api_v1_users__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_me_api_v1_users_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    get_user_api_v1_users__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_user_api_v1_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_api_v1_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vulnerabilities_api_v1_vulnerabilities__get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+                scan_id?: string | null;
+                status?: ("open" | "fixed" | "accepted_risk" | "false_positive") | null;
+                severity?: ("critical" | "high" | "medium" | "low" | "info") | null;
+                /** @description Case-insensitive substring search; blank values are ignored. */
+                q?: string | null;
+                sort?: "recent" | "priority";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_vulnerability_api_v1_vulnerabilities__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VulnerabilityCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vulnerability_api_v1_vulnerabilities__vulnerability_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vulnerability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_vulnerability_api_v1_vulnerabilities__vulnerability_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vulnerability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_vulnerability_api_v1_vulnerabilities__vulnerability_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vulnerability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VulnerabilityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vulnerability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityEnrichmentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_enrichment_api_v1_vulnerabilities__vulnerability_id__enrichment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vulnerability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentQueued"];
                 };
             };
             /** @description Validation Error */

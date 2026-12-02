@@ -186,3 +186,74 @@ async def test_asset_deleted_computes_remaining_findings_from_db(
     assert updated is not None
     assert updated.scope == "scan_activity"
     assert updated.summary["findings_count"] == 2
+
+
+async def test_list_relationships_filters_by_role(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    admin_a_headers: dict[str, str],
+    admin_b_headers: dict[str, str],
+    seed_data,
+) -> None:
+    """GET /sharing/relationships?role=supplier|customer filters strictly by role (#75)."""
+    # A supplies B (A is supplier, B is customer).
+    inv_ab = await client.post(
+        "/api/v1/sharing/invitations",
+        json={"direction": "as_supplier"},
+        headers=admin_a_headers,
+    )
+    assert inv_ab.status_code == 201
+    acc_ab = await client.post(
+        "/api/v1/sharing/invitations/accept",
+        json={"token": inv_ab.json()["token"]},
+        headers=admin_b_headers,
+    )
+    assert acc_ab.status_code == 200
+    rel_ab_id = acc_ab.json()["id"]
+
+    # B supplies A (A is customer, B is supplier).
+    inv_ba = await client.post(
+        "/api/v1/sharing/invitations",
+        json={"direction": "as_supplier"},
+        headers=admin_b_headers,
+    )
+    assert inv_ba.status_code == 201
+    acc_ba = await client.post(
+        "/api/v1/sharing/invitations/accept",
+        json={"token": inv_ba.json()["token"]},
+        headers=admin_a_headers,
+    )
+    assert acc_ba.status_code == 200
+    rel_ba_id = acc_ba.json()["id"]
+
+    as_supplier = await client.get(
+        "/api/v1/sharing/relationships",
+        params={"role": "supplier"},
+        headers=admin_a_headers,
+    )
+    assert as_supplier.status_code == 200
+    assert as_supplier.json()["total"] == 1
+    assert [r["id"] for r in as_supplier.json()["items"]] == [rel_ab_id]
+
+    as_customer = await client.get(
+        "/api/v1/sharing/relationships",
+        params={"role": "customer"},
+        headers=admin_a_headers,
+    )
+    assert as_customer.status_code == 200
+    assert as_customer.json()["total"] == 1
+    assert [r["id"] for r in as_customer.json()["items"]] == [rel_ba_id]
+
+    all_rels = await client.get(
+        "/api/v1/sharing/relationships",
+        headers=admin_a_headers,
+    )
+    assert all_rels.status_code == 200
+    assert all_rels.json()["total"] == 2
+
+    invalid = await client.get(
+        "/api/v1/sharing/relationships",
+        params={"role": "invalid"},
+        headers=admin_a_headers,
+    )
+    assert invalid.status_code == 422

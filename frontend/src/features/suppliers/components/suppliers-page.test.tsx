@@ -56,9 +56,12 @@ describe("SuppliersPage", () => {
       }),
     );
     server.use(
-      http.get("/api/v1/sharing/relationships", () =>
-        HttpResponse.json(makeRelationshipList(pageItems, { total: 500, limit: 25, offset: 0 })),
-      ),
+      http.get("/api/v1/sharing/relationships", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("role")).toBe("customer");
+        return HttpResponse.json(
+          makeRelationshipList(pageItems, { total: 500, limit: 25, offset: 0 }),
+        );
+      }),
     );
 
     renderWithQueryClient(<SuppliersPage />);

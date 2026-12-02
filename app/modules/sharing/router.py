@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -188,6 +189,7 @@ async def accept_sharing_invitation(
 async def list_sharing_relationships(
     db: DBWithTenantDep,
     current_user: CurrentUserDep,
+    role: Literal["supplier", "customer"] | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> RelationshipListResponse:
@@ -196,6 +198,7 @@ async def list_sharing_relationships(
     rows, total = await list_relationships(
         db,
         tenant_id=tenant_id,
+        role=role,
         limit=limit,
         offset=offset,
     )

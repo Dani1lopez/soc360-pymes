@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
@@ -92,14 +93,20 @@ async def list_relationships(
     db: AsyncSession,
     *,
     tenant_id: UUID,
+    role: Literal["supplier", "customer"] | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[TenantRelationship], int]:
-    """List relationships where the current tenant is supplier or customer."""
-    predicate = or_(
-        TenantRelationship.supplier_tenant_id == tenant_id,
-        TenantRelationship.customer_tenant_id == tenant_id,
-    )
+    """List relationships where the current tenant is supplier, customer, or either."""
+    if role == "supplier":
+        predicate = TenantRelationship.supplier_tenant_id == tenant_id
+    elif role == "customer":
+        predicate = TenantRelationship.customer_tenant_id == tenant_id
+    else:
+        predicate = or_(
+            TenantRelationship.supplier_tenant_id == tenant_id,
+            TenantRelationship.customer_tenant_id == tenant_id,
+        )
     total = (
         await db.execute(
             select(func.count()).select_from(TenantRelationship).where(predicate)

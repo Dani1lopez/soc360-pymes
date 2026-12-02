@@ -9,6 +9,7 @@ import {
   getRemediationMetrics,
   listAgreements,
   proposeAgreement,
+  rejectAgreement,
 } from "../api/remediation-api";
 
 export const remediationKeys = {
@@ -49,6 +50,16 @@ export function useAcceptAgreement(relationshipId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: remediationKeys.agreements(relationshipId) });
       void qc.invalidateQueries({ queryKey: remediationKeys.metrics(relationshipId) });
+    },
+  });
+}
+
+export function useRejectAgreement(relationshipId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (agreementId: string) => rejectAgreement(agreementId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: remediationKeys.agreements(relationshipId) });
     },
   });
 }

@@ -413,3 +413,47 @@ async def test_shared_profile_remediation_metrics_does_not_leak_other_customers(
     assert len(rem_items) == 1
     assert "relationships" not in rem_items[0]["summary"]
     assert rem_items[0]["summary"]["agreement_id"] == ag_b_id
+
+
+async def test_viewer_cannot_dispute_and_revoked_relationship_blocks_accept(
+    client: AsyncClient,
+    seed_data,
+    admin_a_headers: dict[str, str],
+    admin_b_headers: dict[str, str],
+    viewer_a_headers: dict[str, str],
+) -> None:
+    """Viewer cannot create disputes (403); revoked relationship blocks agreement accept (404)."""
+    rel_id = await _establish_relationship(client, admin_a_headers, admin_b_headers)
+    now = datetime.now(UTC)
+
+    # Viewer attempting to create a dispute gets 403
+    r_disp = await client.post(
+        f"/api/v1/remediation/relationships/{rel_id}/exclusions/{uuid4()}/dispute",
+        headers=viewer_a_headers,
+        json={"comment": "Intento de disputa como viewer"},
+    )
+    assert r_disp.status_code == 403
+
+    # Propose agreement, then revoke the relationship -> accepting must return 404
+    r_prop = await client.post(
+        f"/api/v1/remediation/relationships/{rel_id}/agreements",
+        headers=admin_a_headers,
+        json={
+            "rules": [{"match": "kev", "days": 14}],
+            "effective_from": now.isoformat(),
+        },
+    )
+    assert r_prop.status_code == 201
+    ag_id = r_prop.json()["id"]
+
+    r_rev = await client.post(
+        f"/api/v1/sharing/relationships/{rel_id}/revoke",
+        headers=admin_a_headers,
+    )
+    assert r_rev.status_code == 200
+
+    r_acc = await client.post(
+        f"/api/v1/remediation/agreements/{ag_id}/accept",
+        headers=admin_b_headers,
+    )
+    assert r_acc.status_code == 404

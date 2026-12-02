@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.core.client_ip import get_request_client_ip
 from app.core.config import settings
 from app.core.database import set_tenant_context
 from app.core.rate_limit import UserRateLimiter
 from app.dependencies import AdminDep, CurrentUserDep, DBWithTenantDep, RedisDep
+from app.dependencies.auth import require_any_role
+from app.modules.remediation.models import RemediationAgreement
 from app.modules.remediation.schemas import (
     AgreementRuleSchema,
     RemediationAgreementListResponse,
@@ -86,15 +89,12 @@ async def _refresh_supplier_projection(
             db, supplier_tenant_id=supplier_tenant_id
         )
         await db.commit()
-    finally:
-        if supplier_tenant_id != acting_tenant_id:
-            await set_tenant_context(db, acting_tenant_id, is_superadmin=False)
+    except Exception:
+        await db.rollback()
+        raise
 
 
-def _to_agreement_response(ag: object) -> RemediationAgreementResponse:
-    from app.modules.remediation.models import RemediationAgreement
-
-    assert isinstance(ag, RemediationAgreement)
+def _to_agreement_response(ag: RemediationAgreement) -> RemediationAgreementResponse:
     return RemediationAgreementResponse(
         id=ag.id,
         relationship_id=ag.relationship_id,
@@ -310,7 +310,7 @@ async def create_dispute_endpoint(
     exclusion_id: UUID,
     body: RemediationDisputeCreateRequest,
     request: Request,
-    current_user: CurrentUserDep,
+    current_user: Annotated[User, Depends(require_any_role("admin", "analyst", "superadmin"))],
     db: DBWithTenantDep,
     redis: RedisDep,
 ) -> RemediationDisputeResponse:

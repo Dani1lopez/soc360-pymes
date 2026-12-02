@@ -85,3 +85,15 @@ Verify any exported bundle offline:
 ```bash
 python scripts/verify_evidence.py bundle.json
 ```
+
+## 6. Transparency Log (F05 — RFC 6962 / RFC 9162)
+- Each evidence `record_hash` (32 raw bytes) is appended to `transparency_leaves` with a
+  domain-separated leaf hash `SHA256(0x00 || bytes.fromhex(record_hash))`.
+- Internal Merkle nodes use `SHA256(0x01 || left || right)` to prevent second-preimage attacks.
+- Every 10 minutes, `transparency.seal_tree` seals `tree_size` into `transparency_tree_heads`
+  and signs `SHA256(f"{tree_size}|{root_hash}|{signed_at_utc_z}")` with Ed25519 (recommended
+  dedicated `key_id` or the active evidence signing key).
+- Verify inclusion and consistency against the public log:
+```bash
+python scripts/verify_evidence.py bundle.json --transparency-url https://soc360.example/api/v1/transparency --prev-head prev_head.json
+```

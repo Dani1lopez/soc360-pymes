@@ -28,6 +28,7 @@ REAP_INTERVAL_SECONDS = 300
 PUMP_INTERVAL_SECONDS = 60
 PUMP_MAX_BELLS = 10
 WEEKLY_EMAIL_POSTURE_INTERVAL_SECONDS = 7 * 24 * 60 * 60
+TRANSPARENCY_SEAL_INTERVAL_SECONDS = 10 * 60
 SCAN_QUEUE = "scans"
 MAINTENANCE_QUEUE = "maintenance"
 ENRICHMENT_QUEUE = "enrichment"
@@ -82,6 +83,7 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
             "enrichment.vulnerability": {"queue": ENRICHMENT_QUEUE},
             "threat_intel.sync_kev": {"queue": MAINTENANCE_QUEUE},
             "threat_intel.sync_epss": {"queue": MAINTENANCE_QUEUE},
+            "transparency.seal_tree": {"queue": MAINTENANCE_QUEUE},
         },
         "task_serializer": "json",
         "result_serializer": "json",
@@ -108,6 +110,10 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
                 "task": "email_posture.check_all_verified",
                 "schedule": WEEKLY_EMAIL_POSTURE_INTERVAL_SECONDS,
             },
+            "transparency.seal_tree": {
+                "task": "transparency.seal_tree",
+                "schedule": TRANSPARENCY_SEAL_INTERVAL_SECONDS,
+            },
         },
         "timezone": "UTC",
         "enable_utc": True,
@@ -122,6 +128,7 @@ def create_celery_app(config: BrokerSettings) -> Celery:
             "app.worker.enrichment_tasks",
             "app.modules.threat_intel.tasks",
             "app.modules.email_posture.tasks",
+            "app.modules.transparency.tasks",
         ],
     )
     app.add_defaults(lambda: build_celery_config(config))

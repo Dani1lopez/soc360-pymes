@@ -197,6 +197,7 @@ export function __resetSession(): void {
   channel?.close();
   channel = null;
   bearer = null;
+  actingTenant = null;
   revision = 0;
   inFlight = null;
 }

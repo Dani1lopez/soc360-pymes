@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -9,12 +10,18 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from app.core.config import settings
 from app.core.rate_limit import UserRateLimiter
 from app.dependencies import AdminDep, CurrentUserDep, DBWithTenantDep, RedisDep
+from app.modules.sharing.grants import GrantNotFoundError, create_share_grant, revoke_share_grant
+from app.modules.sharing.projection import get_supplier_profile_for_customer
 from app.modules.sharing.schemas import (
     InvitationAcceptRequest,
     InvitationCreateRequest,
     InvitationCreateResponse,
     RelationshipListResponse,
     RelationshipResponse,
+    SharedProfileItemResponse,
+    ShareGrantCreateRequest,
+    ShareGrantResponse,
+    SupplierProfileResponse,
 )
 from app.modules.sharing.service import (
     InvitationError,
@@ -131,6 +138,113 @@ async def accept_sharing_invitation(
     return RelationshipResponse.model_validate(rel)
 
 
+@router.post(
+    "/sharing/relationships/{relationship_id}/grants",
+    response_model=ShareGrantResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_sharing_grant(
+    relationship_id: UUID,
+    body: ShareGrantCreateRequest,
+    db: DBWithTenantDep,
+    current_user: AdminDep,
+) -> ShareGrantResponse:
+    """Create a consented share grant (supplier admin only)."""
+    try:
+        grant = await create_share_grant(
+            db,
+            relationship_id=relationship_id,
+            supplier_tenant_id=current_user.tenant_id,
+            created_by_user_id=current_user.id,
+            scopes=list(body.scopes),
+            expires_at=body.expires_at,
+        )
+    except GrantNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        ) from exc
+    await db.commit()
+    return ShareGrantResponse.model_validate(grant)
+
+
+@router.post(
+    "/sharing/grants/{grant_id}/revoke",
+    response_model=ShareGrantResponse,
+)
+async def revoke_sharing_grant(
+    grant_id: UUID,
+    db: DBWithTenantDep,
+    current_user: AdminDep,
+) -> ShareGrantResponse:
+    """Revoke a share grant immediately (supplier admin only)."""
+    try:
+        grant = await revoke_share_grant(
+            db,
+            grant_id=grant_id,
+            supplier_tenant_id=current_user.tenant_id,
+        )
+    except GrantNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        ) from exc
+    await db.commit()
+    return ShareGrantResponse.model_validate(grant)
+
+
+@router.get(
+    "/suppliers/{relationship_id}/profile",
+    response_model=SupplierProfileResponse,
+)
+async def get_supplier_profile(
+    relationship_id: UUID,
+    db: DBWithTenantDep,
+    current_user: CurrentUserDep,
+) -> SupplierProfileResponse:
+    """Return summarized supplier profile items visible to the customer via RLS."""
+    try:
+        supplier_tenant_id, items = await get_supplier_profile_for_customer(
+            db,
+            relationship_id=relationship_id,
+            customer_tenant_id=current_user.tenant_id,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        ) from exc
+
+    now = datetime.now(UTC)
+    item_responses = []
+    for item in items:
+        is_expired = item.valid_until is not None and item.valid_until < now
+        status_label = (
+            f"caducada el {item.valid_until.date().isoformat()}"
+            if is_expired and item.valid_until is not None
+            else "vigente"
+        )
+        item_responses.append(
+            SharedProfileItemResponse(
+                id=item.id,
+                scope=item.scope,
+                summary=item.summary,
+                evidence_id=item.evidence_id,
+                record_hash=item.record_hash,
+                observed_at=item.observed_at,
+                valid_until=item.valid_until,
+                updated_at=item.updated_at,
+                is_expired=is_expired,
+                status_label=status_label,
+            )
+        )
+    return SupplierProfileResponse(
+        relationship_id=relationship_id,
+        supplier_tenant_id=supplier_tenant_id,
+        items=item_responses,
+    )
+
+
 @router.get(
     "/sharing/relationships",
     response_model=RelationshipListResponse,
@@ -179,3 +293,110 @@ async def revoke_sharing_relationship(
         ) from exc
     await db.commit()
     return RelationshipResponse.model_validate(rel)
+
+
+@router.post(
+    "/sharing/relationships/{relationship_id}/grants",
+    response_model=ShareGrantResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_sharing_grant(
+    relationship_id: UUID,
+    body: ShareGrantCreateRequest,
+    db: DBWithTenantDep,
+    current_user: AdminDep,
+) -> ShareGrantResponse:
+    """Create a consented share grant (supplier admin only)."""
+    try:
+        grant = await create_share_grant(
+            db,
+            relationship_id=relationship_id,
+            supplier_tenant_id=current_user.tenant_id,
+            created_by_user_id=current_user.id,
+            scopes=list(body.scopes),
+            expires_at=body.expires_at,
+        )
+    except GrantNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        ) from exc
+    await db.commit()
+    return ShareGrantResponse.model_validate(grant)
+
+
+@router.post(
+    "/sharing/grants/{grant_id}/revoke",
+    response_model=ShareGrantResponse,
+)
+async def revoke_sharing_grant(
+    grant_id: UUID,
+    db: DBWithTenantDep,
+    current_user: AdminDep,
+) -> ShareGrantResponse:
+    """Revoke a share grant immediately (supplier admin only)."""
+    try:
+        grant = await revoke_share_grant(
+            db,
+            grant_id=grant_id,
+            supplier_tenant_id=current_user.tenant_id,
+        )
+    except GrantNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        ) from exc
+    await db.commit()
+    return ShareGrantResponse.model_validate(grant)
+
+
+@router.get(
+    "/suppliers/{relationship_id}/profile",
+    response_model=SupplierProfileResponse,
+)
+async def get_supplier_profile(
+    relationship_id: UUID,
+    db: DBWithTenantDep,
+    current_user: CurrentUserDep,
+) -> SupplierProfileResponse:
+    """Return summarized supplier profile items visible to the customer via RLS."""
+    try:
+        supplier_tenant_id, items = await get_supplier_profile_for_customer(
+            db,
+            relationship_id=relationship_id,
+            customer_tenant_id=current_user.tenant_id,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        ) from exc
+
+    now = datetime.now(UTC)
+    item_responses = []
+    for item in items:
+        is_expired = item.valid_until is not None and item.valid_until < now
+        status_label = (
+            f"caducada el {item.valid_until.date().isoformat()}"
+            if is_expired and item.valid_until is not None
+            else "vigente"
+        )
+        item_responses.append(
+            SharedProfileItemResponse(
+                id=item.id,
+                scope=item.scope,
+                summary=item.summary,
+                evidence_id=item.evidence_id,
+                record_hash=item.record_hash,
+                observed_at=item.observed_at,
+                valid_until=item.valid_until,
+                updated_at=item.updated_at,
+                is_expired=is_expired,
+                status_label=status_label,
+            )
+        )
+    return SupplierProfileResponse(
+        relationship_id=relationship_id,
+        supplier_tenant_id=supplier_tenant_id,
+        items=item_responses,
+    )

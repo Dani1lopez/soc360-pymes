@@ -656,6 +656,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/remediation/agreements/{agreement_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Agreement Endpoint */
+        post: operations["accept_agreement_endpoint_api_v1_remediation_agreements__agreement_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediation/agreements/{agreement_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Agreement Endpoint */
+        post: operations["reject_agreement_endpoint_api_v1_remediation_agreements__agreement_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediation/relationships/{relationship_id}/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Agreements Endpoint */
+        get: operations["list_agreements_endpoint_api_v1_remediation_relationships__relationship_id__agreements_get"];
+        put?: never;
+        /** Propose Agreement Endpoint */
+        post: operations["propose_agreement_endpoint_api_v1_remediation_relationships__relationship_id__agreements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediation/relationships/{relationship_id}/exclusions/{exclusion_id}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Dispute Endpoint */
+        post: operations["create_dispute_endpoint_api_v1_remediation_relationships__relationship_id__exclusions__exclusion_id__dispute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediation/relationships/{relationship_id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Metrics Endpoint */
+        get: operations["get_metrics_endpoint_api_v1_remediation_relationships__relationship_id__metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remediation/vulnerabilities/{vulnerability_id}/exclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert Exclusion Endpoint */
+        put: operations["upsert_exclusion_endpoint_api_v1_remediation_vulnerabilities__vulnerability_id__exclusion_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/": {
         parameters: {
             query?: never;
@@ -1319,6 +1422,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgreementRuleSchema */
+        AgreementRuleSchema: {
+            /** Days */
+            days: number;
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "kev" | "severity:critical" | "severity:high" | "severity:medium" | "severity:low";
+        };
         /**
          * AssetResponse
          * @description The public Assets response.
@@ -2463,6 +2576,182 @@ export interface components {
              */
             supplier_tenant_id: string;
         };
+        /** RemediationAgreementListResponse */
+        RemediationAgreementListResponse: {
+            /** Items */
+            items: components["schemas"]["RemediationAgreementResponse"][];
+        };
+        /** RemediationAgreementProposeRequest */
+        RemediationAgreementProposeRequest: {
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /** Rules */
+            rules: components["schemas"]["AgreementRuleSchema"][];
+        };
+        /** RemediationAgreementResponse */
+        RemediationAgreementResponse: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Accepted By Tenant Id */
+            accepted_by_tenant_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Customer Tenant Id
+             * Format: uuid
+             */
+            customer_tenant_id: string;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Proposed By Tenant Id
+             * Format: uuid
+             */
+            proposed_by_tenant_id: string;
+            /**
+             * Relationship Id
+             * Format: uuid
+             */
+            relationship_id: string;
+            /** Rules */
+            rules: components["schemas"]["AgreementRuleSchema"][];
+            /** Status */
+            status: string;
+            /**
+             * Supplier Tenant Id
+             * Format: uuid
+             */
+            supplier_tenant_id: string;
+        };
+        /** RemediationDisputeCreateRequest */
+        RemediationDisputeCreateRequest: {
+            /** Comment */
+            comment: string;
+        };
+        /** RemediationDisputeResponse */
+        RemediationDisputeResponse: {
+            /** Comment */
+            comment: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Exclusion Id
+             * Format: uuid
+             */
+            exclusion_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Relationship Id
+             * Format: uuid
+             */
+            relationship_id: string;
+            /** Status */
+            status: string;
+        };
+        /** RemediationExclusionResponse */
+        RemediationExclusionResponse: {
+            /** Category */
+            category: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string;
+            /** Status At Exclusion */
+            status_at_exclusion: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Vulnerability Id
+             * Format: uuid
+             */
+            vulnerability_id: string;
+        };
+        /** RemediationExclusionUpsertRequest */
+        RemediationExclusionUpsertRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /** RemediationMetricsResponse */
+        RemediationMetricsResponse: {
+            /** Agreement Id */
+            agreement_id?: string | null;
+            /** Computed At */
+            computed_at?: string | null;
+            /**
+             * Excluded Count
+             * @default 0
+             */
+            excluded_count: number;
+            /** Excluded Items */
+            excluded_items?: components["schemas"]["SharedExcludedItemResponse"][];
+            /**
+             * Fixed In Sla
+             * @default 0
+             */
+            fixed_in_sla: number;
+            /**
+             * Fixed Out Of Sla
+             * @default 0
+             */
+            fixed_out_of_sla: number;
+            /** Has Sufficient Data */
+            has_sufficient_data: boolean;
+            /** Mttr By Category */
+            mttr_by_category?: {
+                [key: string]: number | null;
+            };
+            /**
+             * Open In Sla
+             * @default 0
+             */
+            open_in_sla: number;
+            /**
+             * Open Overdue
+             * @default 0
+             */
+            open_overdue: number;
+            /** Overall Mttr Days */
+            overall_mttr_days?: number | null;
+            /**
+             * Relationship Id
+             * Format: uuid
+             */
+            relationship_id: string;
+            /** Status Label */
+            status_label: string;
+        };
         /**
          * ReportCreate
          * @description Create payload.
@@ -2774,6 +3063,32 @@ export interface components {
             revoked_at?: string | null;
             /** Scopes */
             scopes: string[];
+        };
+        /**
+         * SharedExcludedItemResponse
+         * @description Anonymized exclusion visible to the customer (never exposes CVE or asset).
+         */
+        SharedExcludedItemResponse: {
+            /** Category */
+            category: string;
+            /** Dispute Comment */
+            dispute_comment?: string | null;
+            /** Dispute Created At */
+            dispute_created_at?: string | null;
+            /**
+             * Disputed
+             * @default false
+             */
+            disputed: boolean;
+            /**
+             * Exclusion Id
+             * Format: uuid
+             */
+            exclusion_id: string;
+            /** Reason */
+            reason: string;
+            /** Status */
+            status: string;
         };
         /** SharedProfileItemResponse */
         SharedProfileItemResponse: {
@@ -4714,6 +5029,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_agreement_endpoint_api_v1_remediation_agreements__agreement_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationAgreementResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_agreement_endpoint_api_v1_remediation_agreements__agreement_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationAgreementResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_agreements_endpoint_api_v1_remediation_relationships__relationship_id__agreements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationAgreementListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_agreement_endpoint_api_v1_remediation_relationships__relationship_id__agreements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemediationAgreementProposeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationAgreementResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_dispute_endpoint_api_v1_remediation_relationships__relationship_id__exclusions__exclusion_id__dispute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: string;
+                exclusion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemediationDisputeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationDisputeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_metrics_endpoint_api_v1_remediation_relationships__relationship_id__metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationMetricsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_exclusion_endpoint_api_v1_remediation_vulnerabilities__vulnerability_id__exclusion_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vulnerability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemediationExclusionUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemediationExclusionResponse"];
                 };
             };
             /** @description Validation Error */

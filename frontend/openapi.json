@@ -1,6 +1,34 @@
 {
   "components": {
     "schemas": {
+      "AgreementRuleSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "match": {
+            "enum": [
+              "kev",
+              "severity:critical",
+              "severity:high",
+              "severity:medium",
+              "severity:low"
+            ],
+            "title": "Match",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match",
+          "days"
+        ],
+        "title": "AgreementRuleSchema",
+        "type": "object"
+      },
       "AssetResponse": {
         "additionalProperties": false,
         "description": "The public Assets response.\n\nOnly six fields are exposed. The ``from_orm_instance`` helper performs\nthe explicit ``asset_type`` → ``type`` mapping so the ORM column name\nnever leaks (D-009).",
@@ -2786,6 +2814,362 @@
         "title": "RelationshipResponse",
         "type": "object"
       },
+      "RemediationAgreementListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RemediationAgreementResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RemediationAgreementListResponse",
+        "type": "object"
+      },
+      "RemediationAgreementProposeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_from": {
+            "format": "date-time",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementRuleSchema"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules",
+          "effective_from"
+        ],
+        "title": "RemediationAgreementProposeRequest",
+        "type": "object"
+      },
+      "RemediationAgreementResponse": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by_tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted By Tenant Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_tenant_id": {
+            "format": "uuid",
+            "title": "Customer Tenant Id",
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "proposed_by_tenant_id": {
+            "format": "uuid",
+            "title": "Proposed By Tenant Id",
+            "type": "string"
+          },
+          "relationship_id": {
+            "format": "uuid",
+            "title": "Relationship Id",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementRuleSchema"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "supplier_tenant_id": {
+            "format": "uuid",
+            "title": "Supplier Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "relationship_id",
+          "supplier_tenant_id",
+          "customer_tenant_id",
+          "proposed_by_tenant_id",
+          "accepted_by_tenant_id",
+          "rules",
+          "effective_from",
+          "status",
+          "created_at",
+          "accepted_at"
+        ],
+        "title": "RemediationAgreementResponse",
+        "type": "object"
+      },
+      "RemediationDisputeCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Comment",
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "title": "RemediationDisputeCreateRequest",
+        "type": "object"
+      },
+      "RemediationDisputeResponse": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "exclusion_id": {
+            "format": "uuid",
+            "title": "Exclusion Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "relationship_id": {
+            "format": "uuid",
+            "title": "Relationship Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "relationship_id",
+          "exclusion_id",
+          "status",
+          "comment",
+          "created_at"
+        ],
+        "title": "RemediationDisputeResponse",
+        "type": "object"
+      },
+      "RemediationExclusionResponse": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status_at_exclusion": {
+            "title": "Status At Exclusion",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "vulnerability_id": {
+            "format": "uuid",
+            "title": "Vulnerability Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vulnerability_id",
+          "status_at_exclusion",
+          "category",
+          "reason",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RemediationExclusionResponse",
+        "type": "object"
+      },
+      "RemediationExclusionUpsertRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RemediationExclusionUpsertRequest",
+        "type": "object"
+      },
+      "RemediationMetricsResponse": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "excluded_count": {
+            "default": 0,
+            "title": "Excluded Count",
+            "type": "integer"
+          },
+          "excluded_items": {
+            "items": {
+              "$ref": "#/components/schemas/SharedExcludedItemResponse"
+            },
+            "title": "Excluded Items",
+            "type": "array"
+          },
+          "fixed_in_sla": {
+            "default": 0,
+            "title": "Fixed In Sla",
+            "type": "integer"
+          },
+          "fixed_out_of_sla": {
+            "default": 0,
+            "title": "Fixed Out Of Sla",
+            "type": "integer"
+          },
+          "has_sufficient_data": {
+            "title": "Has Sufficient Data",
+            "type": "boolean"
+          },
+          "mttr_by_category": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mttr By Category",
+            "type": "object"
+          },
+          "open_in_sla": {
+            "default": 0,
+            "title": "Open In Sla",
+            "type": "integer"
+          },
+          "open_overdue": {
+            "default": 0,
+            "title": "Open Overdue",
+            "type": "integer"
+          },
+          "overall_mttr_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Mttr Days"
+          },
+          "relationship_id": {
+            "format": "uuid",
+            "title": "Relationship Id",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relationship_id",
+          "has_sufficient_data",
+          "status_label"
+        ],
+        "title": "RemediationMetricsResponse",
+        "type": "object"
+      },
       "ReportCreate": {
         "additionalProperties": false,
         "description": "Create payload.\n\n``status`` and ``generated_at`` are deliberately absent: the server forces\n``status=\"pending\"`` and ``generated_at=None`` regardless of client input.",
@@ -3483,6 +3867,64 @@
           "created_at"
         ],
         "title": "ShareGrantResponse",
+        "type": "object"
+      },
+      "SharedExcludedItemResponse": {
+        "description": "Anonymized exclusion visible to the customer (never exposes CVE or asset).",
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "dispute_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Comment"
+          },
+          "dispute_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Created At"
+          },
+          "disputed": {
+            "default": false,
+            "title": "Disputed",
+            "type": "boolean"
+          },
+          "exclusion_id": {
+            "format": "uuid",
+            "title": "Exclusion Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exclusion_id",
+          "category",
+          "status",
+          "reason"
+        ],
+        "title": "SharedExcludedItemResponse",
         "type": "object"
       },
       "SharedProfileItemResponse": {
@@ -7352,6 +7794,380 @@
         "summary": "Mark Single Notification Read",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/v1/remediation/agreements/{agreement_id}/accept": {
+      "post": {
+        "operationId": "accept_agreement_endpoint_api_v1_remediation_agreements__agreement_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agreement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agreement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationAgreementResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Accept Agreement Endpoint",
+        "tags": [
+          "remediation"
+        ]
+      }
+    },
+    "/api/v1/remediation/agreements/{agreement_id}/reject": {
+      "post": {
+        "operationId": "reject_agreement_endpoint_api_v1_remediation_agreements__agreement_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agreement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agreement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationAgreementResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reject Agreement Endpoint",
+        "tags": [
+          "remediation"
+        ]
+      }
+    },
+    "/api/v1/remediation/relationships/{relationship_id}/agreements": {
+      "get": {
+        "operationId": "list_agreements_endpoint_api_v1_remediation_relationships__relationship_id__agreements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Relationship Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationAgreementListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Agreements Endpoint",
+        "tags": [
+          "remediation"
+        ]
+      },
+      "post": {
+        "operationId": "propose_agreement_endpoint_api_v1_remediation_relationships__relationship_id__agreements_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Relationship Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemediationAgreementProposeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationAgreementResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Propose Agreement Endpoint",
+        "tags": [
+          "remediation"
+        ]
+      }
+    },
+    "/api/v1/remediation/relationships/{relationship_id}/exclusions/{exclusion_id}/dispute": {
+      "post": {
+        "operationId": "create_dispute_endpoint_api_v1_remediation_relationships__relationship_id__exclusions__exclusion_id__dispute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Relationship Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "exclusion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exclusion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemediationDisputeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationDisputeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Dispute Endpoint",
+        "tags": [
+          "remediation"
+        ]
+      }
+    },
+    "/api/v1/remediation/relationships/{relationship_id}/metrics": {
+      "get": {
+        "operationId": "get_metrics_endpoint_api_v1_remediation_relationships__relationship_id__metrics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Relationship Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationMetricsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Metrics Endpoint",
+        "tags": [
+          "remediation"
+        ]
+      }
+    },
+    "/api/v1/remediation/vulnerabilities/{vulnerability_id}/exclusion": {
+      "put": {
+        "operationId": "upsert_exclusion_endpoint_api_v1_remediation_vulnerabilities__vulnerability_id__exclusion_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vulnerability_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vulnerability Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemediationExclusionUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemediationExclusionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Upsert Exclusion Endpoint",
+        "tags": [
+          "remediation"
         ]
       }
     },

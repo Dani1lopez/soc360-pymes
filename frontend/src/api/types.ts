@@ -642,6 +642,66 @@ export interface paths {
         patch: operations["update_tenant_api_v1_tenants__tenant_id__patch"];
         trace?: never;
     };
+    "/api/v1/transparency/head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Tree Head
+         * @description Return the latest Signed Tree Head (public, rate-limited by IP).
+         */
+        get: operations["get_latest_tree_head_api_v1_transparency_head_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transparency/proof/consistency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Consistency Proof
+         * @description Return Merkle consistency proof between two sealed tree sizes.
+         */
+        get: operations["get_consistency_proof_api_v1_transparency_proof_consistency_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transparency/proof/inclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Inclusion Proof
+         * @description Return Merkle inclusion proof for ``record_hash`` in ``tree_size``.
+         */
+        get: operations["get_inclusion_proof_api_v1_transparency_proof_inclusion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/": {
         parameters: {
             query?: never;
@@ -960,6 +1020,19 @@ export interface components {
             type: "cloud_resource";
             /** Value */
             value: string;
+        };
+        /** ConsistencyProofResponse */
+        ConsistencyProofResponse: {
+            /** First */
+            first: number;
+            /** First Root */
+            first_root: string;
+            /** Hashes */
+            hashes: string[];
+            /** Second */
+            second: number;
+            /** Second Root */
+            second_root: string;
         };
         /**
          * CoverageMetric
@@ -1423,6 +1496,19 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** InclusionProofResponse */
+        InclusionProofResponse: {
+            /** Hashes */
+            hashes: string[];
+            /** Leaf Index */
+            leaf_index: number;
+            /** Record Hash */
+            record_hash: string;
+            /** Root Hash */
+            root_hash: string;
+            /** Tree Size */
+            tree_size: number;
+        };
         /** IpAssetCreate */
         IpAssetCreate: {
             /**
@@ -1815,6 +1901,24 @@ export interface components {
              * @default 0
              */
             medium: number;
+        };
+        /** SignedTreeHeadResponse */
+        SignedTreeHeadResponse: {
+            /** Key Id */
+            key_id: string;
+            /** Public Key */
+            public_key?: string | null;
+            /** Root Hash */
+            root_hash: string;
+            /** Signature */
+            signature: string;
+            /**
+             * Signed At
+             * Format: date-time
+             */
+            signed_at: string;
+            /** Tree Size */
+            tree_size: number;
         };
         /** SigningKeyPublicResponse */
         SigningKeyPublicResponse: {
@@ -3655,6 +3759,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_latest_tree_head_api_v1_transparency_head_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedTreeHeadResponse"];
+                };
+            };
+        };
+    };
+    get_consistency_proof_api_v1_transparency_proof_consistency_get: {
+        parameters: {
+            query: {
+                first: number;
+                second: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsistencyProofResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_inclusion_proof_api_v1_transparency_proof_inclusion_get: {
+        parameters: {
+            query: {
+                record_hash: string;
+                tree_size: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InclusionProofResponse"];
                 };
             };
             /** @description Validation Error */

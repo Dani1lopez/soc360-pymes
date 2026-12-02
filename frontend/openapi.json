@@ -266,6 +266,42 @@
         "title": "CloudResourceAssetCreate",
         "type": "object"
       },
+      "ConsistencyProofResponse": {
+        "properties": {
+          "first": {
+            "title": "First",
+            "type": "integer"
+          },
+          "first_root": {
+            "title": "First Root",
+            "type": "string"
+          },
+          "hashes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashes",
+            "type": "array"
+          },
+          "second": {
+            "title": "Second",
+            "type": "integer"
+          },
+          "second_root": {
+            "title": "Second Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first",
+          "second",
+          "first_root",
+          "second_root",
+          "hashes"
+        ],
+        "title": "ConsistencyProofResponse",
+        "type": "object"
+      },
       "CoverageMetric": {
         "additionalProperties": false,
         "description": "Recent scan coverage of active assets.",
@@ -1423,6 +1459,42 @@
         "title": "HostnameAssetCreate",
         "type": "object"
       },
+      "InclusionProofResponse": {
+        "properties": {
+          "hashes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashes",
+            "type": "array"
+          },
+          "leaf_index": {
+            "title": "Leaf Index",
+            "type": "integer"
+          },
+          "record_hash": {
+            "title": "Record Hash",
+            "type": "string"
+          },
+          "root_hash": {
+            "title": "Root Hash",
+            "type": "string"
+          },
+          "tree_size": {
+            "title": "Tree Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "record_hash",
+          "tree_size",
+          "leaf_index",
+          "hashes",
+          "root_hash"
+        ],
+        "title": "InclusionProofResponse",
+        "type": "object"
+      },
       "IpAssetCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2293,6 +2365,51 @@
           }
         },
         "title": "SeverityCounts",
+        "type": "object"
+      },
+      "SignedTreeHeadResponse": {
+        "properties": {
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          },
+          "root_hash": {
+            "title": "Root Hash",
+            "type": "string"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          },
+          "signed_at": {
+            "format": "date-time",
+            "title": "Signed At",
+            "type": "string"
+          },
+          "tree_size": {
+            "title": "Tree Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tree_size",
+          "root_hash",
+          "signed_at",
+          "signature",
+          "key_id"
+        ],
+        "title": "SignedTreeHeadResponse",
         "type": "object"
       },
       "SigningKeyPublicResponse": {
@@ -5995,6 +6112,136 @@
         "summary": "Actualizar tenant",
         "tags": [
           "tenants"
+        ]
+      }
+    },
+    "/api/v1/transparency/head": {
+      "get": {
+        "description": "Return the latest Signed Tree Head (public, rate-limited by IP).",
+        "operationId": "get_latest_tree_head_api_v1_transparency_head_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedTreeHeadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Latest Tree Head",
+        "tags": [
+          "transparency"
+        ]
+      }
+    },
+    "/api/v1/transparency/proof/consistency": {
+      "get": {
+        "description": "Return Merkle consistency proof between two sealed tree sizes.",
+        "operationId": "get_consistency_proof_api_v1_transparency_proof_consistency_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "first",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "First",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "second",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Second",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsistencyProofResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Consistency Proof",
+        "tags": [
+          "transparency"
+        ]
+      }
+    },
+    "/api/v1/transparency/proof/inclusion": {
+      "get": {
+        "description": "Return Merkle inclusion proof for ``record_hash`` in ``tree_size``.",
+        "operationId": "get_inclusion_proof_api_v1_transparency_proof_inclusion_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "record_hash",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Record Hash",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tree_size",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Tree Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InclusionProofResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Inclusion Proof",
+        "tags": [
+          "transparency"
         ]
       }
     },

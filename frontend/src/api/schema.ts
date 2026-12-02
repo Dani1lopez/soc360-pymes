@@ -132,3 +132,7 @@ export type EmailPostureDomainSummary = ApiSchemas["EmailPostureDomainSummary"];
 export type EmailPostureDomainList = ApiSchemas["EmailPostureDomainListResponse"];
 export type EmailPostureHistoryItem = ApiSchemas["EmailPostureHistoryItem"];
 export type EmailPostureHistoryResponse = ApiSchemas["EmailPostureHistoryResponse"];
+
+// Transparency log (F05).
+export type SignedTreeHeadResponse = ApiSchemas["SignedTreeHeadResponse"];
+export type InclusionProofResponse = ApiSchemas["InclusionProofResponse"];

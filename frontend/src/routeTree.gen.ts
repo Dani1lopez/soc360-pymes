@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as VerificarRouteImport } from './routes/verificar'
 import { Route as AppAuthenticatedRouteImport } from './routes/app/_authenticated'
 import { Route as AppAuthenticatedAdminRouteImport } from './routes/app/_authenticated/_admin'
 import { Route as AppAuthenticatedReaderRouteImport } from './routes/app/_authenticated/_reader'
@@ -42,6 +43,11 @@ const SplatRoute = SplatRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerificarRoute = VerificarRouteImport.update({
+  id: '/verificar',
+  path: '/verificar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAuthenticatedRoute = AppAuthenticatedRouteImport.update({
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/login': typeof LoginRoute
+  '/verificar': typeof VerificarRoute
   '/app': typeof AppAuthenticatedReaderRouteWithChildren
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/login': typeof LoginRoute
+  '/verificar': typeof VerificarRoute
   '/app': typeof AppAuthenticatedReaderIndexRoute
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/login': typeof LoginRoute
+  '/verificar': typeof VerificarRoute
   '/app/_authenticated': typeof AppAuthenticatedRouteWithChildren
   '/app/_authenticated/_admin': typeof AppAuthenticatedAdminRouteWithChildren
   '/app/_authenticated/_reader': typeof AppAuthenticatedReaderRouteWithChildren
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/login'
+    | '/verificar'
     | '/app'
     | '/app/forbidden'
     | '/app/users'
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/login'
+    | '/verificar'
     | '/app'
     | '/app/forbidden'
     | '/app/users'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/login'
+    | '/verificar'
     | '/app/_authenticated'
     | '/app/_authenticated/_admin'
     | '/app/_authenticated/_reader'
@@ -256,6 +268,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   LoginRoute: typeof LoginRoute
+  VerificarRoute: typeof VerificarRoute
   AppAuthenticatedRoute: typeof AppAuthenticatedRouteWithChildren
 }
 
@@ -280,6 +293,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verificar': {
+      id: '/verificar'
+      path: '/verificar'
+      fullPath: '/verificar'
+      preLoaderRoute: typeof VerificarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/_authenticated': {
@@ -492,6 +512,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   LoginRoute: LoginRoute,
+  VerificarRoute: VerificarRoute,
   AppAuthenticatedRoute: AppAuthenticatedRouteWithChildren,
 }
 export const routeTree = rootRouteImport

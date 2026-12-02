@@ -145,12 +145,13 @@ export function SupplierDetailPage({ relationshipId }: SupplierDetailPageProps) 
                         </td>
                         <td className="px-4 py-3 text-right">
                           {item.record_hash ? (
-                            <a
-                              href={`/verificar?hash=${encodeURIComponent(item.record_hash)}`}
+                            <Link
+                              to="/verificar"
+                              search={{ hash: item.record_hash }}
                               className="text-xs font-medium text-primary hover:underline"
                             >
                               Verificar
-                            </a>
+                            </Link>
                           ) : (
                             <span className="text-xs text-muted-foreground">Sin hash</span>
                           )}

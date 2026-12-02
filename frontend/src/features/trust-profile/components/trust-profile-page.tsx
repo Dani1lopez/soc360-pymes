@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
-import type { InvitationCreateResponse, RelationshipResponse } from "@/api/schema";
+import { useEffect, useRef, useState } from "react";
+import type { InvitationCreateResponse, RelationshipResponse, ShareScope } from "@/api/schema";
 import { Button } from "@/components/ui/button";
 import {
   RELATIONSHIPS_PAGE_SIZE,
   useCreateInvitation,
+  useCreateShareGrant,
   useRevokeRelationship,
   useSupplierRelationships,
 } from "../hooks/use-trust-profile";
-import { formatAbsoluteDate, formatRelativeDate } from "../lib/scopes";
+import {
+  ALL_SHARE_SCOPES,
+  SHARE_SCOPE_LABELS,
+  formatAbsoluteDate,
+  formatRelativeDate,
+} from "../lib/scopes";
 
 export type TrustProfilePageProps = {
   /** Whether the current user can create invitations and revoke relationships. */
@@ -27,10 +33,29 @@ function RevokeConfirmationDialog({
   onCancel,
   onConfirm,
 }: RevokeDialogProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !isPending) {
         onCancel();
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -40,6 +65,7 @@ function RevokeConfirmationDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="revoke-dialog-title"
@@ -120,20 +146,58 @@ export function TrustProfilePage({ canManage = true }: TrustProfilePageProps) {
   const [offset, setOffset] = useState(0);
   const [createdInvitation, setCreatedInvitation] = useState<InvitationCreateResponse | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<RelationshipResponse | null>(null);
+  const [grantTarget, setGrantTarget] = useState<RelationshipResponse | null>(null);
+  const [selectedScopes, setSelectedScopes] = useState<ShareScope[]>(["email_posture"]);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [grantSuccess, setGrantSuccess] = useState<string | null>(null);
 
   const relationshipsQuery = useSupplierRelationships(offset, RELATIONSHIPS_PAGE_SIZE);
   const createInvitationMutation = useCreateInvitation();
   const revokeMutation = useRevokeRelationship();
+  const createGrantMutation = useCreateShareGrant();
 
   async function handleCreateInvitation() {
-    const inv = await createInvitationMutation.mutateAsync("as_supplier");
-    setCreatedInvitation(inv);
+    setActionError(null);
+    try {
+      const inv = await createInvitationMutation.mutateAsync("as_supplier");
+      setCreatedInvitation(inv);
+    } catch {
+      setActionError("No se pudo generar la invitación. Inténtalo de nuevo.");
+    }
   }
 
   async function handleConfirmRevoke() {
     if (!pendingRevoke) return;
-    await revokeMutation.mutateAsync(pendingRevoke.id);
-    setPendingRevoke(null);
+    setActionError(null);
+    try {
+      await revokeMutation.mutateAsync(pendingRevoke.id);
+      setPendingRevoke(null);
+    } catch {
+      setActionError("No se pudo revocar el acceso compartido. Inténtalo de nuevo.");
+      setPendingRevoke(null);
+    }
+  }
+
+  function toggleScope(scope: ShareScope) {
+    setSelectedScopes((prev) =>
+      prev.includes(scope) ? prev.filter((item) => item !== scope) : [...prev, scope],
+    );
+  }
+
+  async function handleSubmitGrant() {
+    if (!grantTarget || selectedScopes.length === 0) return;
+    setActionError(null);
+    setGrantSuccess(null);
+    try {
+      await createGrantMutation.mutateAsync({
+        relationshipId: grantTarget.id,
+        body: { scopes: selectedScopes },
+      });
+      setGrantSuccess("Ámbitos de compartición otorgados correctamente.");
+      setGrantTarget(null);
+    } catch {
+      setActionError("No se pudieron otorgar los ámbitos seleccionados. Inténtalo de nuevo.");
+    }
   }
 
   const items = relationshipsQuery.data?.items ?? [];
@@ -169,12 +233,21 @@ export function TrustProfilePage({ canManage = true }: TrustProfilePageProps) {
         />
       )}
 
-      {createInvitationMutation.isError && (
+      {(createInvitationMutation.isError || actionError) && (
         <div
           role="alert"
           className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
         >
-          No se pudo generar la invitación. Inténtalo de nuevo.
+          {actionError ?? "No se pudo generar la invitación. Inténtalo de nuevo."}
+        </div>
+      )}
+
+      {grantSuccess && (
+        <div
+          role="status"
+          className="rounded-md border border-border bg-muted/40 p-4 text-sm text-foreground"
+        >
+          {grantSuccess}
         </div>
       )}
 
@@ -273,14 +346,28 @@ export function TrustProfilePage({ canManage = true }: TrustProfilePageProps) {
                     {canManage && (
                       <td className="px-4 py-3 text-right">
                         {isActive ? (
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => setPendingRevoke(rel)}
-                          >
-                            Revocar
-                          </Button>
+                          <div className="inline-flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setGrantTarget(rel);
+                                setSelectedScopes(["email_posture"]);
+                                setGrantSuccess(null);
+                              }}
+                            >
+                              Otorgar ámbitos
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => setPendingRevoke(rel)}
+                            >
+                              Revocar
+                            </Button>
+                          </div>
                         ) : (
                           <span className="text-xs text-muted-foreground">Sin acciones</span>
                         )}
@@ -319,6 +406,64 @@ export function TrustProfilePage({ canManage = true }: TrustProfilePageProps) {
               </div>
             </div>
           )}
+        </section>
+      )}
+
+      {grantTarget && (
+        <section
+          aria-label="Otorgar ámbitos de compartición"
+          className="space-y-4 rounded-lg border border-border bg-card p-5"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-semibold">Otorgar ámbitos al cliente</h2>
+              <p className="font-mono text-xs text-muted-foreground">
+                {grantTarget.customer_tenant_id}
+              </p>
+            </div>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setGrantTarget(null)}>
+              Cerrar
+            </Button>
+          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-medium text-muted-foreground">
+              Selecciona qué evidencias puede consultar este cliente
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ALL_SHARE_SCOPES.map((scope) => (
+                <label
+                  key={scope}
+                  className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedScopes.includes(scope)}
+                    onChange={() => toggleScope(scope)}
+                  />
+                  <span>{SHARE_SCOPE_LABELS[scope]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={createGrantMutation.isPending}
+              onClick={() => setGrantTarget(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={createGrantMutation.isPending || selectedScopes.length === 0}
+              onClick={() => void handleSubmitGrant()}
+            >
+              {createGrantMutation.isPending ? "Guardando..." : "Guardar ámbitos"}
+            </Button>
+          </div>
         </section>
       )}
 

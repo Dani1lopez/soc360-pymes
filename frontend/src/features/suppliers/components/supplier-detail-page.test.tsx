@@ -7,11 +7,29 @@ import { renderWithQueryClient } from "@/test/render";
 import { SupplierDetailPage } from "./supplier-detail-page";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-    <a href="/app/proveedores" className={className}>
-      {children}
-    </a>
-  ),
+  Link: ({
+    to,
+    search,
+    children,
+    className,
+  }: {
+    to?: string;
+    search?: Record<string, string | undefined>;
+    children: React.ReactNode;
+    className?: string;
+  }) => {
+    const qs = search
+      ? new URLSearchParams(
+          Object.entries(search).filter((entry): entry is [string, string] => Boolean(entry[1])),
+        ).toString()
+      : "";
+    const href = `${to ?? "/app/proveedores"}${qs ? `?${qs}` : ""}`;
+    return (
+      <a href={href} className={className}>
+        {children}
+      </a>
+    );
+  },
 }));
 
 describe("SupplierDetailPage", () => {

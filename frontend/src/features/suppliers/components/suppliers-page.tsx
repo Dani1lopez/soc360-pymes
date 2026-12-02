@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import type { InvitationCreateResponse } from "@/api/schema";
 import { Button } from "@/components/ui/button";
-import { SUPPLIERS_PAGE_SIZE, useInviteSupplier, useSuppliersList } from "../hooks/use-suppliers";
+import {
+  SUPPLIERS_PAGE_SIZE,
+  useAcceptSupplierInvitation,
+  useInviteSupplier,
+  useSuppliersList,
+} from "../hooks/use-suppliers";
 import { formatAbsoluteDate, formatRelativeDate } from "../lib/format";
 
 export type SuppliersPageProps = {
@@ -14,14 +19,47 @@ export function SuppliersPage({ canManage = true }: SuppliersPageProps) {
   const [offset, setOffset] = useState(0);
   const [invitation, setInvitation] = useState<InvitationCreateResponse | null>(null);
   const [copied, setCopied] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [acceptToken, setAcceptToken] = useState("");
+  const [acceptFeedback, setAcceptFeedback] = useState<{
+    kind: "success" | "error";
+    message: string;
+  } | null>(null);
 
   const suppliersQuery = useSuppliersList(offset, SUPPLIERS_PAGE_SIZE);
   const inviteMutation = useInviteSupplier();
+  const acceptMutation = useAcceptSupplierInvitation();
 
   async function handleInvite() {
     setCopied(false);
-    const inv = await inviteMutation.mutateAsync();
-    setInvitation(inv);
+    setInviteError(null);
+    try {
+      const inv = await inviteMutation.mutateAsync();
+      setInvitation(inv);
+    } catch {
+      setInviteError("No se pudo generar la invitación. Inténtalo de nuevo.");
+    }
+  }
+
+  async function handleAcceptInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = acceptToken.trim();
+    if (!trimmed) return;
+    setAcceptFeedback(null);
+    try {
+      await acceptMutation.mutateAsync(trimmed);
+      setAcceptToken("");
+      setAcceptFeedback({
+        kind: "success",
+        message: "Invitación aceptada. El proveedor ya aparece conectado en tu panel.",
+      });
+    } catch {
+      setAcceptFeedback({
+        kind: "error",
+        message:
+          "No se pudo aceptar la invitación. Comprueba que el token sea válido y no haya caducado.",
+      });
+    }
   }
 
   async function handleCopy(token: string) {
@@ -87,6 +125,65 @@ export function SuppliersPage({ canManage = true }: SuppliersPageProps) {
               {copied ? "Copiado" : "Copiar token"}
             </Button>
           </div>
+        </section>
+      )}
+
+      {inviteError && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          {inviteError}
+        </div>
+      )}
+
+      {canManage && (
+        <section
+          aria-label="Aceptar invitación de proveedor"
+          className="space-y-3 rounded-lg border border-border bg-card p-4"
+        >
+          <div>
+            <h2 className="text-sm font-semibold">¿Tienes un token de invitación?</h2>
+            <p className="text-xs text-muted-foreground">
+              Pega el token compartido por tu proveedor para conectar su perfil de confianza.
+            </p>
+          </div>
+          <form
+            onSubmit={(e) => void handleAcceptInvitation(e)}
+            className="flex flex-wrap items-center gap-2"
+          >
+            <label htmlFor="accept-invitation-token" className="sr-only">
+              Token de invitación
+            </label>
+            <input
+              id="accept-invitation-token"
+              type="text"
+              value={acceptToken}
+              onChange={(e) => setAcceptToken(e.target.value)}
+              placeholder="Pega aquí el token de invitación"
+              className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant="outline"
+              disabled={acceptMutation.isPending || !acceptToken.trim()}
+            >
+              {acceptMutation.isPending ? "Aceptando..." : "Aceptar invitación"}
+            </Button>
+          </form>
+          {acceptFeedback && (
+            <div
+              role={acceptFeedback.kind === "error" ? "alert" : "status"}
+              className={
+                acceptFeedback.kind === "error"
+                  ? "rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+                  : "rounded-md border border-border bg-muted/40 p-3 text-xs text-foreground"
+              }
+            >
+              {acceptFeedback.message}
+            </div>
+          )}
         </section>
       )}
 

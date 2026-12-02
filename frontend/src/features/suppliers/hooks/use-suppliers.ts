@@ -1,6 +1,7 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   SUPPLIERS_PAGE_SIZE,
+  acceptSupplierInvitation,
   getSupplierProfile,
   inviteSupplier,
   listCustomerRelationships,
@@ -32,5 +33,15 @@ export function useSupplierProfile(relationshipId: string) {
 export function useInviteSupplier() {
   return useMutation({
     mutationFn: () => inviteSupplier(),
+  });
+}
+
+export function useAcceptSupplierInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) => acceptSupplierInvitation({ token }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: suppliersKeys.all });
+    },
   });
 }

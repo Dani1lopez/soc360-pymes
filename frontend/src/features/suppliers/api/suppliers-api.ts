@@ -1,7 +1,9 @@
 import { apiFetch } from "@/api/client";
 import type {
+  InvitationAcceptRequest,
   InvitationCreateResponse,
   RelationshipListResponse,
+  RelationshipResponse,
   SupplierProfileResponse,
 } from "@/api/schema";
 
@@ -30,5 +32,14 @@ export function inviteSupplier(): Promise<InvitationCreateResponse> {
   return apiFetch<InvitationCreateResponse>("/api/v1/sharing/invitations", {
     method: "POST",
     body: { direction: "as_customer" },
+  });
+}
+
+export function acceptSupplierInvitation(
+  body: InvitationAcceptRequest,
+): Promise<RelationshipResponse> {
+  return apiFetch<RelationshipResponse>("/api/v1/sharing/invitations/accept", {
+    method: "POST",
+    body,
   });
 }

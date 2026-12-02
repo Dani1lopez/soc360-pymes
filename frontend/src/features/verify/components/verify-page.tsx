@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "@/api/errors";
 import { fetchInclusionProof, fetchLatestTreeHead } from "../api/transparency-api";
 import {
@@ -10,10 +10,85 @@ import {
 
 const MAX_BUNDLE_BYTES = 10 * 1024 * 1024; // 10 MB
 
-export function VerifyPage() {
+export type VerifyPageProps = {
+  /** Optional record_hash query parameter (e.g. from /verificar?hash=...) */
+  initialHash?: string;
+};
+
+type HashCheckResult =
+  | { status: "included"; hash: string; treeSize: number; leafIndex: number }
+  | { status: "pending"; hash: string }
+  | { status: "invalid"; hash: string; message: string };
+
+export function VerifyPage({ initialHash }: VerifyPageProps = {}) {
   const [report, setReport] = useState<BundleVerificationReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hashResult, setHashResult] = useState<HashCheckResult | null>(null);
+
+  const normalizedInitialHash = initialHash?.trim().toLowerCase() ?? "";
+
+  useEffect(() => {
+    if (!normalizedInitialHash) return;
+    let cancelled = false;
+
+    async function runCheck(targetHash: string) {
+      try {
+        const head = await fetchLatestTreeHead();
+        if (cancelled) return;
+        if (!head || head.tree_size === 0) {
+          setHashResult({ status: "pending", hash: targetHash });
+          return;
+        }
+        const proof = await fetchInclusionProof(targetHash, head.tree_size);
+        if (cancelled) return;
+        const ok = await verifyInclusionInBrowser({
+          recordHashHex: targetHash,
+          leafIndex: proof.leaf_index,
+          treeSize: proof.tree_size,
+          hashesHex: proof.hashes,
+          rootHashHex: head.root_hash,
+        });
+        if (cancelled) return;
+        if (ok) {
+          setHashResult({
+            status: "included",
+            hash: targetHash,
+            treeSize: proof.tree_size,
+            leafIndex: proof.leaf_index,
+          });
+        } else {
+          setHashResult({
+            status: "invalid",
+            hash: targetHash,
+            message: "La prueba de inclusión Merkle no coincide con la raíz sellada.",
+          });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setHashResult({ status: "pending", hash: targetHash });
+          return;
+        }
+        setHashResult({
+          status: "invalid",
+          hash: targetHash,
+          message: "No se pudo consultar el registro de transparencia para este hash.",
+        });
+      }
+    }
+
+    void runCheck(normalizedInitialHash);
+    return () => {
+      cancelled = true;
+    };
+  }, [normalizedInitialHash]);
+
+  const hashCheck = !normalizedInitialHash
+    ? ({ status: "idle" } as const)
+    : hashResult && hashResult.hash === normalizedInitialHash
+      ? hashResult
+      : ({ status: "checking", hash: normalizedInitialHash } as const);
 
   async function handleFile(file: File | undefined): Promise<void> {
     if (!file) return;
@@ -82,6 +157,37 @@ export function VerifyPage() {
           La verificación de hashes, cadena y firmas Ed25519 se ejecuta localmente en tu navegador.
         </p>
       </header>
+
+      {hashCheck.status !== "idle" && (
+        <section
+          aria-label="Verificación de hash en el registro de transparencia"
+          className="space-y-2 rounded-lg border border-border bg-card p-5 text-sm"
+        >
+          <h2 className="font-semibold">Comprobación de inclusión en transparencia</h2>
+          <p className="break-all font-mono text-xs text-muted-foreground">{hashCheck.hash}</p>
+          {hashCheck.status === "checking" && (
+            <p className="text-muted-foreground" role="status">
+              Verificando inclusión en el árbol Merkle...
+            </p>
+          )}
+          {hashCheck.status === "included" && (
+            <p className="text-foreground" role="status">
+              Incluido y verificado en el árbol Merkle (hoja #{hashCheck.leafIndex}, tamaño{" "}
+              {hashCheck.treeSize}).
+            </p>
+          )}
+          {hashCheck.status === "pending" && (
+            <p className="text-muted-foreground" role="status">
+              Evidencia pendiente de sellado o no encontrada en el árbol de transparencia actual.
+            </p>
+          )}
+          {hashCheck.status === "invalid" && (
+            <p className="text-destructive" role="alert">
+              {hashCheck.message}
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="rounded-lg border border-dashed border-border bg-card p-6">
         <label className="block space-y-2 text-sm font-medium" htmlFor="evidence-file-input">

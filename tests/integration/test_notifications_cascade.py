@@ -242,6 +242,55 @@ async def test_t1_kev_cascade_idempotency_and_out_of_order(
     assert created_from_vuln == 0
 
 
+async def test_daily_kev_dedup_groups_multiple_cves_same_day(
+    db_session: AsyncSession,
+    seed_data: dict,
+) -> None:
+    """Two distinct KEV CVEs on the same day update the single daily notification (#78)."""
+    admin_a = seed_data["admin_a"]
+    cve_1 = "CVE-2026-88101"
+    cve_2 = "CVE-2026-88102"
+    await _seed_supplier_vuln(
+        db_session, supplier_tenant_id=TENANT_A_ID, cve_id=cve_1, status="open"
+    )
+    await _seed_supplier_vuln(
+        db_session,
+        supplier_tenant_id=TENANT_A_ID,
+        cve_id=cve_2,
+        status="open",
+        asset_value="10.20.30.99",
+    )
+    await _create_relationship_and_grant(
+        db_session,
+        supplier_tenant_id=TENANT_A_ID,
+        customer_tenant_id=TENANT_B_ID,
+        created_by_user_id=admin_a.id,
+        scopes=["kev_exposure"],
+    )
+    sf = _make_session_factory(db_session)
+    day = date(2026, 12, 5)
+    for cve in (cve_1, cve_2):
+        await handle_kev_entry_added(
+            KevEntryAddedEvent(
+                event_id=uuid.uuid4(),
+                cve_id=cve,
+                vendor="Acme",
+                product="Gateway",
+                date_added=day,
+            ),
+            today=day,
+            session_factory=sf,
+        )
+
+    for tid in (TENANT_A_ID, TENANT_B_ID):
+        await set_tenant_context(db_session, tid, is_superadmin=False)
+        rows = (await db_session.execute(select(Notification))).scalars().all()
+        assert len(rows) == 1
+        assert "2 vulnerabilidades" in rows[0].body
+        assert cve_1 in rows[0].body
+        assert cve_2 in rows[0].body
+
+
 async def test_t2_kev_cascade_scope_revocation_and_3_customers_no_internal_data(
     client: AsyncClient,
     db_session: AsyncSession,

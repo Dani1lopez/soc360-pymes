@@ -374,15 +374,16 @@ async def get_supplier_profile(
             detail="Not found",
         ) from exc
 
-    await record_share_viewed(
-        db,
-        redis,
-        supplier_tenant_id=supplier_tenant_id,
-        customer_tenant_id=tenant_id,
-        relationship_id=relationship_id,
-        ip=get_request_client_ip(request),
-    )
-    await db.commit()
+    if items:
+        await record_share_viewed(
+            db,
+            redis,
+            supplier_tenant_id=supplier_tenant_id,
+            customer_tenant_id=tenant_id,
+            relationship_id=relationship_id,
+            ip=get_request_client_ip(request),
+        )
+        await db.commit()
 
     now = datetime.now(UTC)
     item_responses = []

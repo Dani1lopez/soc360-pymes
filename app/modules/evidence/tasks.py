@@ -22,6 +22,7 @@ from app.modules.evidence.collectors import dispatch_evidence_event
 from app.modules.evidence.keys import KeyConfigurationError
 from app.modules.evidence.models import EvidenceRecord
 from app.modules.evidence.service import EvidenceService
+from app.modules.sharing.projection import dispatch_sharing_projection_event
 from app.modules.transparency.service import TransparencyService
 from app.modules.vulnerabilities.models import Vulnerability
 from app.worker.celery_app import (
@@ -76,6 +77,20 @@ async def _append_to_transparency_log(
         )
 
 
+async def _update_shared_profile(
+    session_factory: SessionFactory, record: EvidenceRecord
+) -> None:
+    """Update the supplier's shared profile projection from a newly recorded evidence."""
+    await dispatch_sharing_projection_event(
+        session_factory=session_factory,
+        event_type="evidence.recorded",
+        event_data={
+            "tenant_id": str(record.tenant_id),
+            "evidence_id": str(record.id),
+        },
+    )
+
+
 async def _scan_cve_ids(
     session_factory: SessionFactory, tenant_id: uuid.UUID, scan_id: uuid.UUID
 ) -> list[str]:
@@ -117,6 +132,7 @@ async def run_kev_sweep(
         )
         if record is not None:
             await _append_to_transparency_log(session_factory, record)
+            await _update_shared_profile(session_factory, record)
             recorded += 1
     return recorded
 
@@ -150,6 +166,7 @@ async def run_evidence_collection(
     )
     if record is not None:
         await _append_to_transparency_log(session_factory, record)
+        await _update_shared_profile(session_factory, record)
     if event_type == "scan.completed":
         cve_ids = await _scan_cve_ids(
             session_factory, tenant_id, uuid.UUID(refs["scan_id"])

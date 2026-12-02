@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -15,6 +15,7 @@ from app.core.database import set_tenant_context
 from app.core.logging import get_logger
 from app.modules.evidence.models import EvidenceRecord
 from app.modules.sharing.models import SharedProfileItem, TenantRelationship
+from app.modules.vulnerabilities.models import Vulnerability
 
 logger = get_logger(__name__)
 
@@ -33,7 +34,12 @@ def summarize_evidence_payload(kind: str, payload: dict[str, Any]) -> dict[str, 
     """Build a non-sensitive summary dict from an evidence payload."""
     if kind == "email_posture_checked":
         return {
-            "dmarc": str(payload.get("dmarc_policy", payload.get("dmarc", "unknown"))),
+            "dmarc": str(
+                payload.get(
+                    "dmarc_status",
+                    payload.get("dmarc_policy", payload.get("dmarc", "unknown")),
+                )
+            ),
             "spf": str(payload.get("spf_status", payload.get("spf", "unknown"))),
         }
     if kind == "kev_exposure":
@@ -159,6 +165,29 @@ async def get_supplier_profile_for_customer(
     return rel.supplier_tenant_id, list(items)
 
 
+async def recalculate_scan_activity_from_db(
+    db: AsyncSession,
+    *,
+    supplier_tenant_id: UUID,
+) -> SharedProfileItem | None:
+    """Recompute the supplier's scan_activity findings_count from current DB rows."""
+    remaining_findings = int(
+        (
+            await db.execute(
+                select(func.count())
+                .select_from(Vulnerability)
+                .where(Vulnerability.tenant_id == supplier_tenant_id)
+            )
+        ).scalar_one()
+    )
+    return await recalculate_supplier_projection(
+        db,
+        supplier_tenant_id=supplier_tenant_id,
+        scope="scan_activity",
+        summary={"findings_count": remaining_findings},
+    )
+
+
 async def dispatch_sharing_projection_event(
     *,
     session_factory: async_sessionmaker[AsyncSession],
@@ -172,11 +201,9 @@ async def dispatch_sharing_projection_event(
             async with session.begin():
                 await set_tenant_context(session, tenant_id, is_superadmin=False)
                 if event_type == "asset.deleted":
-                    return await recalculate_supplier_projection(
+                    return await recalculate_scan_activity_from_db(
                         session,
                         supplier_tenant_id=tenant_id,
-                        scope="scan_activity",
-                        summary={"findings_count": int(event_data.get("remaining_findings", 0))},
                     )
                 evidence_id = event_data.get("evidence_id")
                 if evidence_id is not None:

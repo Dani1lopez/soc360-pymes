@@ -96,9 +96,22 @@ async def record_share_viewed(
     """
     today_iso = datetime.now(UTC).date().isoformat()
     redis_key = f"sharing:viewed:{supplier_tenant_id}:{customer_tenant_id}:{today_iso}"
-    daily_count = int(await redis.incr(redis_key))
-    if daily_count == 1:
-        await redis.expire(redis_key, _VIEW_COUNTER_TTL_SECONDS)
+    pipe_fn = getattr(redis, "pipeline", None)
+    if callable(pipe_fn):
+        async with pipe_fn(transaction=True) as pipe:
+            pipe.incr(redis_key)
+            pipe.expire(redis_key, _VIEW_COUNTER_TTL_SECONDS, nx=True)
+            results = await pipe.execute()
+        daily_count = int(results[0])
+    else:
+        daily_count = int(await redis.incr(redis_key))
+        if daily_count == 1:
+            await redis.expire(redis_key, _VIEW_COUNTER_TTL_SECONDS)
+
+    # Emit one share.viewed audit row per supplier/customer/day (#74) so
+    # dashboard polling does not flood the append-only audit_events table.
+    if daily_count > 1:
+        return daily_count
 
     await set_tenant_context(db, supplier_tenant_id, is_superadmin=False)
     try:

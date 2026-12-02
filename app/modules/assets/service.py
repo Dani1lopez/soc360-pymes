@@ -461,7 +461,10 @@ async def delete_asset(
     except Exception:
         from app.core.logging import get_logger
 
-        await db.rollback()
+        try:
+            await db.rollback()
+        except Exception:
+            pass
         get_logger(__name__).warning(
             "sharing_projection_asset_deleted_recalc_failed",
             tenant_id=str(captured_tenant),

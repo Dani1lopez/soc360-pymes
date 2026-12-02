@@ -14,7 +14,7 @@ from typing import Literal
 import dns.asyncresolver
 import dns.exception
 from redis.asyncio import Redis
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -235,7 +235,11 @@ async def _notify_impersonation_finding(
     )
 
     # Fan-out to active customers with `impersonation_alerts` scope
-    await set_tenant_context(db, None, is_superadmin=True)
+    was_superadmin = (
+        await db.execute(text("SELECT current_setting('app.is_superadmin', TRUE)"))
+    ).scalar_one() == "true"
+    if not was_superadmin:
+        await set_tenant_context(db, None, is_superadmin=True)
     try:
         customer_ids = (
             await db.execute(
@@ -271,7 +275,8 @@ async def _notify_impersonation_finding(
                 dedup_key=dedup,
             )
     finally:
-        await set_tenant_context(db, supplier_tenant_id, is_superadmin=False)
+        if not was_superadmin:
+            await set_tenant_context(db, supplier_tenant_id, is_superadmin=False)
 
 
 async def scan_lookalikes_for_domain(

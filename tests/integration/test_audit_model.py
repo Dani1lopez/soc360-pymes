@@ -6,11 +6,13 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import delete, select, text, update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
 from app.modules.audit.models import AuditEvent
+from app.modules.tenants.models import Tenant
+from app.modules.users.models import User
 from tests.conftest import ADMIN_A_ID, SUPERADMIN_ID, TENANT_A_ID, TENANT_B_ID
 
 pytestmark = pytest.mark.integration
@@ -183,3 +185,45 @@ async def test_audit_events_trigger_blocks_raw_sql_mutation(
                 text("UPDATE audit_events SET action = 'tampered' WHERE id = :id"),
                 {"id": event.id},
             )
+
+
+async def test_audit_events_fks_use_restrict_instead_of_trigger_collision(
+    db_session: AsyncSession, seed_data
+) -> None:
+    """Deleting a tenant or user with audit events raises FK RESTRICT, not the append-only trigger."""
+    await set_tenant_context(db_session, None, is_superadmin=True)
+
+    # Verify pg_constraint confdeltype == 'r' (RESTRICT) for both FKs
+    rows = (
+        await db_session.execute(
+            text(
+                "SELECT conname, confdeltype::text FROM pg_constraint "
+                "WHERE conrelid = 'audit_events'::regclass AND contype = 'f'"
+            )
+        )
+    ).all()
+    fk_actions = {row[0]: row[1] for row in rows}
+    assert fk_actions["audit_events_tenant_id_fkey"] == "r"
+    assert fk_actions["audit_events_actor_user_id_fkey"] == "r"
+
+    event = AuditEvent(
+        tenant_id=UUID(TENANT_A_ID),
+        actor_user_id=UUID(ADMIN_A_ID),
+        actor_type="user",
+        action="probe.fk_restrict",
+        target_type="probe",
+        target_id="fk-restrict-1",
+        event_metadata={},
+    )
+    db_session.add(event)
+    await db_session.flush()
+
+    with pytest.raises(IntegrityError) as tenant_exc:
+        async with db_session.begin_nested():
+            await db_session.execute(delete(Tenant).where(Tenant.id == UUID(TENANT_A_ID)))
+    assert "append-only" not in str(tenant_exc.value)
+
+    with pytest.raises(IntegrityError) as user_exc:
+        async with db_session.begin_nested():
+            await db_session.execute(delete(User).where(User.id == UUID(ADMIN_A_ID)))
+    assert "append-only" not in str(user_exc.value)

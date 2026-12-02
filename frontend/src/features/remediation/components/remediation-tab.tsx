@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { AgreementRuleSchema } from "@/api/schema";
 import { Button } from "@/components/ui/button";
+import { useCurrentUser } from "@/features/auth";
 import {
   useAcceptAgreement,
   useDisputeExclusion,
   useProposeAgreement,
+  useRejectAgreement,
   useRemediationAgreements,
   useRemediationMetrics,
 } from "../hooks/use-remediation";
@@ -37,10 +39,12 @@ function formatLocalDate(iso: string): string {
 }
 
 export function RemediationTab({ relationshipId }: RemediationTabProps) {
+  const { data: currentUser } = useCurrentUser();
   const agreementsQuery = useRemediationAgreements(relationshipId);
   const metricsQuery = useRemediationMetrics(relationshipId);
   const proposeMutation = useProposeAgreement(relationshipId);
   const acceptMutation = useAcceptAgreement(relationshipId);
+  const rejectMutation = useRejectAgreement(relationshipId);
   const disputeMutation = useDisputeExclusion(relationshipId);
 
   const [kevDays, setKevDays] = useState("14");
@@ -246,16 +250,32 @@ export function RemediationTab({ relationshipId }: RemediationTabProps) {
                     ))}
                   </div>
                 </div>
-                {ag.status === "proposed" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={acceptMutation.isPending}
-                    onClick={() => acceptMutation.mutate(ag.id)}
-                  >
-                    Aceptar acuerdo
-                  </Button>
-                )}
+                {ag.status === "proposed" &&
+                  (currentUser?.tenant_id && ag.proposed_by_tenant_id === currentUser.tenant_id ? (
+                    <span className="text-xs text-muted-foreground">
+                      Pendiente de la contraparte
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={acceptMutation.isPending || rejectMutation.isPending}
+                        onClick={() => acceptMutation.mutate(ag.id)}
+                      >
+                        Aceptar acuerdo
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={acceptMutation.isPending || rejectMutation.isPending}
+                        onClick={() => rejectMutation.mutate(ag.id)}
+                      >
+                        Rechazar
+                      </Button>
+                    </div>
+                  ))}
               </li>
             ))}
           </ul>
@@ -303,6 +323,22 @@ export function RemediationTab({ relationshipId }: RemediationTabProps) {
             Proponer acuerdo
           </Button>
         </form>
+
+        {(proposeMutation.isError ||
+          acceptMutation.isError ||
+          rejectMutation.isError ||
+          disputeMutation.isError) && (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          >
+            {proposeMutation.error?.message ??
+              acceptMutation.error?.message ??
+              rejectMutation.error?.message ??
+              disputeMutation.error?.message ??
+              "No se pudo completar la operación."}
+          </p>
+        )}
       </section>
     </div>
   );

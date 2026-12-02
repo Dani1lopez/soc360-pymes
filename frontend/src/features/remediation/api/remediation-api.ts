@@ -31,6 +31,13 @@ export function acceptAgreement(agreementId: string): Promise<RemediationAgreeme
   );
 }
 
+export function rejectAgreement(agreementId: string): Promise<RemediationAgreementResponse> {
+  return apiFetch<RemediationAgreementResponse>(
+    `/api/v1/remediation/agreements/${agreementId}/reject`,
+    { method: "POST" },
+  );
+}
+
 export function getRemediationMetrics(relationshipId: string): Promise<RemediationMetricsResponse> {
   return apiFetch<RemediationMetricsResponse>(
     `/api/v1/remediation/relationships/${relationshipId}/metrics`,

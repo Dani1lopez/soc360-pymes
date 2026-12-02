@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
@@ -142,7 +143,9 @@ async def accept_agreement(
     """Accept a proposed remediation agreement (must be the counterparty)."""
     agreement = (
         await db.execute(
-            select(RemediationAgreement).where(RemediationAgreement.id == agreement_id)
+            select(RemediationAgreement)
+            .where(RemediationAgreement.id == agreement_id)
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if agreement is None or acting_tenant_id not in (
@@ -150,6 +153,10 @@ async def accept_agreement(
         agreement.customer_tenant_id,
     ):
         raise RemediationNotFoundError("Remediation agreement not found")
+
+    await _get_active_relationship_for_tenant(
+        db, relationship_id=agreement.relationship_id, acting_tenant_id=acting_tenant_id
+    )
 
     if agreement.status != "proposed":
         raise RemediationConflictError("Only proposed agreements can be accepted")
@@ -159,12 +166,14 @@ async def accept_agreement(
     now = datetime.now(UTC)
     previous_active = (
         await db.execute(
-            select(RemediationAgreement).where(
+            select(RemediationAgreement)
+            .where(
                 and_(
                     RemediationAgreement.relationship_id == agreement.relationship_id,
                     RemediationAgreement.status == "active",
                 )
             )
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if previous_active is not None:
@@ -175,7 +184,13 @@ async def accept_agreement(
     agreement.accepted_by_tenant_id = acting_tenant_id
     agreement.accepted_at = now
     agreement.updated_at = now
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise RemediationConflictError(
+            "Concurrent active agreement conflict"
+        ) from exc
 
     other_tenant_id = agreement.proposed_by_tenant_id
     await record_dual_tenant_audit(
@@ -205,7 +220,9 @@ async def reject_agreement(
     """Reject a proposed remediation agreement (must be the counterparty)."""
     agreement = (
         await db.execute(
-            select(RemediationAgreement).where(RemediationAgreement.id == agreement_id)
+            select(RemediationAgreement)
+            .where(RemediationAgreement.id == agreement_id)
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if agreement is None or acting_tenant_id not in (
@@ -213,6 +230,10 @@ async def reject_agreement(
         agreement.customer_tenant_id,
     ):
         raise RemediationNotFoundError("Remediation agreement not found")
+
+    await _get_active_relationship_for_tenant(
+        db, relationship_id=agreement.relationship_id, acting_tenant_id=acting_tenant_id
+    )
 
     if agreement.status != "proposed":
         raise RemediationConflictError("Only proposed agreements can be rejected")
@@ -344,34 +365,15 @@ async def upsert_exclusion(
     return exclusion
 
 
-async def _compute_supplier_metrics_for_agreement(
+_MAX_EVIDENCE_ROWS = 10000
+
+
+async def _load_supplier_remediation_items(
     db: AsyncSession,
     *,
     supplier_tenant_id: UUID,
-    agreement: RemediationAgreement,
-    as_of: datetime,
-) -> RemediationMetricsResult:
-    """Compute SLA/MTTR metrics in the supplier's tenant context."""
-    lookback_start = min(
-        agreement.effective_from,
-        as_of - timedelta(days=_DEFAULT_SCAN_LOOKBACK_DAYS),
-    )
-    completed_scans = int(
-        (
-            await db.execute(
-                select(func.count())
-                .select_from(Scan)
-                .where(
-                    and_(
-                        Scan.tenant_id == supplier_tenant_id,
-                        Scan.status == "completed",
-                        Scan.created_at >= lookback_start,
-                    )
-                )
-            )
-        ).scalar_one()
-    )
-
+) -> list[RemediationItemInput]:
+    """Load supplier vulnerabilities, KEV flags, exclusions, and evidence timestamps once."""
     vulns = (
         await db.execute(
             select(Vulnerability).where(Vulnerability.tenant_id == supplier_tenant_id)
@@ -399,7 +401,7 @@ async def _compute_supplier_metrics_for_agreement(
     ).scalars().all()
     excl_by_vuln = {e.vulnerability_id: e for e in exclusions}
 
-    # Earliest detection evidence and latest fixed evidence per vulnerability (when present)
+    # Bounded query: earliest detection evidence and latest fixed evidence per vulnerability.
     ev_rows = (
         await db.execute(
             select(EvidenceRecord)
@@ -410,13 +412,17 @@ async def _compute_supplier_metrics_for_agreement(
                 )
             )
             .order_by(EvidenceRecord.observed_at.asc())
+            .limit(_MAX_EVIDENCE_ROWS)
         )
     ).scalars().all()
+    earliest_ev_by_vuln: dict[str, datetime] = {}
     fixed_ev_by_vuln: dict[str, datetime] = {}
     for ev in ev_rows:
         vid = str(ev.payload.get("vulnerability_id", ""))
         if not vid:
             continue
+        if vid not in earliest_ev_by_vuln:
+            earliest_ev_by_vuln[vid] = ev.observed_at
         if ev.payload.get("new_status") == "fixed":
             fixed_ev_by_vuln[vid] = ev.observed_at
 
@@ -424,23 +430,67 @@ async def _compute_supplier_metrics_for_agreement(
     for v in vulns:
         excl = excl_by_vuln.get(v.id)
         is_kev = bool(v.cve_id and v.cve_id.strip().upper() in kev_cves)
+        vid = str(v.id)
+        earliest_ev = earliest_ev_by_vuln.get(vid)
+        first_observed = (
+            min(v.created_at, earliest_ev) if earliest_ev is not None else v.created_at
+        )
         fixed_at = (
-            fixed_ev_by_vuln.get(str(v.id)) or v.closed_at
+            fixed_ev_by_vuln.get(vid) or v.closed_at
             if v.status == "fixed"
             else None
         )
         items.append(
             RemediationItemInput(
-                vulnerability_id=str(v.id),
+                vulnerability_id=vid,
                 severity=v.severity,
                 is_kev=is_kev,
                 status=v.status,
-                first_observed_at=v.created_at,
+                first_observed_at=first_observed,
                 fixed_at=fixed_at,
                 exclusion_reason=excl.reason if excl else None,
                 exclusion_id=str(excl.id) if excl else None,
             )
         )
+    return items
+
+
+async def _compute_supplier_metrics_for_agreement(
+    db: AsyncSession,
+    *,
+    supplier_tenant_id: UUID,
+    agreement: RemediationAgreement,
+    as_of: datetime,
+    preloaded_items: list[RemediationItemInput] | None = None,
+) -> RemediationMetricsResult:
+    """Compute SLA/MTTR metrics in the supplier's tenant context."""
+    lookback_start = min(
+        agreement.effective_from,
+        as_of - timedelta(days=_DEFAULT_SCAN_LOOKBACK_DAYS),
+    )
+    completed_scans = int(
+        (
+            await db.execute(
+                select(func.count())
+                .select_from(Scan)
+                .where(
+                    and_(
+                        Scan.tenant_id == supplier_tenant_id,
+                        Scan.status == "completed",
+                        Scan.created_at >= lookback_start,
+                    )
+                )
+            )
+        ).scalar_one()
+    )
+
+    items = (
+        preloaded_items
+        if preloaded_items is not None
+        else await _load_supplier_remediation_items(
+            db, supplier_tenant_id=supplier_tenant_id
+        )
+    )
 
     rules = [
         AgreementRuleInput(match=r["match"], days=int(r["days"]))
@@ -505,10 +555,17 @@ async def refresh_remediation_projection_for_supplier(
     if not agreements:
         return None
 
+    preloaded_items = await _load_supplier_remediation_items(
+        db, supplier_tenant_id=supplier_tenant_id
+    )
     relationships_payload: dict[str, dict[str, Any]] = {}
     for ag in agreements:
         metrics = await _compute_supplier_metrics_for_agreement(
-            db, supplier_tenant_id=supplier_tenant_id, agreement=ag, as_of=now
+            db,
+            supplier_tenant_id=supplier_tenant_id,
+            agreement=ag,
+            as_of=now,
+            preloaded_items=preloaded_items,
         )
         relationships_payload[str(ag.relationship_id)] = _serialize_metrics_summary(
             ag.id, metrics, now

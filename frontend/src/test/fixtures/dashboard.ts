@@ -33,6 +33,8 @@ export function makeDashboardSummary(overrides: Partial<DashboardSummary> = {}):
     },
     trend_30d: makeTrend(),
     generated_at: "2026-10-10T15:55:00Z",
+    actively_exploited_open: 0,
+    threat_intel_updated_at: null,
     ...overrides,
   };
 }

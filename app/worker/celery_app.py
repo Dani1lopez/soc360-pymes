@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from celery import Celery
+from celery.schedules import crontab
 from pydantic import SecretStr
 
 from app.core.config import settings
@@ -77,6 +78,8 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
             "scans.pump": {"queue": MAINTENANCE_QUEUE},
             "scans.reap": {"queue": MAINTENANCE_QUEUE},
             "enrichment.vulnerability": {"queue": ENRICHMENT_QUEUE},
+            "threat_intel.sync_kev": {"queue": MAINTENANCE_QUEUE},
+            "threat_intel.sync_epss": {"queue": MAINTENANCE_QUEUE},
         },
         "task_serializer": "json",
         "result_serializer": "json",
@@ -91,6 +94,14 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
         "beat_schedule": {
             "scans.reap": {"task": "scans.reap", "schedule": REAP_INTERVAL_SECONDS},
             "scans.pump": {"task": "scans.pump", "schedule": PUMP_INTERVAL_SECONDS},
+            "threat_intel.sync_kev": {
+                "task": "threat_intel.sync_kev",
+                "schedule": crontab(minute=0, hour="*/6"),
+            },
+            "threat_intel.sync_epss": {
+                "task": "threat_intel.sync_epss",
+                "schedule": crontab(minute=15, hour=3),
+            },
         },
         "timezone": "UTC",
         "enable_utc": True,
@@ -100,7 +111,11 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
 def create_celery_app(config: BrokerSettings) -> Celery:
     app = Celery(
         "soc360", set_as_current=False,
-        include=["app.worker.tasks", "app.worker.enrichment_tasks"],
+        include=[
+            "app.worker.tasks",
+            "app.worker.enrichment_tasks",
+            "app.modules.threat_intel.tasks",
+        ],
     )
     app.add_defaults(lambda: build_celery_config(config))
     return app

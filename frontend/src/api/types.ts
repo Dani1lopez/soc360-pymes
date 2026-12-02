@@ -606,7 +606,7 @@ export interface paths {
         };
         /**
          * List vulnerabilities (paginated), optionally filtered by scan, status, and severity
-         * @description List vulnerabilities visible to ``current_user``, newest first.
+         * @description List vulnerabilities visible to ``current_user``, newest first or by priority.
          *
          *     With ``scan_id`` the SAME scan resolution as POST runs first, so an
          *     invisible or missing scan is 404 rather than an empty page.
@@ -855,6 +855,11 @@ export interface components {
          * @description Tenant-scoped dashboard metrics at the database clock time.
          */
         DashboardSummary: {
+            /**
+             * Actively Exploited Open
+             * @default 0
+             */
+            actively_exploited_open: number;
             /** Assets Monitored */
             assets_monitored: number;
             coverage_24h: components["schemas"]["CoverageMetric"];
@@ -870,6 +875,8 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+            /** Threat Intel Updated At */
+            threat_intel_updated_at?: string | null;
             /** Trend 30D */
             trend_30d: components["schemas"]["TrendDay"][];
         };
@@ -1639,6 +1646,8 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /** Threat Intel Updated At */
+            threat_intel_updated_at?: string | null;
             /** Total */
             total: number;
         };
@@ -1660,11 +1669,22 @@ export interface components {
             cvss_score: number | null;
             /** Description */
             description: string | null;
+            /** Epss Percentile */
+            epss_percentile?: number | null;
+            /** Epss Score */
+            epss_score?: number | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * In Kev
+             * @default false
+             */
+            in_kev: boolean;
+            /** Kev Due Date */
+            kev_due_date?: string | null;
             /**
              * Scan Id
              * Format: uuid
@@ -3110,6 +3130,7 @@ export interface operations {
                 severity?: ("critical" | "high" | "medium" | "low" | "info") | null;
                 /** @description Case-insensitive substring search; blank values are ignored. */
                 q?: string | null;
+                sort?: "recent" | "priority";
             };
             header?: never;
             path?: never;

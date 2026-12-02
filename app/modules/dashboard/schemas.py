@@ -70,3 +70,5 @@ class DashboardSummary(BaseModel):
     coverage_24h: CoverageMetric
     trend_30d: list[TrendDay]
     scan_success_30d: ScanSuccessMetric
+    actively_exploited_open: int = 0
+    threat_intel_updated_at: datetime | None = None

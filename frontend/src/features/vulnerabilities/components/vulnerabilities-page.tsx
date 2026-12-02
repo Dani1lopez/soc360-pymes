@@ -25,8 +25,22 @@ import { assetValuesById, useAssetOptions } from "@/features/assets";
 import { scanAssetIds, scanNamesById, useScanOptions } from "@/features/scans";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
-import { VULNERABILITIES_PAGE_SIZE } from "../api/vulnerabilities-api";
+import { VULNERABILITIES_PAGE_SIZE, type VulnerabilitySort } from "../api/vulnerabilities-api";
 import { SEVERITIES, assetLabelForScan, formatCvss } from "../lib/vulnerability-labels";
+
+const STALE_INTEL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function formatEpss(score: number | null | undefined): string {
+  if (score === null || score === undefined) return "—";
+  return `${(score * 100).toFixed(1).replace(".", ",")} %`;
+}
+
+function isIntelStale(updatedAt: string | null | undefined): boolean {
+  if (!updatedAt) return false;
+  const ts = Date.parse(updatedAt);
+  if (Number.isNaN(ts)) return false;
+  return Date.now() - ts > STALE_INTEL_MS;
+}
 import { useVulnerabilities } from "../hooks/use-vulnerabilities";
 import { useDeleteVulnerability } from "../hooks/use-vulnerability-mutations";
 import { VulnerabilityForm } from "./vulnerability-form";
@@ -38,6 +52,7 @@ export function VulnerabilitiesPage() {
   const [scanFilter, setScanFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "open">("all");
   const [severityFilter, setSeverityFilter] = useState<Severity | "all">("all");
+  const [sortOrder, setSortOrder] = useState<VulnerabilitySort>("recent");
   const [creating, setCreating] = useState(false);
   // El panel se abre encima del listado: filtros y página siguen montados.
   const [selected, setSelected] = useState<VulnerabilityResponse | null>(null);
@@ -47,6 +62,7 @@ export function VulnerabilitiesPage() {
   const query = useVulnerabilities(offset, scanFilter || null, {
     status: statusFilter === "all" ? undefined : statusFilter,
     severity: severityFilter === "all" ? undefined : severityFilter,
+    sort: sortOrder === "priority" ? "priority" : undefined,
   });
   const remove = useDeleteVulnerability();
 
@@ -145,7 +161,35 @@ export function VulnerabilitiesPage() {
             ))}
           </Select>
         </div>
+        <div className="space-y-2">
+          <label htmlFor="vulnerability-sort" className="text-sm font-medium">
+            Ordenar por
+          </label>
+          <Select
+            id="vulnerability-sort"
+            value={sortOrder}
+            onChange={(event) => {
+              setSortOrder(event.target.value === "priority" ? "priority" : "recent");
+              setOffset(0);
+            }}
+          >
+            <option value="recent">Más recientes</option>
+            <option value="priority">Prioridad (KEV / EPSS)</option>
+          </Select>
+        </div>
       </div>
+
+      {query.data !== undefined &&
+        (query.data.threat_intel_updated_at === null ||
+          query.data.threat_intel_updated_at === undefined) && (
+          <Notice>Sin datos de explotación todavía (CISA KEV / FIRST EPSS).</Notice>
+        )}
+
+      {query.data?.threat_intel_updated_at && isIntelStale(query.data.threat_intel_updated_at) && (
+        <Notice>
+          Datos de explotación del {formatDateTime(query.data.threat_intel_updated_at)}.
+        </Notice>
+      )}
 
       {canWrite && !canCreate && (
         <Notice>
@@ -187,6 +231,7 @@ export function VulnerabilitiesPage() {
               <TableHead>Severidad</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead>CVSS</TableHead>
+              <TableHead>EPSS</TableHead>
               <TableHead>CVE</TableHead>
               <TableHead>Creada</TableHead>
               {canWrite && <TableHead>Acciones</TableHead>}
@@ -196,9 +241,16 @@ export function VulnerabilitiesPage() {
             {items.map((vulnerability) => (
               <TableRow key={vulnerability.id}>
                 <TableCell className="font-medium">
-                  <RowTrigger onClick={() => setSelected(vulnerability)}>
-                    {vulnerability.title}
-                  </RowTrigger>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RowTrigger onClick={() => setSelected(vulnerability)}>
+                      {vulnerability.title}
+                    </RowTrigger>
+                    {vulnerability.in_kev === true && (
+                      <span className="inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-medium text-destructive">
+                        Explotada activamente
+                      </span>
+                    )}
+                  </div>
                 </TableCell>
                 <TableCell data className="text-muted-foreground">
                   {assetLabelForScan(vulnerability.scan_id, scanAssets, assetValues)}
@@ -210,6 +262,9 @@ export function VulnerabilitiesPage() {
                   <VulnerabilityStatusBadge status={vulnerability.status} />
                 </TableCell>
                 <TableCell data>{formatCvss(vulnerability.cvss_score)}</TableCell>
+                <TableCell data className="text-muted-foreground">
+                  {formatEpss(vulnerability.epss_score)}
+                </TableCell>
                 <TableCell data className="text-muted-foreground">
                   {vulnerability.cve_id ?? "—"}
                 </TableCell>
@@ -244,6 +299,9 @@ export function VulnerabilitiesPage() {
           offset={offset}
           onChange={setOffset}
         />
+        <p className="text-xs text-muted-foreground">
+          Datos de explotación: CISA KEV (CC0) y FIRST EPSS.
+        </p>
       </AsyncSection>
 
       {selected !== null && (

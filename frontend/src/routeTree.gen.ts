@@ -21,6 +21,8 @@ import { Route as AppAuthenticatedAdminUsersRouteImport } from './routes/app/_au
 import { Route as AppAuthenticatedReaderIndexRouteImport } from './routes/app/_authenticated/_reader/index'
 import { Route as AppAuthenticatedReaderAssetsRouteImport } from './routes/app/_authenticated/_reader/assets'
 import { Route as AppAuthenticatedReaderEmailRouteImport } from './routes/app/_authenticated/_reader/email'
+import { Route as AppAuthenticatedReaderIncidentesRouteImport } from './routes/app/_authenticated/_reader/incidentes'
+import { Route as AppAuthenticatedReaderNotificacionesRouteImport } from './routes/app/_authenticated/_reader/notificaciones'
 import { Route as AppAuthenticatedReaderPerfilRouteImport } from './routes/app/_authenticated/_reader/perfil'
 import { Route as AppAuthenticatedReaderReportsRouteImport } from './routes/app/_authenticated/_reader/reports'
 import { Route as AppAuthenticatedReaderScansRouteImport } from './routes/app/_authenticated/_reader/scans'
@@ -94,6 +96,18 @@ const AppAuthenticatedReaderEmailRoute =
   AppAuthenticatedReaderEmailRouteImport.update({
     id: '/email',
     path: '/email',
+    getParentRoute: () => AppAuthenticatedReaderRoute,
+  } as any)
+const AppAuthenticatedReaderIncidentesRoute =
+  AppAuthenticatedReaderIncidentesRouteImport.update({
+    id: '/incidentes',
+    path: '/incidentes',
+    getParentRoute: () => AppAuthenticatedReaderRoute,
+  } as any)
+const AppAuthenticatedReaderNotificacionesRoute =
+  AppAuthenticatedReaderNotificacionesRouteImport.update({
+    id: '/notificaciones',
+    path: '/notificaciones',
     getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
 const AppAuthenticatedReaderPerfilRoute =
@@ -173,6 +187,8 @@ export interface FileRoutesByFullPath {
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
   '/app/email': typeof AppAuthenticatedReaderEmailRoute
+  '/app/incidentes': typeof AppAuthenticatedReaderIncidentesRoute
+  '/app/notificaciones': typeof AppAuthenticatedReaderNotificacionesRoute
   '/app/perfil': typeof AppAuthenticatedReaderPerfilRoute
   '/app/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
@@ -196,6 +212,8 @@ export interface FileRoutesByTo {
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
   '/app/email': typeof AppAuthenticatedReaderEmailRoute
+  '/app/incidentes': typeof AppAuthenticatedReaderIncidentesRoute
+  '/app/notificaciones': typeof AppAuthenticatedReaderNotificacionesRoute
   '/app/perfil': typeof AppAuthenticatedReaderPerfilRoute
   '/app/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/settings': typeof AppAuthenticatedReaderSettingsRoute
@@ -219,6 +237,8 @@ export interface FileRoutesById {
   '/app/_authenticated/_admin/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/_authenticated/_reader/assets': typeof AppAuthenticatedReaderAssetsRoute
   '/app/_authenticated/_reader/email': typeof AppAuthenticatedReaderEmailRoute
+  '/app/_authenticated/_reader/incidentes': typeof AppAuthenticatedReaderIncidentesRoute
+  '/app/_authenticated/_reader/notificaciones': typeof AppAuthenticatedReaderNotificacionesRoute
   '/app/_authenticated/_reader/perfil': typeof AppAuthenticatedReaderPerfilRoute
   '/app/_authenticated/_reader/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/_authenticated/_reader/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
@@ -244,6 +264,8 @@ export interface FileRouteTypes {
     | '/app/users'
     | '/app/assets'
     | '/app/email'
+    | '/app/incidentes'
+    | '/app/notificaciones'
     | '/app/perfil'
     | '/app/reports'
     | '/app/scans'
@@ -267,6 +289,8 @@ export interface FileRouteTypes {
     | '/app/users'
     | '/app/assets'
     | '/app/email'
+    | '/app/incidentes'
+    | '/app/notificaciones'
     | '/app/perfil'
     | '/app/reports'
     | '/app/settings'
@@ -289,6 +313,8 @@ export interface FileRouteTypes {
     | '/app/_authenticated/_admin/users'
     | '/app/_authenticated/_reader/assets'
     | '/app/_authenticated/_reader/email'
+    | '/app/_authenticated/_reader/incidentes'
+    | '/app/_authenticated/_reader/notificaciones'
     | '/app/_authenticated/_reader/perfil'
     | '/app/_authenticated/_reader/reports'
     | '/app/_authenticated/_reader/scans'
@@ -395,6 +421,20 @@ declare module '@tanstack/react-router' {
       path: '/email'
       fullPath: '/app/email'
       preLoaderRoute: typeof AppAuthenticatedReaderEmailRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
+    }
+    '/app/_authenticated/_reader/incidentes': {
+      id: '/app/_authenticated/_reader/incidentes'
+      path: '/incidentes'
+      fullPath: '/app/incidentes'
+      preLoaderRoute: typeof AppAuthenticatedReaderIncidentesRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
+    }
+    '/app/_authenticated/_reader/notificaciones': {
+      id: '/app/_authenticated/_reader/notificaciones'
+      path: '/notificaciones'
+      fullPath: '/app/notificaciones'
+      preLoaderRoute: typeof AppAuthenticatedReaderNotificacionesRouteImport
       parentRoute: typeof AppAuthenticatedReaderRoute
     }
     '/app/_authenticated/_reader/perfil': {
@@ -528,6 +568,8 @@ const AppAuthenticatedReaderVulnerabilitiesRouteWithChildren =
 interface AppAuthenticatedReaderRouteChildren {
   AppAuthenticatedReaderAssetsRoute: typeof AppAuthenticatedReaderAssetsRoute
   AppAuthenticatedReaderEmailRoute: typeof AppAuthenticatedReaderEmailRoute
+  AppAuthenticatedReaderIncidentesRoute: typeof AppAuthenticatedReaderIncidentesRoute
+  AppAuthenticatedReaderNotificacionesRoute: typeof AppAuthenticatedReaderNotificacionesRoute
   AppAuthenticatedReaderPerfilRoute: typeof AppAuthenticatedReaderPerfilRoute
   AppAuthenticatedReaderReportsRoute: typeof AppAuthenticatedReaderReportsRoute
   AppAuthenticatedReaderScansRoute: typeof AppAuthenticatedReaderScansRouteWithChildren
@@ -542,6 +584,10 @@ const AppAuthenticatedReaderRouteChildren: AppAuthenticatedReaderRouteChildren =
   {
     AppAuthenticatedReaderAssetsRoute: AppAuthenticatedReaderAssetsRoute,
     AppAuthenticatedReaderEmailRoute: AppAuthenticatedReaderEmailRoute,
+    AppAuthenticatedReaderIncidentesRoute:
+      AppAuthenticatedReaderIncidentesRoute,
+    AppAuthenticatedReaderNotificacionesRoute:
+      AppAuthenticatedReaderNotificacionesRoute,
     AppAuthenticatedReaderPerfilRoute: AppAuthenticatedReaderPerfilRoute,
     AppAuthenticatedReaderReportsRoute: AppAuthenticatedReaderReportsRoute,
     AppAuthenticatedReaderScansRoute:

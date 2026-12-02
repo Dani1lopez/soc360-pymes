@@ -1,4 +1,6 @@
 import {
+  AlertTriangle,
+  Bell,
   Building2,
   FileText,
   LayoutDashboard,
@@ -22,6 +24,8 @@ type NavigationItem = {
     | "/app/email"
     | "/app/perfil"
     | "/app/proveedores"
+    | "/app/notificaciones"
+    | "/app/incidentes"
     | "/app/scans"
     | "/app/vulnerabilities"
     | "/app/reports"
@@ -67,6 +71,20 @@ export const NAV_ITEMS: readonly NavigationItem[] = [
     allowed: READ_ROLES,
     icon: Building2,
     keywords: ["terceros", "cadena", "proveedores", "suministro"],
+  },
+  {
+    label: "Notificaciones",
+    to: "/app/notificaciones",
+    allowed: READ_ROLES,
+    icon: Bell,
+    keywords: ["avisos", "alertas", "kev", "campana"],
+  },
+  {
+    label: "Incidentes",
+    to: "/app/incidentes",
+    allowed: READ_ROLES,
+    icon: AlertTriangle,
+    keywords: ["brecha", "rgpd", "nis2", "plazos", "anci"],
   },
   {
     label: "Escaneos",

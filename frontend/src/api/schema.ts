@@ -153,3 +153,15 @@ export type SharedProfileItemResponse = Omit<ApiSchemas["SharedProfileItemRespon
 export type SupplierProfileResponse = Omit<ApiSchemas["SupplierProfileResponse"], "items"> & {
   items: SharedProfileItemResponse[];
 };
+
+// Cascade notifications & declared incidents (F08).
+export type NotificationResponse = ApiSchemas["NotificationResponse"];
+export type NotificationListResponse = ApiSchemas["NotificationListResponse"];
+export type UnreadCountResponse = ApiSchemas["UnreadCountResponse"];
+export type MarkAllReadResponse = ApiSchemas["MarkAllReadResponse"];
+export type IncidentCategory = ApiSchemas["IncidentCreateRequest"]["category"];
+export type IncidentCreateRequest = ApiSchemas["IncidentCreateRequest"];
+export type IncidentCloseRequest = ApiSchemas["IncidentCloseRequest"];
+export type IncidentDeadlineResponse = ApiSchemas["IncidentDeadlineResponse"];
+export type IncidentResponse = ApiSchemas["IncidentResponse"];
+export type IncidentListResponse = ApiSchemas["IncidentListResponse"];

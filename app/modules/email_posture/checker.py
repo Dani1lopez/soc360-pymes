@@ -325,7 +325,7 @@ async def _count_spf_lookups(
     terms: list[str],
     *,
     resolver: DnsResolver,
-    visited: set[str],
+    ancestors: frozenset[str],
 ) -> tuple[int, str | None, str | None]:
     lookups = 0
     local_all = _extract_local_all_qualifier(terms)
@@ -348,9 +348,8 @@ async def _count_spf_lookups(
             is_redirect = True
 
         if target:
-            if target in visited:
+            if target in ancestors:
                 return lookups, "spf_include_loop", None
-            visited.add(target)
             try:
                 sub_txt = await resolver.query_txt(target)
             except DnsNxdomainError:
@@ -366,7 +365,10 @@ async def _count_spf_lookups(
             if len(sub_spf) == 1:
                 sub_terms = sub_spf[0].split()[1:]
                 sub_count, sub_err, sub_all = await _count_spf_lookups(
-                    target, sub_terms, resolver=resolver, visited=visited
+                    target,
+                    sub_terms,
+                    resolver=resolver,
+                    ancestors=ancestors | {target},
                 )
                 lookups += sub_count
                 if is_redirect:
@@ -401,9 +403,8 @@ async def check_spf(domain: str, *, resolver: DnsResolver) -> SpfResult:
 
     record = spf_records[0]
     terms = record.split()[1:]
-    visited = {norm}
     lookup_count, err, all_qualifier = await _count_spf_lookups(
-        norm, terms, resolver=resolver, visited=visited
+        norm, terms, resolver=resolver, ancestors=frozenset({norm})
     )
     if err == "dns_timeout":
         return SpfResult(

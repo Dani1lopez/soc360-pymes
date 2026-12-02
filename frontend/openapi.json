@@ -700,6 +700,7 @@
         "type": "object"
       },
       "DelegationInvitationAccept": {
+        "additionalProperties": false,
         "properties": {
           "token": {
             "maxLength": 256,
@@ -715,6 +716,7 @@
         "type": "object"
       },
       "DelegationInvitationCreate": {
+        "additionalProperties": false,
         "properties": {
           "delegation_days": {
             "default": 90,

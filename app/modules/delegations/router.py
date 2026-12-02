@@ -9,6 +9,8 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.client_ip import get_request_client_ip
+from app.core.config import settings
+from app.core.rate_limit import UserRateLimiter
 from app.core.redis import get_redis
 from app.dependencies.auth import require_any_role
 from app.dependencies.db_deps import get_db_with_tenant
@@ -32,6 +34,31 @@ from app.modules.users.models import User
 
 router = APIRouter(prefix="/delegations", tags=["delegations"])
 
+_INVITE_ACCEPT_LIMIT = 10
+_DELEGATION_WRITE_LIMIT = 20
+_RATE_WINDOW_SECONDS = 60
+
+
+async def _enforce_delegation_rate_limit(
+    request: Request,
+    user_id: UUID,
+    redis: Redis,
+    bucket: str,
+    limit: int,
+) -> None:
+    if not settings.RATE_LIMIT_ENABLED:
+        return
+    limiter = UserRateLimiter(redis)
+    client_ip = get_request_client_ip(request)
+    for key, b in ((str(user_id), bucket), (f"ip:{client_ip}", f"{bucket}_ip")):
+        rl = await limiter.check_and_increment(key, b, limit, _RATE_WINDOW_SECONDS)
+        if not rl.allowed:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests",
+                headers={"Retry-After": str(rl.retry_after)},
+            )
+
 
 def _require_own_tenant(user: User) -> UUID:
     if user.tenant_id is None:
@@ -52,8 +79,16 @@ async def create_invitation_endpoint(
     request: Request,
     current_user: User = Depends(require_any_role("admin", "superadmin")),
     db: AsyncSession = Depends(get_db_with_tenant),
+    redis: Redis = Depends(get_redis),
 ) -> DelegationInvitationCreatedOut:
     client_tenant_id = _require_own_tenant(current_user)
+    await _enforce_delegation_rate_limit(
+        request,
+        current_user.id,
+        redis,
+        "delegation_invite_create",
+        _DELEGATION_WRITE_LIMIT,
+    )
     return await create_delegation_invitation(
         db,
         client_tenant_id=client_tenant_id,
@@ -78,6 +113,13 @@ async def accept_invitation_endpoint(
     redis: Redis = Depends(get_redis),
 ) -> ProviderDelegationOut:
     provider_tenant_id = _require_own_tenant(current_user)
+    await _enforce_delegation_rate_limit(
+        request,
+        current_user.id,
+        redis,
+        "delegation_invite_accept",
+        _INVITE_ACCEPT_LIMIT,
+    )
     return await accept_delegation_invitation(
         db,
         provider_tenant_id=provider_tenant_id,
@@ -127,6 +169,13 @@ async def revoke_delegation_endpoint(
     redis: Redis = Depends(get_redis),
 ) -> ProviderDelegationOut:
     client_tenant_id = _require_own_tenant(current_user)
+    await _enforce_delegation_rate_limit(
+        request,
+        current_user.id,
+        redis,
+        "delegation_revoke",
+        _DELEGATION_WRITE_LIMIT,
+    )
     return await revoke_delegation(
         db,
         delegation_id=delegation_id,

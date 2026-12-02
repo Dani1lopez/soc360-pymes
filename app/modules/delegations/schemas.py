@@ -12,6 +12,8 @@ DelegationPermission = Literal["read", "manage_assets", "run_scans", "triage"]
 
 
 class DelegationInvitationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     permissions: list[DelegationPermission] = Field(min_length=1, max_length=4)
     delegation_days: int = Field(default=90, ge=1, le=365)
     invitation_days: int = Field(default=7, ge=1, le=30)
@@ -39,6 +41,8 @@ class DelegationInvitationCreatedOut(BaseModel):
 
 
 class DelegationInvitationAccept(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     token: str = Field(min_length=16, max_length=256)
 
 

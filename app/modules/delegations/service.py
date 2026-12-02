@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
@@ -180,7 +181,14 @@ async def accept_delegation_invitation(
         db.add(delegation)
         invitation.used_at = now
         invitation.used_by_provider_tenant_id = provider_tenant_id
-        await db.flush()
+        try:
+            await db.flush()
+        except IntegrityError as exc:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya existe una delegación activa para este cliente",
+            ) from exc
 
         await set_tenant_context(db, invitation.client_tenant_id, False)
         await record_audit_event(
@@ -485,22 +493,32 @@ async def list_provider_clients_summary(
     total = len(active_pairs)
     rows = active_pairs[offset : offset + limit]
 
+    readable_rows = [
+        (idx, d) for idx, (d, _name) in enumerate(rows) if "read" in d.permissions
+    ]
+    cached_by_idx: dict[int, str | None] = {}
+    if redis is not None and readable_rows:
+        cache_keys = [
+            _summary_cache_key(provider_tenant_id, d.client_tenant_id)
+            for _idx, d in readable_rows
+        ]
+        try:
+            raw_values = await redis.mget(cache_keys)
+            for (idx, _d), val in zip(readable_rows, raw_values, strict=True):
+                cached_by_idx[idx] = val
+        except Exception:
+            cached_by_idx = {}
+
+    pending_cache_writes: list[tuple[str, str]] = []
     summaries: list[ProviderClientSummaryOut] = []
-    for delegation, client_name in rows:
+    for idx, (delegation, client_name) in enumerate(rows):
         if "read" not in delegation.permissions:
             asset_count = 0
             open_kev_count = 0
             email_posture_status = None
             last_evidence_at = None
         else:
-            cache_key = _summary_cache_key(provider_tenant_id, delegation.client_tenant_id)
-            cached_raw = None
-            if redis is not None:
-                try:
-                    cached_raw = await redis.get(cache_key)
-                except Exception:
-                    cached_raw = None
-
+            cached_raw = cached_by_idx.get(idx)
             if cached_raw is not None:
                 cached = json.loads(cached_raw)
                 asset_count = int(cached["asset_count"])
@@ -522,10 +540,11 @@ async def list_provider_clients_summary(
                     client_tenant_id=delegation.client_tenant_id,
                 )
                 if redis is not None:
-                    try:
-                        await redis.setex(
-                            cache_key,
-                            _SUMMARY_CACHE_TTL_SECONDS,
+                    pending_cache_writes.append(
+                        (
+                            _summary_cache_key(
+                                provider_tenant_id, delegation.client_tenant_id
+                            ),
                             json.dumps(
                                 {
                                     "asset_count": asset_count,
@@ -539,11 +558,7 @@ async def list_provider_clients_summary(
                                 }
                             ),
                         )
-                    except Exception:
-                        logger.warning(
-                            "provider_console_cache_write_failed",
-                            client_tenant_id=str(delegation.client_tenant_id),
-                        )
+                    )
 
         summaries.append(
             ProviderClientSummaryOut(
@@ -558,4 +573,16 @@ async def list_provider_clients_summary(
                 last_evidence_at=last_evidence_at,
             )
         )
+
+    if redis is not None and pending_cache_writes:
+        try:
+            async with redis.pipeline(transaction=False) as pipe:
+                for key, payload in pending_cache_writes:
+                    pipe.setex(key, _SUMMARY_CACHE_TTL_SECONDS, payload)
+                await pipe.execute()
+        except Exception:
+            logger.warning(
+                "provider_console_cache_write_failed",
+                provider_tenant_id=str(provider_tenant_id),
+            )
     return summaries, total

@@ -467,3 +467,33 @@ class TestDelegationIsolationMatrix:
             json={"sla_days": 7},
         )
         assert resp.status_code == 403
+
+    async def test_read_only_delegation_caps_role_and_blocks_sensitive_get_routes(
+        self,
+        client: AsyncClient,
+        admin_a_headers: dict[str, str],
+        admin_b_headers: dict[str, str],
+        seed_data: dict,
+    ):
+        await _establish_delegation(
+            client,
+            client_headers=admin_b_headers,
+            provider_headers=admin_a_headers,
+            permissions=["read"],
+        )
+        acting_headers = {**admin_a_headers, "X-Acting-Tenant": TENANT_B_ID}
+
+        # Allowed operational read succeeds
+        assets_resp = await client.get("/api/v1/assets/", headers=acting_headers)
+        assert assets_resp.status_code == 200
+
+        # Sensitive routes outside the explicit read allowlist are denied (403)
+        for blocked_path in (
+            "/api/v1/audit-events",
+            "/api/v1/questionnaires",
+            "/api/v1/controls/declarations",
+            "/api/v1/collective-defense/ibans",
+            f"/api/v1/remediation/relationships/{uuid4()}/agreements",
+        ):
+            r = await client.get(blocked_path, headers=acting_headers)
+            assert r.status_code == 403, f"Expected 403 on {blocked_path}, got {r.status_code}"

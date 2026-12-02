@@ -24,12 +24,16 @@ logger = get_logger(__name__)
 
 ACTING_TENANT_HEADER = "X-Acting-Tenant"
 _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-_PROHIBITED_PREFIXES = (
-    "/api/v1/users",
-    "/api/v1/delegations",
-    "/api/v1/tenants",
-    "/api/v1/sharing",
-    "/api/v1/auth",
+_READ_ALLOWED_PREFIXES = (
+    "/api/v1/assets",
+    "/api/v1/scans",
+    "/api/v1/vulnerabilities",
+    "/api/v1/dashboard",
+    "/api/v1/email-posture",
+    "/api/v1/evidence",
+    "/api/v1/reports",
+    "/api/v1/incidents",
+    "/api/v1/notifications",
 )
 _MUTATION_PERMISSION_BY_PREFIX: tuple[tuple[str, str], ...] = (
     ("/api/v1/assets", "manage_assets"),
@@ -60,18 +64,22 @@ def clear_acting_context() -> None:
     _acting_context_var.set(None)
 
 
-def _required_permission_for_request(request: Request) -> str | None:
+def _matches_prefix(path: str, prefix: str) -> bool:
+    return path == prefix or path.startswith(f"{prefix}/")
+
+
+def _required_permission_for_request(request: Request) -> str:
     path = request.url.path
-    for prefix in _PROHIBITED_PREFIXES:
-        if path == prefix or path.startswith(f"{prefix}/"):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Acción no permitida en contexto delegado",
-            )
     if request.method.upper() in _READ_METHODS:
-        return "read"
+        for prefix in _READ_ALLOWED_PREFIXES:
+            if _matches_prefix(path, prefix):
+                return "read"
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acción no permitida en contexto delegado",
+        )
     for prefix, perm in _MUTATION_PERMISSION_BY_PREFIX:
-        if path == prefix or path.startswith(f"{prefix}/"):
+        if _matches_prefix(path, prefix):
             return perm
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -111,7 +119,7 @@ async def resolve_acting_tenant(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Delegación no encontrada",
-        )
+        ) from None
 
     provider_tenant_id = user.tenant_id
     if target_tenant_id == provider_tenant_id:
@@ -119,6 +127,13 @@ async def resolve_acting_tenant(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Delegación no encontrada",
         )
+
+    # Enforce allowlist before elevating DB session to superadmin.
+    required_perm: str | None = (
+        _required_permission_for_request(request)
+        if isinstance(request, Request)
+        else None
+    )
 
     now = datetime.now(UTC)
     await db.execute(
@@ -128,42 +143,42 @@ async def resolve_acting_tenant(
             "set_config('app.current_tenant', '', true)"
         )
     )
-    delegation = (
-        await db.execute(
-            select(ProviderDelegation)
-            .join(Tenant, Tenant.id == ProviderDelegation.client_tenant_id)
-            .where(
-                ProviderDelegation.provider_tenant_id == provider_tenant_id,
-                ProviderDelegation.client_tenant_id == target_tenant_id,
-                ProviderDelegation.status == "active",
-                ProviderDelegation.revoked_at.is_(None),
-                ProviderDelegation.expires_at > now,
-                Tenant.is_active.is_(True),
+    try:
+        delegation = (
+            await db.execute(
+                select(ProviderDelegation)
+                .join(Tenant, Tenant.id == ProviderDelegation.client_tenant_id)
+                .where(
+                    ProviderDelegation.provider_tenant_id == provider_tenant_id,
+                    ProviderDelegation.client_tenant_id == target_tenant_id,
+                    ProviderDelegation.status == "active",
+                    ProviderDelegation.revoked_at.is_(None),
+                    ProviderDelegation.expires_at > now,
+                    Tenant.is_active.is_(True),
+                )
             )
-        )
-    ).scalar_one_or_none()
-    if delegation is None:
+        ).scalar_one_or_none()
+    finally:
         await set_tenant_context(db, provider_tenant_id, False)
+
+    if delegation is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Delegación no encontrada o inactiva",
         )
 
-    if isinstance(request, Request):
-        required_perm = _required_permission_for_request(request)
-        if required_perm is not None and required_perm not in delegation.permissions:
-            await set_tenant_context(db, provider_tenant_id, False)
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Permisos insuficientes en la delegación",
-            )
+    if required_perm is not None and required_perm not in delegation.permissions:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permisos insuficientes en la delegación",
+        )
 
     # Cap effective role by delegation permissions and never elevate above user's own role.
     has_write_perm = any(
         p in delegation.permissions for p in ("manage_assets", "run_scans", "triage")
     )
     if isinstance(request, Request) and request.method.upper() in _READ_METHODS:
-        effective_role = user.role if user.role in ("viewer", "analyst", "admin") else "viewer"
+        effective_role = "viewer"
     elif has_write_perm and user.role == "admin":
         effective_role = "admin"
     elif has_write_perm and user.role == "analyst":

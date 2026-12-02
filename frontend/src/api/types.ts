@@ -250,6 +250,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/email-posture/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List domain assets and their latest email posture snapshot */
+        get: operations["list_domains_api_v1_email_posture_domains_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-posture/domains/{asset_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run an on-demand SPF/DKIM/DMARC/MTA-STS check for a verified domain */
+        post: operations["check_domain_api_v1_email_posture_domains__asset_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-posture/domains/{asset_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List paginated email posture check history for a domain */
+        get: operations["get_domain_history_api_v1_email_posture_domains__asset_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/": {
         parameters: {
             query?: never;
@@ -906,6 +957,69 @@ export interface components {
              */
             type: "discovery";
         };
+        /** DkimResultSchema */
+        DkimResultSchema: {
+            /** Found Selectors */
+            found_selectors?: string[];
+            /** Records */
+            records?: components["schemas"]["DkimSelectorResultSchema"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "not_found_in_tested_selectors" | "revoked" | "unknown";
+            /** Tested Selectors */
+            tested_selectors?: string[];
+        };
+        /** DkimSelectorResultSchema */
+        DkimSelectorResultSchema: {
+            /** Key Type */
+            key_type?: string | null;
+            /** Record */
+            record?: string | null;
+            /** Selector */
+            selector: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "revoked" | "not_found" | "invalid" | "unknown";
+        };
+        /** DmarcResultSchema */
+        DmarcResultSchema: {
+            /**
+             * Adkim
+             * @default r
+             */
+            adkim: string;
+            /**
+             * Aspf
+             * @default r
+             */
+            aspf: string;
+            /** Error */
+            error?: string | null;
+            /** Inherited From */
+            inherited_from?: string | null;
+            /**
+             * Pct
+             * @default 100
+             */
+            pct: number;
+            /** Policy */
+            policy?: string | null;
+            /** Record */
+            record?: string | null;
+            /** Rua */
+            rua?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "enforced" | "monitoring" | "partial_enforcement" | "missing" | "invalid" | "unknown";
+            /** Subdomain Policy */
+            subdomain_policy?: string | null;
+        };
         /** DomainAssetCreate */
         DomainAssetCreate: {
             /**
@@ -920,6 +1034,160 @@ export interface components {
             type: "domain";
             /** Value */
             value: string;
+        };
+        /**
+         * EmailPostureCheckRequest
+         * @description Optional request body when triggering an on-demand email posture check.
+         */
+        EmailPostureCheckRequest: {
+            /** Dkim Selectors */
+            dkim_selectors?: string[];
+        };
+        /** EmailPostureCheckResponse */
+        EmailPostureCheckResponse: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Domain */
+            domain: string;
+            /** Guidance */
+            guidance: components["schemas"]["EmailPostureGuidanceItem"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Overall
+             * @enum {string}
+             */
+            overall: "protected" | "partial" | "spoofable" | "unknown";
+            results: components["schemas"]["EmailPostureResultsSchema"];
+        };
+        /** EmailPostureDomainListResponse */
+        EmailPostureDomainListResponse: {
+            /** Items */
+            items: components["schemas"]["EmailPostureDomainSummary"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** EmailPostureDomainSummary */
+        EmailPostureDomainSummary: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Domain */
+            domain: string;
+            /** Latest Check Id */
+            latest_check_id?: string | null;
+            /** Latest Checked At */
+            latest_checked_at?: string | null;
+            /** Latest Guidance */
+            latest_guidance?: components["schemas"]["EmailPostureGuidanceItem"][];
+            /** Latest Overall */
+            latest_overall?: ("protected" | "partial" | "spoofable" | "unknown") | null;
+            /** Latest Results */
+            latest_results?: components["schemas"]["EmailPostureResultsSchema"] | Record<string, never> | null;
+            /** Verified */
+            verified: boolean;
+        };
+        /** EmailPostureGuidanceItem */
+        EmailPostureGuidanceItem: {
+            /** Code */
+            code: string;
+            /**
+             * Protocol
+             * @enum {string}
+             */
+            protocol: "spf" | "dmarc" | "dkim" | "mta_sts" | "general";
+            /** Reference Url */
+            reference_url: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "high" | "medium" | "info";
+            /** Steps */
+            steps: string[];
+            /** Suggested Record */
+            suggested_record?: string | null;
+            /** Suggested Record Host */
+            suggested_record_host?: string | null;
+            /** Title */
+            title: string;
+            /** What It Means */
+            what_it_means: string;
+        };
+        /** EmailPostureHistoryItem */
+        EmailPostureHistoryItem: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Overall
+             * @enum {string}
+             */
+            overall: "protected" | "partial" | "spoofable" | "unknown";
+            /** Results */
+            results: components["schemas"]["EmailPostureResultsSchema"] | Record<string, never>;
+        };
+        /** EmailPostureHistoryResponse */
+        EmailPostureHistoryResponse: {
+            /** Items */
+            items: components["schemas"]["EmailPostureHistoryItem"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** EmailPostureResultsSchema */
+        EmailPostureResultsSchema: {
+            dkim: components["schemas"]["DkimResultSchema"];
+            dmarc: components["schemas"]["DmarcResultSchema"];
+            /** Domain */
+            domain: string;
+            mta_sts: components["schemas"]["MtaStsResultSchema"];
+            mx: components["schemas"]["MxResultSchema"];
+            /**
+             * Overall
+             * @enum {string}
+             */
+            overall: "protected" | "partial" | "spoofable" | "unknown";
+            /** Queries Used */
+            queries_used: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            spf: components["schemas"]["SpfResultSchema"];
         };
         /** EnrichmentItemRead */
         EnrichmentItemRead: {
@@ -1022,6 +1290,37 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MtaStsResultSchema */
+        MtaStsResultSchema: {
+            /** Error */
+            error?: string | null;
+            /** Policy Id */
+            policy_id?: string | null;
+            /** Record */
+            record?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "present" | "missing" | "invalid" | "unknown";
+        };
+        /** MxResultSchema */
+        MxResultSchema: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Has Mx
+             * @default false
+             */
+            has_mx: boolean;
+            /** Hosts */
+            hosts?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "present" | "null_mx" | "missing" | "unknown";
         };
         /** OwnershipDeclarationListResponse */
         OwnershipDeclarationListResponse: {
@@ -1362,6 +1661,27 @@ export interface components {
              * @default 0
              */
             medium: number;
+        };
+        /** SpfResultSchema */
+        SpfResultSchema: {
+            /** All Qualifier */
+            all_qualifier?: string | null;
+            /** Error */
+            error?: string | null;
+            /**
+             * Lookup Count
+             * @default 0
+             */
+            lookup_count: number;
+            /** Mechanisms */
+            mechanisms?: string[];
+            /** Record */
+            record?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "valid" | "softfail_all" | "weak_all" | "missing" | "multiple_records" | "too_many_lookups" | "invalid" | "unknown";
         };
         /** SubnetAssetCreate */
         SubnetAssetCreate: {
@@ -2311,6 +2631,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_domains_api_v1_email_posture_domains_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPostureDomainListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_domain_api_v1_email_posture_domains__asset_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmailPostureCheckRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPostureCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_domain_history_api_v1_email_posture_domains__asset_id__history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPostureHistoryResponse"];
                 };
             };
             /** @description Validation Error */

@@ -273,3 +273,38 @@ async def test_query_budget_never_exceeds_20_queries() -> None:
     )
     assert len(resolver.calls) <= 20
     assert report.queries_used <= 20
+
+
+@pytest.mark.asyncio
+async def test_guidance_never_uses_prohibited_invariant4_terms() -> None:
+    from app.modules.email_posture.guidance import build_guidance
+
+    prohibited = ("seguro", "certificado", "aprobado")
+    scenarios = [
+        FakeResolver(),  # missing SPF/DMARC/MX
+        FakeResolver(
+            txt={
+                "a.es": ["v=spf1 +all"],
+                "_dmarc.a.es": ["v=DMARC1; p=none"],
+                "google._domainkey.a.es": ["v=DKIM1; k=rsa; p="],
+            },
+            mx={"a.es": ["mx.a.es"]},
+        ),
+        FakeResolver(
+            txt={
+                "a.es": ["v=spf1 ~all"],
+                "_dmarc.a.es": ["v=DMARC1; p=quarantine; pct=50"],
+            },
+            mx={"a.es": ["mx.a.es"]},
+        ),
+        FakeResolver(txt={"a.es": DnsTimeoutError("a.es")}, mx={"a.es": ["mx.a.es"]}),
+    ]
+    for resolver in scenarios:
+        report = await check_domain_email_posture("a.es", resolver=resolver)
+        for item in build_guidance(report):
+            text = " ".join(
+                [item["title"], item["what_it_means"], *item["steps"]]
+            ).lower()
+            for word in prohibited:
+                assert word not in text
+

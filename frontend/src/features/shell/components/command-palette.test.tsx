@@ -47,7 +47,7 @@ test("opens with Ctrl+K, filters and navigates with Enter", async () => {
   const palette = await openWithShortcut();
   const input = within(palette).getByRole("combobox", { name: "Buscar comando" });
   expect(input).toHaveFocus();
-  expect(within(palette).getAllByRole("option")).toHaveLength(7);
+  expect(within(palette).getAllByRole("option")).toHaveLength(8);
 
   fireEvent.change(input, { target: { value: "vuln" } });
   const options = within(palette).getAllByRole("option");

@@ -423,6 +423,191 @@
         "title": "DiscoveryScanCreate",
         "type": "object"
       },
+      "DkimResultSchema": {
+        "properties": {
+          "found_selectors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Found Selectors",
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DkimSelectorResultSchema"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "found",
+              "not_found_in_tested_selectors",
+              "revoked",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tested_selectors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tested Selectors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DkimResultSchema",
+        "type": "object"
+      },
+      "DkimSelectorResultSchema": {
+        "properties": {
+          "key_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Type"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          },
+          "selector": {
+            "title": "Selector",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "found",
+              "revoked",
+              "not_found",
+              "invalid",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "status"
+        ],
+        "title": "DkimSelectorResultSchema",
+        "type": "object"
+      },
+      "DmarcResultSchema": {
+        "properties": {
+          "adkim": {
+            "default": "r",
+            "title": "Adkim",
+            "type": "string"
+          },
+          "aspf": {
+            "default": "r",
+            "title": "Aspf",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "inherited_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inherited From"
+          },
+          "pct": {
+            "default": 100,
+            "title": "Pct",
+            "type": "integer"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          },
+          "rua": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rua",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "enforced",
+              "monitoring",
+              "partial_enforcement",
+              "missing",
+              "invalid",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subdomain_policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subdomain Policy"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DmarcResultSchema",
+        "type": "object"
+      },
       "DomainAssetCreate": {
         "additionalProperties": false,
         "properties": {
@@ -449,6 +634,407 @@
           "value"
         ],
         "title": "DomainAssetCreate",
+        "type": "object"
+      },
+      "EmailPostureCheckRequest": {
+        "additionalProperties": false,
+        "description": "Optional request body when triggering an on-demand email posture check.",
+        "properties": {
+          "dkim_selectors": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Dkim Selectors",
+            "type": "array"
+          }
+        },
+        "title": "EmailPostureCheckRequest",
+        "type": "object"
+      },
+      "EmailPostureCheckResponse": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "guidance": {
+            "items": {
+              "$ref": "#/components/schemas/EmailPostureGuidanceItem"
+            },
+            "title": "Guidance",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "overall": {
+            "enum": [
+              "protected",
+              "partial",
+              "spoofable",
+              "unknown"
+            ],
+            "title": "Overall",
+            "type": "string"
+          },
+          "results": {
+            "$ref": "#/components/schemas/EmailPostureResultsSchema"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "domain",
+          "checked_at",
+          "overall",
+          "results",
+          "guidance"
+        ],
+        "title": "EmailPostureCheckResponse",
+        "type": "object"
+      },
+      "EmailPostureDomainListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmailPostureDomainSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "EmailPostureDomainListResponse",
+        "type": "object"
+      },
+      "EmailPostureDomainSummary": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "latest_check_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Check Id"
+          },
+          "latest_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Checked At"
+          },
+          "latest_guidance": {
+            "items": {
+              "$ref": "#/components/schemas/EmailPostureGuidanceItem"
+            },
+            "title": "Latest Guidance",
+            "type": "array"
+          },
+          "latest_overall": {
+            "anyOf": [
+              {
+                "enum": [
+                  "protected",
+                  "partial",
+                  "spoofable",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Overall"
+          },
+          "latest_results": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailPostureResultsSchema"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Results"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "asset_id",
+          "domain",
+          "verified"
+        ],
+        "title": "EmailPostureDomainSummary",
+        "type": "object"
+      },
+      "EmailPostureGuidanceItem": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "protocol": {
+            "enum": [
+              "spf",
+              "dmarc",
+              "dkim",
+              "mta_sts",
+              "general"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
+          "reference_url": {
+            "title": "Reference Url",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "high",
+              "medium",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "suggested_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Record"
+          },
+          "suggested_record_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Record Host"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "what_it_means": {
+            "title": "What It Means",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "protocol",
+          "severity",
+          "title",
+          "what_it_means",
+          "steps",
+          "reference_url"
+        ],
+        "title": "EmailPostureGuidanceItem",
+        "type": "object"
+      },
+      "EmailPostureHistoryItem": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "overall": {
+            "enum": [
+              "protected",
+              "partial",
+              "spoofable",
+              "unknown"
+            ],
+            "title": "Overall",
+            "type": "string"
+          },
+          "results": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailPostureResultsSchema"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Results"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "checked_at",
+          "overall",
+          "results"
+        ],
+        "title": "EmailPostureHistoryItem",
+        "type": "object"
+      },
+      "EmailPostureHistoryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmailPostureHistoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "EmailPostureHistoryResponse",
+        "type": "object"
+      },
+      "EmailPostureResultsSchema": {
+        "properties": {
+          "dkim": {
+            "$ref": "#/components/schemas/DkimResultSchema"
+          },
+          "dmarc": {
+            "$ref": "#/components/schemas/DmarcResultSchema"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "mta_sts": {
+            "$ref": "#/components/schemas/MtaStsResultSchema"
+          },
+          "mx": {
+            "$ref": "#/components/schemas/MxResultSchema"
+          },
+          "overall": {
+            "enum": [
+              "protected",
+              "partial",
+              "spoofable",
+              "unknown"
+            ],
+            "title": "Overall",
+            "type": "string"
+          },
+          "queries_used": {
+            "title": "Queries Used",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "spf": {
+            "$ref": "#/components/schemas/SpfResultSchema"
+          }
+        },
+        "required": [
+          "domain",
+          "overall",
+          "mx",
+          "spf",
+          "dmarc",
+          "dkim",
+          "mta_sts",
+          "queries_used"
+        ],
+        "title": "EmailPostureResultsSchema",
         "type": "object"
       },
       "EnrichmentItemRead": {
@@ -704,6 +1290,100 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "MtaStsResultSchema": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          },
+          "status": {
+            "enum": [
+              "present",
+              "missing",
+              "invalid",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MtaStsResultSchema",
+        "type": "object"
+      },
+      "MxResultSchema": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "has_mx": {
+            "default": false,
+            "title": "Has Mx",
+            "type": "boolean"
+          },
+          "hosts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hosts",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "present",
+              "null_mx",
+              "missing",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MxResultSchema",
         "type": "object"
       },
       "OwnershipDeclarationListResponse": {
@@ -1436,6 +2116,74 @@
           }
         },
         "title": "SeverityCounts",
+        "type": "object"
+      },
+      "SpfResultSchema": {
+        "properties": {
+          "all_qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "All Qualifier"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "lookup_count": {
+            "default": 0,
+            "title": "Lookup Count",
+            "type": "integer"
+          },
+          "mechanisms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mechanisms",
+            "type": "array"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          },
+          "status": {
+            "enum": [
+              "valid",
+              "softfail_all",
+              "weak_all",
+              "missing",
+              "multiple_records",
+              "too_many_lookups",
+              "invalid",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SpfResultSchema",
         "type": "object"
       },
       "SubnetAssetCreate": {
@@ -3441,6 +4189,203 @@
         "summary": "Get Summary",
         "tags": [
           "dashboard"
+        ]
+      }
+    },
+    "/api/v1/email-posture/domains": {
+      "get": {
+        "operationId": "list_domains_api_v1_email_posture_domains_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailPostureDomainListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List domain assets and their latest email posture snapshot",
+        "tags": [
+          "email-posture"
+        ]
+      }
+    },
+    "/api/v1/email-posture/domains/{asset_id}/check": {
+      "post": {
+        "operationId": "check_domain_api_v1_email_posture_domains__asset_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EmailPostureCheckRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailPostureCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Run an on-demand SPF/DKIM/DMARC/MTA-STS check for a verified domain",
+        "tags": [
+          "email-posture"
+        ]
+      }
+    },
+    "/api/v1/email-posture/domains/{asset_id}/history": {
+      "get": {
+        "operationId": "get_domain_history_api_v1_email_posture_domains__asset_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailPostureHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List paginated email posture check history for a domain",
+        "tags": [
+          "email-posture"
         ]
       }
     },

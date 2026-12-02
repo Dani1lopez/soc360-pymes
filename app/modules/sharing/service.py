@@ -6,15 +6,20 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import set_tenant_context
 from app.modules.sharing.invitations import (
     InvitationError,
     create_invitation_record,
     redeem_invitation_token,
 )
-from app.modules.sharing.models import RelationshipInvitation, TenantRelationship
+from app.modules.sharing.models import (
+    RelationshipInvitation,
+    ShareGrant,
+    TenantRelationship,
+)
 
 
 class SharingNotFoundError(LookupError):
@@ -147,10 +152,26 @@ async def revoke_relationship(
     if rel is None:
         raise SharingNotFoundError("Not found")
     if rel.status != "revoked":
+        now = datetime.now(UTC)
         rel.status = "revoked"
-        rel.revoked_at = datetime.now(UTC)
+        rel.revoked_at = now
         rel.revoked_by_tenant_id = acting_tenant_id
         await db.flush()
+        await set_tenant_context(db, None, is_superadmin=True)
+        try:
+            await db.execute(
+                update(ShareGrant)
+                .where(
+                    and_(
+                        ShareGrant.relationship_id == rel.id,
+                        ShareGrant.revoked_at.is_(None),
+                    )
+                )
+                .values(revoked_at=now)
+            )
+            await db.flush()
+        finally:
+            await set_tenant_context(db, acting_tenant_id, is_superadmin=False)
     return rel
 
 

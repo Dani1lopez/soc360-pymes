@@ -257,3 +257,61 @@ async def test_list_relationships_filters_by_role(
         headers=admin_a_headers,
     )
     assert invalid.status_code == 422
+
+
+async def test_revoke_relationship_revokes_grants_and_rls_blocks_reactivation(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    admin_a_headers: dict[str, str],
+    admin_b_headers: dict[str, str],
+    seed_data,
+) -> None:
+    """#74 pt 2: revoking relationship revokes grants and RLS blocks UPDATE status='active'."""
+    from sqlalchemy import select, text
+    from sqlalchemy.exc import ProgrammingError
+
+    from app.modules.sharing.models import ShareGrant
+    from tests.conftest import TENANT_B_ID
+
+    inv = await client.post(
+        "/api/v1/sharing/invitations",
+        json={"direction": "as_supplier"},
+        headers=admin_a_headers,
+    )
+    assert inv.status_code == 201
+    acc = await client.post(
+        "/api/v1/sharing/invitations/accept",
+        json={"token": inv.json()["token"]},
+        headers=admin_b_headers,
+    )
+    assert acc.status_code == 200
+    rel_id = acc.json()["id"]
+
+    grant = await client.post(
+        f"/api/v1/sharing/relationships/{rel_id}/grants",
+        json={"scopes": ["email_posture"]},
+        headers=admin_a_headers,
+    )
+    assert grant.status_code == 201
+    grant_id = UUID(grant.json()["id"])
+
+    # Customer B revokes the relationship -> active grant must also be revoked.
+    rev = await client.post(
+        f"/api/v1/sharing/relationships/{rel_id}/revoke",
+        headers=admin_b_headers,
+    )
+    assert rev.status_code == 200
+
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    grant_row = (
+        await db_session.execute(select(ShareGrant).where(ShareGrant.id == grant_id))
+    ).scalar_one()
+    assert grant_row.revoked_at is not None
+
+    # Under Customer B's RLS context, trying to re-activate the relationship must fail.
+    await set_tenant_context(db_session, UUID(TENANT_B_ID), is_superadmin=False)
+    with pytest.raises(ProgrammingError):
+        await db_session.execute(
+            text("UPDATE tenant_relationships SET status = 'active' WHERE id = :rid"),
+            {"rid": rel_id},
+        )

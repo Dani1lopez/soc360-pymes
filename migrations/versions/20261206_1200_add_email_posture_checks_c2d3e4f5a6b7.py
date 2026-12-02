@@ -1,7 +1,7 @@
 """Add email_posture_checks table with RLS and composite index.
 
 Revision ID: c2d3e4f5a6b7
-Revises: f1a2b3c4d5e6
+Revises: b1c2d3e4f5a6
 Create Date: 2026-12-06 12:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "c2d3e4f5a6b7"
-down_revision: str | None = "f1a2b3c4d5e6"
+down_revision: str | None = "b1c2d3e4f5a6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

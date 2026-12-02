@@ -1,0 +1,16 @@
+minimumReleaseAgeExclude:
+  - zod@4.6.6
+  - undici@8.12.2
+  - seroval@1.6.11
+  - seroval@1.6.10
+  - minimatch@11.0.1
+  - cross-spawn@7.1.0
+  - minimatch@11.0.8
+overrides:
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
+  seroval@>=1.5.5 <1.6.10: ^1.6.10
+  seroval@>=1.6.0 <1.6.11: ^1.6.11
+  undici@>=8.0.0 <8.12.2: ^8.12.2
+  zod@<4.6.6: ^4.6.6

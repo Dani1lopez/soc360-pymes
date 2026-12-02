@@ -97,7 +97,7 @@ def parse_questionnaire_bytes(
         )
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="El archivo supera el límite máximo de 2 MB",
         )
 

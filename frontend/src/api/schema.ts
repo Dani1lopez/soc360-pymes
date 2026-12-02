@@ -178,3 +178,13 @@ export type FraudIndicatorResponse = ApiSchemas["FraudIndicatorResponse"];
 export type FraudIndicatorListResponse = ApiSchemas["FraudIndicatorListResponse"];
 export type FraudIndicatorCreateRequest = ApiSchemas["FraudIndicatorCreateRequest"];
 export type FraudIndicatorDisputeRequest = ApiSchemas["FraudIndicatorDisputeRequest"];
+
+// Remediation agreements, MTTR & disputes (F10).
+export type AgreementRuleSchema = ApiSchemas["AgreementRuleSchema"];
+export type RemediationAgreementProposeRequest = ApiSchemas["RemediationAgreementProposeRequest"];
+export type RemediationAgreementResponse = ApiSchemas["RemediationAgreementResponse"];
+export type RemediationAgreementListResponse = ApiSchemas["RemediationAgreementListResponse"];
+export type SharedExcludedItemResponse = ApiSchemas["SharedExcludedItemResponse"];
+export type RemediationMetricsResponse = ApiSchemas["RemediationMetricsResponse"];
+export type RemediationDisputeCreateRequest = ApiSchemas["RemediationDisputeCreateRequest"];
+export type RemediationDisputeResponse = ApiSchemas["RemediationDisputeResponse"];

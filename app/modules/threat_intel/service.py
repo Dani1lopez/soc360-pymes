@@ -294,6 +294,13 @@ async def sync_epss(
 
 
 async def get_threat_intel_last_updated(session: AsyncSession) -> datetime | None:
-    """Return the most recent successful sync timestamp across KEV and EPSS."""
-    stmt = select(func.max(ThreatIntelSync.last_success_at))
+    """Return the oldest successful sync timestamp across KEV and EPSS.
+
+    Using MIN instead of MAX ensures a stale EPSS feed is not hidden by a
+    more frequently synced KEV feed (and vice versa).
+    """
+    stmt = select(func.min(ThreatIntelSync.last_success_at)).where(
+        ThreatIntelSync.source.in_(("kev", "epss")),
+        ThreatIntelSync.last_success_at.is_not(None),
+    )
     return (await session.execute(stmt)).scalar_one_or_none()

@@ -18,8 +18,34 @@
 
 Small and medium-sized businesses (PyMEs) face the same cyber threats as enterprises but rarely have the budget to build or maintain a 24/7 Security Operations Center (SOC). **SOC360-PyMEs** closes that gap by delivering a multi-tenant SaaS backend that provides enterprise-grade security operations at a fraction of the cost.
 
-- **Problem**: PyMEs lack dedicated security teams, vulnerability management, and real-time threat detection.
-- **Solution**: A SOC-as-a-Service platform with automated asset discovery, AI-powered vulnerability analysis, tenant isolation, and scalable event processing.
+- **Problem**: SMBs lack dedicated security teams, struggle to prove their security posture to enterprise customers/insurers without endless spreadsheets, and face B2B impersonation/BEC fraud across their commercial chain.
+- **Solution**: **SOC360-PyMEs** is the sealed security maintenance logbook for an SMB — combining verifiable security operations (ownership-gated scans, EPSS/KEV, SPF/DKIM/DMARC), Ed25519-signed evidence chains, consented supply-chain sharing, collective anti-fraud defense, an IT provider multi-client console, and an evidence-cited AI questionnaire copilot.
+
+## Quick Demo (1 command)
+
+```bash
+docker compose up -d && uv run python scripts/seed_db.py
+```
+
+The seed script populates a deterministic 3-tenant network demo (**Supermercado La Plaza** as client, **Gestoría Norte** as supplier, and **Soporte IT PyME** as delegated IT provider) including active sharing grants, an active SLA remediation agreement, a lookalike domain finding, and chained signed evidence records (using an ephemeral `demo-only-key` that is never reused in production). Public demo access uses the read-only `viewer` account documented in `scripts/seed_db.py`.
+
+## Verifying Signed Evidence
+
+Every F04 evidence record is hash-chained and Ed25519-signed. You can verify an exported evidence JSON offline with the CLI:
+
+```bash
+uv run python scripts/verify_evidence.py --evidence evidence.json --public-key <base64-pubkey>
+```
+
+Or check inclusion in the public transparency log via `/verificar` in the frontend.
+
+## Architecture & Security Decisions
+
+- [ADR 0001 — Supply-Chain Trust Network](docs/adr/0001-supply-chain-trust-network.md)
+- [Threat Model](docs/security/threat-model.md)
+- [Evidence Format](docs/security/evidence-format.md)
+- [Collective Defense](docs/security/collective-defense.md)
+- [SME Controls Catalog (NIS2 / ENS / ISO 27001 IDs)](docs/controls/catalog.md)
 
 ---
 
@@ -27,14 +53,9 @@ Small and medium-sized businesses (PyMEs) face the same cyber threats as enterpr
 
 | Phase | Status | Description |
 |-------|--------|-------------|
-| **F0** | ✅ Complete | Architecture & Data Model — 23 ADRs, 13 DB tables, security model |
-| **F1** | ✅ Complete | Backend Base — Auth, tenants, users, RLS, events, LLM, fail-closed Redis, metrics, outage handling — 2036 backend tests passing |
-| **F2** | ✅ Complete | Vulnerability stack — vertical CRUD (Assets → Scans → Vulnerabilities → Reports) plus infra/agents (Nmap, Celery, Dashboard, LLM enrichment, LangGraph scan graph) — PRD v2 |
-| **F3** | 📋 Planned | Real-time — WebSockets, log ingestion, anomaly detection |
-| **F4** | ✅ Complete | Frontend — React 18 + TypeScript + Vite SPA, 8 pages, superadmin tenant switcher — 455 frontend tests passing |
-| **F5** | 📋 Planned | Extra Agents — Compliance, Intelligence |
-| **F6** | 📋 Planned | Advanced — Email, PDF reports, Redis TLS |
-| **F7** | 📋 Planned | QA + Prod — E2E tests, CI/CD, deploy |
+| **F00–F12** | ✅ Complete | Architecture & ADRs (F00), Audit Log (F01), EPSS/KEV (F02), Email Posture (F03), Signed Evidence (F04), Transparency Log (F05), Consented Sharing (F06), Trust Profile & Suppliers (F07), Cascade Alerts & Incidents (F08), Collective Defense (F09), Remediation & MTTR (F10), IT Provider Console (F11), AI Questionnaire Copilot & Controls (F12) |
+| **F13** | 📋 Optional | Public Trust Center & 4th-level dependencies |
+| **F14** | ✅ Complete | Narrative, Landing, README, PRODUCT.md & 3-tenant Network Demo |
 
 ---
 

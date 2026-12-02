@@ -30,7 +30,7 @@ Verifiable security operations and supply-chain trust for SMBs and their IT prov
 
 ## Capabilities and Constraints
 
-Confirmed capabilities (README.md):
+Confirmed capabilities (F00–F12 + F14 merged on `main`):
 - JWT authentication with refresh rotation, login lockout, rate limiting, security headers.
 - Multi-tenant isolation with PostgreSQL RLS. Four plans by asset limit: Free (10), Starter (25), Pro (100), Enterprise (500).
 - Role-based access control (viewer, analyst, admin, superadmin).
@@ -38,14 +38,15 @@ Confirmed capabilities (README.md):
 - Network scans with Nmap through Celery workers; parse, deduplicate and persist findings.
 - Optional LLM enrichment of vulnerabilities (off by default), with 10 supported providers.
 - Dashboard metrics and reports.
+- Append-only audit log (F01), EPSS + CISA KEV prioritization (F02), and email posture verification for SPF, DKIM, DMARC (F03).
+- Tamper-evident, Ed25519-signed, hash-chained evidence packs (F04) and public transparency log / verifier at `/verificar` (F05).
+- Consented supply-chain sharing, trust profiles, supplier panel, cascade alerts, and bilateral remediation agreements with MTTR tracking (F06–F08, F10).
+- Collective supply-chain defense: lookalike domain detection, HMAC-protected IBAN verification, and privacy-preserving fraud indicators (F09).
+- Multi-client console for IT providers with scoped `X-Acting-Tenant` delegation (F11) and evidence-cited AI questionnaire copilot with SME controls catalog (F12).
 
-Planned capabilities (roadmap F01–F14, **planificado / not yet built** — must not be presented as available on the landing):
-- Append-only audit log (F01).
-- Vulnerability prioritization with EPSS and CISA KEV (F02) and email posture verification for SPF, DKIM, DMARC (F03).
-- Tamper-evident, cryptographically signed, hash-chained evidence packs (F04) and public transparency log / verifier (F05).
-- Consented supply-chain sharing, trust profiles, supplier panel, cascade alerts, and remediation agreements (F06–F08, F10).
-- Collective supply-chain defense: lookalike domain detection and privacy-preserving fraud indicators (F09).
-- Multi-client console for IT providers (F11) and evidence-cited AI questionnaire copilot (F12).
+Optional / future capabilities:
+- Public Trust Center & 4th-party dependencies (F13, optional pending approval).
+- Real-time log ingestion / WebSockets (not built; never presented as available).
 
 Constraints:
 - No public sign-up endpoint exists. Do not promise self-service registration.

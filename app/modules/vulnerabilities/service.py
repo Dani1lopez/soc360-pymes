@@ -12,6 +12,7 @@ import logging
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
@@ -29,6 +30,7 @@ from app.event_schemas import (
     VulnerabilityUpdatedEvent,
 )
 from app.modules.audit.service import AuditActor, record_audit_event
+from app.modules.evidence.dispatch import enqueue_evidence_event, enqueue_kev_sweep
 from app.modules.threat_intel.models import EpssScore, KevEntry
 from app.modules.vulnerabilities.models import Vulnerability
 from app.modules.vulnerabilities.schemas import VulnerabilityCreate, VulnerabilityUpdate
@@ -168,6 +170,8 @@ async def create_vulnerability(
         raise
 
     await db.commit()
+    if vulnerability.cve_id:
+        await enqueue_kev_sweep([vulnerability.cve_id])
 
     # Capture-after-flush / publish-after-commit: the snapshot is read from
     # the flushed row and only sent once commit succeeded.
@@ -405,6 +409,17 @@ async def update_vulnerability(
             flush=False,
         )
     await db.commit()
+    if "status" in changed_fields:
+        await enqueue_evidence_event(
+            "vulnerability.status_changed",
+            vulnerability.tenant_id,
+            {
+                "vulnerability_id": str(vulnerability.id),
+                "old_status": previous_status,
+                "new_status": vulnerability.status,
+                "changed_at": datetime.now(UTC).isoformat(),
+            },
+        )
 
     # Nothing public changed: no event. The flush and commit still ran, but a
     # PATCH whose values already match the row is not an update, so

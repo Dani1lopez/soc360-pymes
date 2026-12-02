@@ -230,6 +230,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collective-defense/ibans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Verified Ibans */
+        get: operations["get_verified_ibans_api_v1_collective_defense_ibans_get"];
+        put?: never;
+        /** Create Verified Iban */
+        post: operations["create_verified_iban_api_v1_collective_defense_ibans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/ibans/{iban_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Verified Iban */
+        delete: operations["delete_verified_iban_api_v1_collective_defense_ibans__iban_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Indicators */
+        get: operations["get_indicators_api_v1_collective_defense_indicators_get"];
+        put?: never;
+        /** Create Indicator */
+        post: operations["create_indicator_api_v1_collective_defense_indicators_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/indicators/{indicator_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Dismiss Indicator */
+        post: operations["post_dismiss_indicator_api_v1_collective_defense_indicators__indicator_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/indicators/{indicator_id}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Dispute Indicator */
+        post: operations["post_dispute_indicator_api_v1_collective_defense_indicators__indicator_id__dispute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/invoice-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Invoice Check */
+        post: operations["post_invoice_check_api_v1_collective_defense_invoice_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/lookalikes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lookalikes */
+        get: operations["get_lookalikes_api_v1_collective_defense_lookalikes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/lookalikes/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger Lookalike Check */
+        post: operations["trigger_lookalike_check_api_v1_collective_defense_lookalikes_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collective-defense/lookalikes/{finding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Lookalike Status */
+        patch: operations["patch_lookalike_status_api_v1_collective_defense_lookalikes__finding_id__patch"];
+        trace?: never;
+    };
     "/api/v1/dashboard/summary": {
         parameters: {
             query?: never;
@@ -1706,6 +1861,81 @@ export interface components {
             /** Valid Until */
             valid_until?: string | null;
         };
+        /** FraudIndicatorCreateRequest */
+        FraudIndicatorCreateRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "domain" | "iban_hmac";
+            /** Reason */
+            reason: string;
+            /** Target Tenant Id */
+            target_tenant_id?: string | null;
+            /** Value */
+            value: string;
+        };
+        /** FraudIndicatorDisputeRequest */
+        FraudIndicatorDisputeRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /** FraudIndicatorListResponse */
+        FraudIndicatorListResponse: {
+            /** Items */
+            items: components["schemas"]["FraudIndicatorResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** FraudIndicatorResponse */
+        FraudIndicatorResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dispute Reason */
+            dispute_reason: string | null;
+            /** Disputed At */
+            disputed_at: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "domain" | "iban_hmac";
+            /** Reason */
+            reason: string;
+            /**
+             * Reported By Tenant Id
+             * Format: uuid
+             */
+            reported_by_tenant_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suspected" | "disputed" | "dismissed";
+            /** Target Tenant Id */
+            target_tenant_id: string | null;
+            /** Value */
+            value: string;
+            /** Weight */
+            weight: number;
+        };
         /** FullConfig */
         FullConfig: {
             /** Checks */
@@ -1906,6 +2136,45 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** InvoiceCheckRequest */
+        InvoiceCheckRequest: {
+            /** Iban */
+            iban?: string | null;
+            /** Sender Domain */
+            sender_domain?: string | null;
+            /** Supplier Tenant Id */
+            supplier_tenant_id?: string | null;
+        };
+        /** InvoiceCheckResponse */
+        InvoiceCheckResponse: {
+            /**
+             * Iban Status
+             * @enum {string}
+             */
+            iban_status: "matched" | "mismatch" | "no_reference" | "not_checked";
+            /** Signals */
+            signals: components["schemas"]["InvoiceCheckSignal"][];
+            /** Supplier Name */
+            supplier_name: string | null;
+            /** Supplier Tenant Id */
+            supplier_tenant_id: string | null;
+        };
+        /** InvoiceCheckSignal */
+        InvoiceCheckSignal: {
+            /** Code */
+            code: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "ok" | "info" | "warning";
+            /** Title */
+            title: string;
+            /** What To Do */
+            what_to_do: string;
+            /** Why */
+            why: string;
+        };
         /** IpAssetCreate */
         IpAssetCreate: {
             /**
@@ -1927,6 +2196,88 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** LookalikeCheckRequest */
+        LookalikeCheckRequest: {
+            /** Domain */
+            domain: string;
+            /**
+             * Include Ct Logs
+             * @default true
+             */
+            include_ct_logs: boolean;
+        };
+        /** LookalikeCheckResponse */
+        LookalikeCheckResponse: {
+            /** Base Domain */
+            base_domain: string;
+            /** Checked Candidates */
+            checked_candidates: number;
+            /** Ct Degraded */
+            ct_degraded: boolean;
+            /** Findings */
+            findings: components["schemas"]["LookalikeFindingResponse"][];
+            /** New Findings */
+            new_findings: number;
+            /** Wildcard Detected */
+            wildcard_detected: boolean;
+        };
+        /** LookalikeFindingResponse */
+        LookalikeFindingResponse: {
+            /** Base Domain */
+            base_domain: string;
+            /** Candidate */
+            candidate: string;
+            /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /** Has A */
+            has_a: boolean;
+            /** Has Mx */
+            has_mx: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "dns" | "ct_log" | "both";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "dismissed" | "reported" | "own_defensive";
+            /** Technique */
+            technique: string;
+        };
+        /** LookalikeListResponse */
+        LookalikeListResponse: {
+            /** Items */
+            items: components["schemas"]["LookalikeFindingResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** LookalikeStatusUpdateRequest */
+        LookalikeStatusUpdateRequest: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "dismissed" | "reported" | "own_defensive";
         };
         /**
          * MarkAllReadResponse
@@ -2769,6 +3120,43 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VerifiedIBANCreateRequest */
+        VerifiedIBANCreateRequest: {
+            /** Iban */
+            iban: string;
+            /** Label */
+            label?: string | null;
+        };
+        /** VerifiedIBANListResponse */
+        VerifiedIBANListResponse: {
+            /** Items */
+            items: components["schemas"]["VerifiedIBANResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** VerifiedIBANResponse */
+        VerifiedIBANResponse: {
+            /** Country Code */
+            country_code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key Version */
+            key_version: number;
+            /** Label */
+            label: string | null;
+            /** Last4 */
+            last4: string;
+            /** Retired At */
+            retired_at: string | null;
+        };
         /** VulnerabilityConfig */
         VulnerabilityConfig: {
             /** Checks */
@@ -3466,6 +3854,368 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_verified_ibans_api_v1_collective_defense_ibans_get: {
+        parameters: {
+            query?: {
+                include_retired?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifiedIBANListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_verified_iban_api_v1_collective_defense_ibans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifiedIBANCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifiedIBANResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_verified_iban_api_v1_collective_defense_ibans__iban_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iban_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifiedIBANResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_indicators_api_v1_collective_defense_indicators_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                include_expired?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudIndicatorListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_indicator_api_v1_collective_defense_indicators_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudIndicatorCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudIndicatorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_dismiss_indicator_api_v1_collective_defense_indicators__indicator_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indicator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudIndicatorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_dispute_indicator_api_v1_collective_defense_indicators__indicator_id__dispute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indicator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudIndicatorDisputeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudIndicatorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_invoice_check_api_v1_collective_defense_invoice_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lookalikes_api_v1_collective_defense_lookalikes_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookalikeListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_lookalike_check_api_v1_collective_defense_lookalikes_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookalikeCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookalikeCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_lookalike_status_api_v1_collective_defense_lookalikes__finding_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookalikeStatusUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookalikeFindingResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4529,6 +5279,7 @@ export interface operations {
     list_sharing_relationships_api_v1_sharing_relationships_get: {
         parameters: {
             query?: {
+                role?: ("supplier" | "customer") | null;
                 limit?: number;
                 offset?: number;
             };

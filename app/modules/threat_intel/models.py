@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, Numeric, String, Text, text
+from sqlalchemy import Boolean, Date, DateTime, Index, Integer, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -13,6 +13,9 @@ class KevEntry(Base):
     """Global CISA Known Exploited Vulnerabilities (KEV) catalog entry."""
 
     __tablename__ = "kev_entries"
+    __table_args__ = (
+        Index("ix_kev_entries_pending_notify", "is_active", "notified_at"),
+    )
 
     cve_id: Mapped[str] = mapped_column(String(50), primary_key=True)
     vendor: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -26,6 +29,9 @@ class KevEntry(Base):
         Boolean, nullable=False, default=True, server_default=text("true")
     )
     removed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    notified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     updated_at: Mapped[datetime] = mapped_column(

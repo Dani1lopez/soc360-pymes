@@ -17,6 +17,7 @@ from __future__ import annotations
 import ipaddress
 from collections.abc import Sequence
 from functools import lru_cache
+from typing import Any
 
 from app.core.config import settings
 
@@ -103,3 +104,10 @@ def resolve_client_ip(
             return str(hop)
 
     return str(peer)
+
+
+def get_request_client_ip(request: Any) -> str:
+    """Resolve client IP from a FastAPI/Starlette Request using trusted-proxy rules."""
+    peer = request.client.host if request.client else None
+    forwarded_for = request.headers.get("x-forwarded-for")
+    return resolve_client_ip(peer, forwarded_for)

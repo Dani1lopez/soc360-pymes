@@ -4,12 +4,17 @@ import asyncio
 import uuid
 from datetime import UTC, datetime
 
+from sqlalchemy import and_, select
+
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.logging import get_logger
 from app.core.redis import get_redis_client
 from app.event_bus import EventBus
 from app.event_schemas import KevEntryAddedEvent
+from app.modules.evidence.dispatch import enqueue_kev_sweep
+from app.modules.notifications.consumer import enqueue_kev_cascade_batch
+from app.modules.threat_intel.models import KevEntry
 from app.modules.threat_intel.service import sync_epss, sync_kev
 from app.worker.celery_app import (
     MAINTENANCE_HARD_LIMIT_SECONDS,
@@ -53,6 +58,25 @@ async def _run_sync_kev() -> str:
                 )
         except Exception as exc:
             logger.warning("kev_entry_added_publish_failed", error=str(exc))
+    if outcome.status == "updated" and outcome.added_cves:
+        await enqueue_kev_sweep(list(outcome.added_cves))
+    async with AsyncSessionLocal() as session:
+        pending_cves = list(
+            (
+                await session.execute(
+                    select(KevEntry.cve_id).where(
+                        and_(
+                            KevEntry.is_active.is_(True),
+                            KevEntry.notified_at.is_(None),
+                        )
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    if pending_cves:
+        await enqueue_kev_cascade_batch(pending_cves)
     return outcome.status
 
 

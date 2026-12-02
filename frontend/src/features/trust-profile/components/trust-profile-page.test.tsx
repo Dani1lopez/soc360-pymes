@@ -51,9 +51,12 @@ describe("TrustProfilePage", () => {
     });
 
     server.use(
-      http.get("/api/v1/sharing/relationships", () =>
-        HttpResponse.json(makeRelationshipList([revoked ? { ...rel, status: "revoked" } : rel])),
-      ),
+      http.get("/api/v1/sharing/relationships", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("role")).toBe("supplier");
+        return HttpResponse.json(
+          makeRelationshipList([revoked ? { ...rel, status: "revoked" } : rel]),
+        );
+      }),
       http.post("/api/v1/sharing/relationships/rel-1/revoke", () => {
         revoked = true;
         return HttpResponse.json({ ...rel, status: "revoked" });

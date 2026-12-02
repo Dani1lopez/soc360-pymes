@@ -26,6 +26,7 @@ from app.modules.email_posture.checker import (
 )
 from app.modules.email_posture.guidance import build_guidance
 from app.modules.email_posture.models import EmailPostureCheck
+from app.modules.evidence.dispatch import enqueue_evidence_event
 
 
 def _scope_asset_query(stmt: Select[Any], tenant_id: uuid.UUID | None, is_superadmin: bool) -> Select[Any]:
@@ -210,6 +211,7 @@ async def run_posture_check(
     db.add(row)
     await db.commit()
     await db.refresh(row)
+    await enqueue_evidence_event("email_posture.checked", row.tenant_id, {"check_id": str(row.id)})
     return row, guidance
 
 

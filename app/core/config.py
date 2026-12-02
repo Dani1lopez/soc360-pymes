@@ -403,6 +403,30 @@ class Settings(BaseSettings):
     EVIDENCE_SIGNING_KEY_ID: str = ""
     EVIDENCE_SIGNING_PRIVATE_KEY: SecretStr | None = None
     EVIDENCE_SIGNING_KEY_FILE: str | None = None
+    EVIDENCE_ENABLED: bool = True
+
+    # Collective Defense (F09 — IBAN HMAC & crt.sh CT log parameters)
+    IBAN_HMAC_SECRET: SecretStr = SecretStr("dev-iban-hmac-secret-change-in-production")
+    IBAN_HMAC_PREVIOUS_SECRET: SecretStr = SecretStr("")
+    IBAN_HMAC_KEY_VERSION: int = 1
+    CRTSH_BASE_URL: str = "https://crt.sh"
+    CRTSH_TIMEOUT_SECONDS: float = 15.0
+    CRTSH_CACHE_TTL_SECONDS: int = 86400
+    CRTSH_MAX_RESPONSE_BYTES: int = 2 * 1024 * 1024
+    CRTSH_MIN_INTERVAL_SECONDS: float = 1.0
+
+    @model_validator(mode="after")
+    def iban_hmac_secret_required_in_production(self) -> Settings:
+        secret = self.IBAN_HMAC_SECRET.get_secret_value()
+        if self.ENVIRONMENT == "production" and (
+            not secret
+            or secret == "dev-iban-hmac-secret-change-in-production"
+            or len(secret.encode()) < 32
+        ):
+            raise ValueError(
+                "IBAN_HMAC_SECRET must be a non-default secret of at least 32 bytes in production"
+            )
+        return self
 
     @model_validator(mode="after")
     def lock_key_secret_required_in_production(self) -> Settings:

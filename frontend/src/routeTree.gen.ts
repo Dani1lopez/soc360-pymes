@@ -16,6 +16,7 @@ import { Route as VerificarRouteImport } from './routes/verificar'
 import { Route as AppAuthenticatedRouteImport } from './routes/app/_authenticated'
 import { Route as AppAuthenticatedAdminRouteImport } from './routes/app/_authenticated/_admin'
 import { Route as AppAuthenticatedReaderRouteImport } from './routes/app/_authenticated/_reader'
+import { Route as AppAuthenticatedCollectiveDefenseRouteImport } from './routes/app/_authenticated/collective-defense'
 import { Route as AppAuthenticatedForbiddenRouteImport } from './routes/app/_authenticated/forbidden'
 import { Route as AppAuthenticatedAdminUsersRouteImport } from './routes/app/_authenticated/_admin/users'
 import { Route as AppAuthenticatedReaderIndexRouteImport } from './routes/app/_authenticated/_reader/index'
@@ -68,6 +69,12 @@ const AppAuthenticatedReaderRoute = AppAuthenticatedReaderRouteImport.update({
   id: '/_reader',
   getParentRoute: () => AppAuthenticatedRoute,
 } as any)
+const AppAuthenticatedCollectiveDefenseRoute =
+  AppAuthenticatedCollectiveDefenseRouteImport.update({
+    id: '/collective-defense',
+    path: '/collective-defense',
+    getParentRoute: () => AppAuthenticatedRoute,
+  } as any)
 const AppAuthenticatedForbiddenRoute =
   AppAuthenticatedForbiddenRouteImport.update({
     id: '/forbidden',
@@ -183,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/verificar': typeof VerificarRoute
   '/app': typeof AppAuthenticatedReaderRouteWithChildren
+  '/app/collective-defense': typeof AppAuthenticatedCollectiveDefenseRoute
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
@@ -208,6 +216,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/verificar': typeof VerificarRoute
   '/app': typeof AppAuthenticatedReaderIndexRoute
+  '/app/collective-defense': typeof AppAuthenticatedCollectiveDefenseRoute
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
@@ -233,6 +242,7 @@ export interface FileRoutesById {
   '/app/_authenticated': typeof AppAuthenticatedRouteWithChildren
   '/app/_authenticated/_admin': typeof AppAuthenticatedAdminRouteWithChildren
   '/app/_authenticated/_reader': typeof AppAuthenticatedReaderRouteWithChildren
+  '/app/_authenticated/collective-defense': typeof AppAuthenticatedCollectiveDefenseRoute
   '/app/_authenticated/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/_authenticated/_admin/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/_authenticated/_reader/assets': typeof AppAuthenticatedReaderAssetsRoute
@@ -260,6 +270,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/verificar'
     | '/app'
+    | '/app/collective-defense'
     | '/app/forbidden'
     | '/app/users'
     | '/app/assets'
@@ -285,6 +296,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/verificar'
     | '/app'
+    | '/app/collective-defense'
     | '/app/forbidden'
     | '/app/users'
     | '/app/assets'
@@ -309,6 +321,7 @@ export interface FileRouteTypes {
     | '/app/_authenticated'
     | '/app/_authenticated/_admin'
     | '/app/_authenticated/_reader'
+    | '/app/_authenticated/collective-defense'
     | '/app/_authenticated/forbidden'
     | '/app/_authenticated/_admin/users'
     | '/app/_authenticated/_reader/assets'
@@ -386,6 +399,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/app'
       preLoaderRoute: typeof AppAuthenticatedReaderRouteImport
+      parentRoute: typeof AppAuthenticatedRoute
+    }
+    '/app/_authenticated/collective-defense': {
+      id: '/app/_authenticated/collective-defense'
+      path: '/collective-defense'
+      fullPath: '/app/collective-defense'
+      preLoaderRoute: typeof AppAuthenticatedCollectiveDefenseRouteImport
       parentRoute: typeof AppAuthenticatedRoute
     }
     '/app/_authenticated/forbidden': {
@@ -610,12 +630,15 @@ const AppAuthenticatedReaderRouteWithChildren =
 interface AppAuthenticatedRouteChildren {
   AppAuthenticatedAdminRoute: typeof AppAuthenticatedAdminRouteWithChildren
   AppAuthenticatedReaderRoute: typeof AppAuthenticatedReaderRouteWithChildren
+  AppAuthenticatedCollectiveDefenseRoute: typeof AppAuthenticatedCollectiveDefenseRoute
   AppAuthenticatedForbiddenRoute: typeof AppAuthenticatedForbiddenRoute
 }
 
 const AppAuthenticatedRouteChildren: AppAuthenticatedRouteChildren = {
   AppAuthenticatedAdminRoute: AppAuthenticatedAdminRouteWithChildren,
   AppAuthenticatedReaderRoute: AppAuthenticatedReaderRouteWithChildren,
+  AppAuthenticatedCollectiveDefenseRoute:
+    AppAuthenticatedCollectiveDefenseRoute,
   AppAuthenticatedForbiddenRoute: AppAuthenticatedForbiddenRoute,
 }
 

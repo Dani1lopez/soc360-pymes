@@ -84,6 +84,10 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
             "threat_intel.sync_kev": {"queue": MAINTENANCE_QUEUE},
             "threat_intel.sync_epss": {"queue": MAINTENANCE_QUEUE},
             "transparency.seal_tree": {"queue": MAINTENANCE_QUEUE},
+            "collective_defense.scan_lookalikes": {"queue": MAINTENANCE_QUEUE},
+            "evidence.collect": {"queue": MAINTENANCE_QUEUE},
+            "evidence.kev_sweep": {"queue": MAINTENANCE_QUEUE},
+            "notifications.process_kev_cascade_batch": {"queue": MAINTENANCE_QUEUE},
         },
         "task_serializer": "json",
         "result_serializer": "json",
@@ -114,6 +118,10 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
                 "task": "transparency.seal_tree",
                 "schedule": TRANSPARENCY_SEAL_INTERVAL_SECONDS,
             },
+            "collective_defense.scan_lookalikes": {
+                "task": "collective_defense.scan_lookalikes",
+                "schedule": crontab(minute=30, hour=4),
+            },
         },
         "timezone": "UTC",
         "enable_utc": True,
@@ -129,6 +137,9 @@ def create_celery_app(config: BrokerSettings) -> Celery:
             "app.modules.threat_intel.tasks",
             "app.modules.email_posture.tasks",
             "app.modules.transparency.tasks",
+            "app.modules.collective_defense.tasks",
+            "app.modules.evidence.tasks",
+            "app.modules.notifications.consumer",
         ],
     )
     app.add_defaults(lambda: build_celery_config(config))

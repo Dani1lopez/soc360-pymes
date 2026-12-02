@@ -7,6 +7,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import select
 
+from app.core.client_ip import get_request_client_ip
 from app.dependencies import CurrentUserDep, DBWithTenantDep, SuperadminDep
 from app.modules.audit.service import AuditActor, record_audit_event
 from app.modules.evidence.models import EvidenceRecord, SigningKey
@@ -91,7 +92,7 @@ async def export_evidence_bundle(
             .all()
         )
 
-    client_ip = request.client.host if request.client else None
+    client_ip = get_request_client_ip(request)
     await record_audit_event(
         db,
         tenant_id=current_user.tenant_id,
@@ -126,7 +127,7 @@ async def retire_signing_key(
     current_user: SuperadminDep,
 ) -> SigningKeyPublicResponse:
     """Retire a signing key (still valid for historical verification)."""
-    client_ip = request.client.host if request.client else None
+    client_ip = get_request_client_ip(request)
     try:
         key = await update_signing_key_status(
             db,
@@ -149,7 +150,7 @@ async def revoke_signing_key(
     current_user: SuperadminDep,
 ) -> SigningKeyPublicResponse:
     """Revoke a compromised signing key with reason and audit trail."""
-    client_ip = request.client.host if request.client else None
+    client_ip = get_request_client_ip(request)
     try:
         key = await update_signing_key_status(
             db,

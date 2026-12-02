@@ -1348,6 +1348,199 @@
         "title": "EvidenceRecordResponse",
         "type": "object"
       },
+      "FraudIndicatorCreateRequest": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "domain",
+              "iban_hmac"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          },
+          "target_tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Tenant Id"
+          },
+          "value": {
+            "maxLength": 253,
+            "minLength": 3,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "reason"
+        ],
+        "title": "FraudIndicatorCreateRequest",
+        "type": "object"
+      },
+      "FraudIndicatorDisputeRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "FraudIndicatorDisputeRequest",
+        "type": "object"
+      },
+      "FraudIndicatorListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FraudIndicatorResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "FraudIndicatorListResponse",
+        "type": "object"
+      },
+      "FraudIndicatorResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dispute_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Reason"
+          },
+          "disputed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed At"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "domain",
+              "iban_hmac"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reported_by_tenant_id": {
+            "format": "uuid",
+            "title": "Reported By Tenant Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "suspected",
+              "disputed",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Tenant Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value",
+          "reported_by_tenant_id",
+          "target_tenant_id",
+          "reason",
+          "weight",
+          "status",
+          "dispute_reason",
+          "disputed_at",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "FraudIndicatorResponse",
+        "type": "object"
+      },
       "FullConfig": {
         "additionalProperties": false,
         "properties": {
@@ -1779,6 +1972,140 @@
         "title": "InvitationCreateResponse",
         "type": "object"
       },
+      "InvoiceCheckRequest": {
+        "properties": {
+          "iban": {
+            "anyOf": [
+              {
+                "maxLength": 42,
+                "minLength": 15,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iban"
+          },
+          "sender_domain": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Domain"
+          },
+          "supplier_tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Tenant Id"
+          }
+        },
+        "title": "InvoiceCheckRequest",
+        "type": "object"
+      },
+      "InvoiceCheckResponse": {
+        "properties": {
+          "iban_status": {
+            "enum": [
+              "matched",
+              "mismatch",
+              "no_reference",
+              "not_checked"
+            ],
+            "title": "Iban Status",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceCheckSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
+          "supplier_tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Tenant Id"
+          }
+        },
+        "required": [
+          "supplier_tenant_id",
+          "supplier_name",
+          "iban_status",
+          "signals"
+        ],
+        "title": "InvoiceCheckResponse",
+        "type": "object"
+      },
+      "InvoiceCheckSignal": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "ok",
+              "info",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "what_to_do": {
+            "title": "What To Do",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "title",
+          "why",
+          "what_to_do"
+        ],
+        "title": "InvoiceCheckSignal",
+        "type": "object"
+      },
       "IpAssetCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1823,6 +2150,188 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "LookalikeCheckRequest": {
+        "properties": {
+          "domain": {
+            "maxLength": 253,
+            "minLength": 3,
+            "title": "Domain",
+            "type": "string"
+          },
+          "include_ct_logs": {
+            "default": true,
+            "title": "Include Ct Logs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "title": "LookalikeCheckRequest",
+        "type": "object"
+      },
+      "LookalikeCheckResponse": {
+        "properties": {
+          "base_domain": {
+            "title": "Base Domain",
+            "type": "string"
+          },
+          "checked_candidates": {
+            "title": "Checked Candidates",
+            "type": "integer"
+          },
+          "ct_degraded": {
+            "title": "Ct Degraded",
+            "type": "boolean"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/LookalikeFindingResponse"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "new_findings": {
+            "title": "New Findings",
+            "type": "integer"
+          },
+          "wildcard_detected": {
+            "title": "Wildcard Detected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "base_domain",
+          "checked_candidates",
+          "wildcard_detected",
+          "ct_degraded",
+          "new_findings",
+          "findings"
+        ],
+        "title": "LookalikeCheckResponse",
+        "type": "object"
+      },
+      "LookalikeFindingResponse": {
+        "properties": {
+          "base_domain": {
+            "title": "Base Domain",
+            "type": "string"
+          },
+          "candidate": {
+            "title": "Candidate",
+            "type": "string"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "has_a": {
+            "title": "Has A",
+            "type": "boolean"
+          },
+          "has_mx": {
+            "title": "Has Mx",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "dns",
+              "ct_log",
+              "both"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "dismissed",
+              "reported",
+              "own_defensive"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "technique": {
+            "title": "Technique",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "base_domain",
+          "candidate",
+          "technique",
+          "has_mx",
+          "has_a",
+          "source",
+          "first_seen",
+          "last_seen",
+          "status"
+        ],
+        "title": "LookalikeFindingResponse",
+        "type": "object"
+      },
+      "LookalikeListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LookalikeFindingResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "LookalikeListResponse",
+        "type": "object"
+      },
+      "LookalikeStatusUpdateRequest": {
+        "properties": {
+          "status": {
+            "enum": [
+              "dismissed",
+              "reported",
+              "own_defensive"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "LookalikeStatusUpdateRequest",
         "type": "object"
       },
       "MarkAllReadResponse": {
@@ -3799,6 +4308,114 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VerifiedIBANCreateRequest": {
+        "properties": {
+          "iban": {
+            "maxLength": 42,
+            "minLength": 15,
+            "title": "Iban",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "required": [
+          "iban"
+        ],
+        "title": "VerifiedIBANCreateRequest",
+        "type": "object"
+      },
+      "VerifiedIBANListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VerifiedIBANResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "VerifiedIBANListResponse",
+        "type": "object"
+      },
+      "VerifiedIBANResponse": {
+        "properties": {
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key_version": {
+            "title": "Key Version",
+            "type": "integer"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "last4": {
+            "title": "Last4",
+            "type": "string"
+          },
+          "retired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retired At"
+          }
+        },
+        "required": [
+          "id",
+          "last4",
+          "country_code",
+          "key_version",
+          "label",
+          "created_at",
+          "retired_at"
+        ],
+        "title": "VerifiedIBANResponse",
+        "type": "object"
+      },
       "VulnerabilityConfig": {
         "additionalProperties": false,
         "properties": {
@@ -5238,6 +5855,610 @@
         "summary": "Refresh",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/ibans": {
+      "get": {
+        "operationId": "get_verified_ibans_api_v1_collective_defense_ibans_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_retired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Retired",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifiedIBANListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Verified Ibans",
+        "tags": [
+          "collective-defense"
+        ]
+      },
+      "post": {
+        "operationId": "create_verified_iban_api_v1_collective_defense_ibans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifiedIBANCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifiedIBANResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Verified Iban",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/ibans/{iban_id}": {
+      "delete": {
+        "operationId": "delete_verified_iban_api_v1_collective_defense_ibans__iban_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "iban_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Iban Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifiedIBANResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Verified Iban",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/indicators": {
+      "get": {
+        "operationId": "get_indicators_api_v1_collective_defense_indicators_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_expired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Expired",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FraudIndicatorListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Indicators",
+        "tags": [
+          "collective-defense"
+        ]
+      },
+      "post": {
+        "operationId": "create_indicator_api_v1_collective_defense_indicators_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FraudIndicatorCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FraudIndicatorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Indicator",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/indicators/{indicator_id}/dismiss": {
+      "post": {
+        "operationId": "post_dismiss_indicator_api_v1_collective_defense_indicators__indicator_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "indicator_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Indicator Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FraudIndicatorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Dismiss Indicator",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/indicators/{indicator_id}/dispute": {
+      "post": {
+        "operationId": "post_dispute_indicator_api_v1_collective_defense_indicators__indicator_id__dispute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "indicator_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Indicator Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FraudIndicatorDisputeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FraudIndicatorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Dispute Indicator",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/invoice-check": {
+      "post": {
+        "operationId": "post_invoice_check_api_v1_collective_defense_invoice_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Invoice Check",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/lookalikes": {
+      "get": {
+        "operationId": "get_lookalikes_api_v1_collective_defense_lookalikes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookalikeListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Lookalikes",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/lookalikes/check": {
+      "post": {
+        "operationId": "trigger_lookalike_check_api_v1_collective_defense_lookalikes_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookalikeCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookalikeCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Trigger Lookalike Check",
+        "tags": [
+          "collective-defense"
+        ]
+      }
+    },
+    "/api/v1/collective-defense/lookalikes/{finding_id}": {
+      "patch": {
+        "operationId": "patch_lookalike_status_api_v1_collective_defense_lookalikes__finding_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookalikeStatusUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookalikeFindingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Patch Lookalike Status",
+        "tags": [
+          "collective-defense"
         ]
       }
     },
@@ -7110,6 +8331,26 @@
         "description": "List relationships for the current tenant (RLS-scoped).",
         "operationId": "list_sharing_relationships_api_v1_sharing_relationships_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "supplier",
+                    "customer"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
           {
             "in": "query",
             "name": "limit",

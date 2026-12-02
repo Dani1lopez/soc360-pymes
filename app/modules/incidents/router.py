@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from app.core.client_ip import get_request_client_ip
 from app.core.config import settings
 from app.core.rate_limit import UserRateLimiter
 from app.dependencies import AdminDep, CurrentUserDep, DBWithTenantDep, RedisDep
@@ -98,7 +99,7 @@ async def create_incident(
 ) -> IncidentResponse:
     tenant_id = _require_tenant_id(current_user)
     await _enforce_declare_rate_limit(tenant_id, redis)
-    client_ip = request.client.host if request.client else None
+    client_ip = get_request_client_ip(request)
     incident = await declare_incident(
         db,
         tenant_id=tenant_id,
@@ -157,7 +158,7 @@ async def close_tenant_incident(
     current_user: AdminDep,
 ) -> IncidentResponse:
     tenant_id = _require_tenant_id(current_user)
-    client_ip = request.client.host if request.client else None
+    client_ip = get_request_client_ip(request)
     try:
         incident = await close_incident(
             db,

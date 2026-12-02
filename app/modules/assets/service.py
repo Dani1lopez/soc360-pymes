@@ -451,4 +451,24 @@ async def delete_asset(
         asset_id=captured_id,
     )
     await event_bus.publish(event, stream=ASSET_EVENTS_STREAM)
+    try:
+        from app.core.database import set_tenant_context
+        from app.modules.sharing.projection import recalculate_scan_activity_from_db
+
+        await set_tenant_context(db, captured_tenant, is_superadmin=False)
+        await recalculate_scan_activity_from_db(db, supplier_tenant_id=captured_tenant)
+        await db.commit()
+    except Exception:
+        from app.core.logging import get_logger
+
+        try:
+            await db.rollback()
+        except Exception:
+            pass
+        get_logger(__name__).warning(
+            "sharing_projection_asset_deleted_recalc_failed",
+            tenant_id=str(captured_tenant),
+            asset_id=str(captured_id),
+            exc_info=True,
+        )
     return True

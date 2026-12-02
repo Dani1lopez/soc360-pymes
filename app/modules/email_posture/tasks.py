@@ -19,6 +19,7 @@ from app.modules.email_posture.checker import (
     check_domain_email_posture,
 )
 from app.modules.email_posture.models import EmailPostureCheck
+from app.modules.evidence.dispatch import enqueue_evidence_event
 from app.worker.celery_app import celery_app
 from app.worker.tasks import build_task_engine
 
@@ -62,16 +63,21 @@ async def run_weekly_email_posture_checks(
 
     reports = await asyncio.gather(*[_check_one(row.value) for row in targets])
 
+    created: list[EmailPostureCheck] = []
     for target, report in zip(targets, reports, strict=True):
-        db.add(
-            EmailPostureCheck(
-                tenant_id=target.tenant_id,
-                asset_id=target.id,
-                overall=report.overall,
-                results=report.to_dict(),
-            )
+        row = EmailPostureCheck(
+            tenant_id=target.tenant_id,
+            asset_id=target.id,
+            overall=report.overall,
+            results=report.to_dict(),
         )
+        db.add(row)
+        created.append(row)
     await db.commit()
+    for row in created:
+        await enqueue_evidence_event(
+            "email_posture.checked", row.tenant_id, {"check_id": str(row.id)}
+        )
     return len(targets)
 
 

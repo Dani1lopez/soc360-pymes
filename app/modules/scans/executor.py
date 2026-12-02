@@ -37,6 +37,7 @@ from app.modules.assets.ownership.gate import (
     recorded_fingerprint,
 )
 from app.modules.assets.ownership.verifiers import target_fingerprint
+from app.modules.evidence.dispatch import enqueue_evidence_event
 from app.modules.scans.models import Scan
 from app.modules.scans.nmap.runner import NmapRunResult, run_nmap
 from app.modules.scans.state import transition_scan
@@ -178,6 +179,7 @@ async def execute_scan(
             await session.rollback()
             return "cancelled"
         await session.commit()
+        await enqueue_evidence_event("scan.completed", tenant_id, {"scan_id": str(scan_id)})
         return "completed"
     except asyncio.CancelledError:
         # Only a scan this executor claimed may be cancelled; before the claim

@@ -172,6 +172,41 @@ async def test_vulnerabilities_expose_kev_epss_and_priority_sort(
     assert dash["threat_intel_updated_at"] is not None
 
 
+async def test_stale_epss_not_hidden_by_recent_kev_sync(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seed_data,
+    admin_a_token: str,
+) -> None:
+    """KEV synced today + EPSS synced 10 days ago -> API reports the 10-day-old timestamp."""
+    from datetime import timedelta
+
+    now = datetime.now(timezone.utc)
+    ten_days_ago = now - timedelta(days=10)
+
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    for source, ts in (("kev", now), ("epss", ten_days_ago)):
+        existing = await db_session.get(ThreatIntelSync, source)
+        if existing is None:
+            db_session.add(
+                ThreatIntelSync(source=source, last_success_at=ts, row_count=100)
+            )
+        else:
+            existing.last_success_at = ts
+    await db_session.flush()
+
+    headers = {"Authorization": f"Bearer {admin_a_token}"}
+    vuln_resp = await client.get("/api/v1/vulnerabilities/", headers=headers)
+    assert vuln_resp.status_code == 200
+    reported_vuln = datetime.fromisoformat(vuln_resp.json()["threat_intel_updated_at"])
+    assert abs((reported_vuln - ten_days_ago).total_seconds()) < 2
+
+    dash_resp = await client.get("/api/v1/dashboard/summary", headers=headers)
+    assert dash_resp.status_code == 200
+    reported_dash = datetime.fromisoformat(dash_resp.json()["threat_intel_updated_at"])
+    assert abs((reported_dash - ten_days_ago).total_seconds()) < 2
+
+
 async def test_post_and_patch_vulnerability_return_kev_and_epss(
     client: AsyncClient,
     db_session: AsyncSession,

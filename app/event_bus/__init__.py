@@ -18,3 +18,12 @@ from app.event_bus.bus import (  # noqa: F401
 from app.event_bus.consumer import (  # noqa: F401
     EventConsumer,
 )
+
+EVIDENCE_CONSUMER_GROUP = "evidence-collectors"
+EVIDENCE_SUBSCRIBED_EVENTS: tuple[str, ...] = (
+    "ownership.verified",
+    "scan.completed",
+    "vulnerability.status_changed",
+    "email_posture.checked",
+    "threat_intel.kev_exposure",
+)

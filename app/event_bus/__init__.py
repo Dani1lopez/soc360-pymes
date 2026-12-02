@@ -33,3 +33,9 @@ SHARING_SUBSCRIBED_EVENTS: tuple[str, ...] = (
     "evidence.recorded",
     "asset.deleted",
 )
+
+NOTIFICATIONS_CONSUMER_GROUP = "notifications-cascade"
+NOTIFICATIONS_SUBSCRIBED_EVENTS: tuple[str, ...] = (
+    "kev.entry_added",
+    "vulnerability.created",
+)

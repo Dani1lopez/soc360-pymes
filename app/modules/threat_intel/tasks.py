@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
+from datetime import UTC, datetime
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.logging import get_logger
+from app.core.redis import get_redis_client
+from app.event_bus import EventBus
+from app.event_schemas import KevEntryAddedEvent
 from app.modules.threat_intel.service import sync_epss, sync_kev
 from app.worker.celery_app import (
     MAINTENANCE_HARD_LIMIT_SECONDS,
@@ -31,7 +36,23 @@ async def _run_sync_kev() -> str:
         status=outcome.status,
         row_count=outcome.row_count,
         skipped=outcome.skipped,
+        added_cves=len(outcome.added_cves),
     )
+    if outcome.status == "updated" and outcome.added_cves:
+        try:
+            redis = await get_redis_client()
+            bus = EventBus(redis)
+            for cve_id in outcome.added_cves:
+                await bus.publish(
+                    KevEntryAddedEvent(
+                        event_id=uuid.uuid4(),
+                        tenant_id=None,
+                        timestamp=datetime.now(UTC),
+                        cve_id=cve_id,
+                    )
+                )
+        except Exception as exc:
+            logger.warning("kev_entry_added_publish_failed", error=str(exc))
     return outcome.status
 
 

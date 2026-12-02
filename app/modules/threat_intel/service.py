@@ -34,6 +34,7 @@ class SyncOutcome:
     row_count: int = 0
     skipped: int = 0
     detail: str | None = None
+    added_cves: tuple[str, ...] = ()
 
 
 async def _get_or_create_sync(
@@ -155,14 +156,18 @@ async def sync_kev(
 
     try:
         async with session.begin_nested():
-            for i in range(0, len(parsed.entries), batch_size):
-                await _upsert_kev_batch(session, parsed.entries[i : i + batch_size])
-            active_cves = {r.cve_id for r in parsed.entries}
             existing_active = (
                 await session.execute(
                     select(KevEntry.cve_id).where(KevEntry.is_active.is_(True))
                 )
             ).scalars().all()
+            existing_active_set = set(existing_active)
+            added_cves = tuple(
+                r.cve_id for r in parsed.entries if r.cve_id not in existing_active_set
+            )
+            for i in range(0, len(parsed.entries), batch_size):
+                await _upsert_kev_batch(session, parsed.entries[i : i + batch_size])
+            active_cves = {r.cve_id for r in parsed.entries}
             removed_cves = [c for c in existing_active if c not in active_cves]
             if removed_cves:
                 await session.execute(
@@ -187,6 +192,7 @@ async def sync_kev(
         status="updated",
         row_count=len(parsed.entries),
         skipped=parsed.skipped,
+        added_cves=added_cves,
     )
 
 

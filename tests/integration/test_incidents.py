@@ -128,3 +128,87 @@ async def test_t4_declare_incident_rbac_deadlines_notifications_and_close(
         .all()
     )
     assert {"incident.declared", "incident.closed"}.issubset(audit_actions)
+
+
+async def test_incident_plain_text_deadlines_and_declare_rate_limit_429(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seed_data: dict,
+    admin_a_headers: dict[str, str],
+    admin_b_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Incident notifications store plain text (no double HTML escape), include deadlines, and rate-limit at 429 (#78)."""
+    from app.core.config import settings
+    from app.modules.incidents.router import _DECLARE_LIMIT_PER_HOUR
+
+    # Establish active relationship A -> B
+    inv = await client.post(
+        "/api/v1/sharing/invitations",
+        json={"direction": "as_supplier"},
+        headers=admin_a_headers,
+    )
+    assert inv.status_code == 201
+    acc = await client.post(
+        "/api/v1/sharing/invitations/accept",
+        json={"token": inv.json()["token"]},
+        headers=admin_b_headers,
+    )
+    assert acc.status_code == 200
+    rel_id = acc.json()["id"]
+    grant = await client.post(
+        f"/api/v1/sharing/relationships/{rel_id}/grants",
+        json={"scopes": ["email_posture"]},
+        headers=admin_a_headers,
+    )
+    assert grant.status_code == 201
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
+
+    summary = "Acceso no autorizado en I+D & ventas."
+    first_resp = await client.post(
+        "/api/v1/incidents",
+        headers=admin_a_headers,
+        json={
+            "category": "unauthorized_access",
+            "affects_personal_data": True,
+            "chile_applies": False,
+            "summary_for_customers": summary,
+        },
+    )
+    assert first_resp.status_code == 201, first_resp.text
+
+    b_notifs = await client.get("/api/v1/notifications", headers=admin_b_headers)
+    assert b_notifs.status_code == 200
+    body = b_notifs.json()["items"][0]["body"]
+    assert "I+D & ventas" in body
+    assert "&amp;" not in body
+    assert "Plazos orientativos:" in body
+    assert "NIS2" in body
+    assert "RGPD" in body
+
+    # Fill the remaining declare rate-limit slots -> next call must return 429
+    for _ in range(_DECLARE_LIMIT_PER_HOUR - 1):
+        r = await client.post(
+            "/api/v1/incidents",
+            headers=admin_a_headers,
+            json={
+                "category": "unauthorized_access",
+                "affects_personal_data": False,
+                "chile_applies": False,
+                "summary_for_customers": "Corte puntual de servicio.",
+            },
+        )
+        assert r.status_code == 201
+
+    limited = await client.post(
+        "/api/v1/incidents",
+        headers=admin_a_headers,
+        json={
+            "category": "unauthorized_access",
+            "affects_personal_data": False,
+            "chile_applies": False,
+            "summary_for_customers": "Exceso de declaraciones.",
+        },
+    )
+    assert limited.status_code == 429

@@ -86,7 +86,7 @@ async def test_dual_tenant_audit_and_share_viewed_aggregation(
         )
     ).json()["id"]
 
-    # Two customer reads -> daily_count increments 1 -> 2 in supplier's audit_events
+    # Two customer reads on the same day -> only ONE daily-aggregated share.viewed audit row (#74)
     assert (await client.get(f"/api/v1/suppliers/{rel_id}/profile", headers=admin_b_headers)).status_code == 200
     assert (await client.get(f"/api/v1/suppliers/{rel_id}/profile", headers=admin_b_headers)).status_code == 200
 
@@ -128,9 +128,9 @@ async def test_dual_tenant_audit_and_share_viewed_aggregation(
             .order_by(AuditEvent.created_at.asc())
         )
     ).scalars().all()
-    assert len(viewed_events) == 2
-    assert all(e.actor_type == "share_grantee" for e in viewed_events)
-    assert {e.event_metadata["daily_count"] for e in viewed_events} == {1, 2}
+    assert len(viewed_events) == 1
+    assert viewed_events[0].actor_type == "share_grantee"
+    assert viewed_events[0].event_metadata["daily_count"] == 1
 
 
 async def test_rbac_viewer_can_read_profile_but_cannot_mutate(

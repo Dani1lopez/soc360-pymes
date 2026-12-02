@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import uuid
 from datetime import UTC, datetime
 
@@ -11,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
 from app.modules.audit.service import AuditActor, record_audit_event
+from app.modules.incidents.deadlines import compute_orientative_deadlines
 from app.modules.incidents.models import Incident
 from app.modules.notifications.service import create_notification_idempotent
 from app.modules.sharing.models import ShareGrant, TenantRelationship
@@ -136,7 +136,19 @@ async def declare_incident(
     supplier_name, customer_ids = await _find_connected_customer_ids(
         db, supplier_tenant_id=tenant_id
     )
-    safe_summary = html.escape(summary_for_customers, quote=True)
+    deadlines = compute_orientative_deadlines(
+        declared_at=incident.declared_at,
+        affects_personal_data=affects_personal_data,
+        chile_applies=chile_applies,
+    )
+    deadline_summary = "; ".join(
+        f"{d.framework} {d.title} ({d.due_at.strftime('%Y-%m-%d %H:%M UTC')})"
+        for d in deadlines
+    )
+    plain_summary = summary_for_customers.strip()
+    body = f"{supplier_name} ha declarado un incidente ({category}): {plain_summary}"
+    if deadline_summary:
+        body = f"{body} | Plazos orientativos: {deadline_summary}."
     await _notify_customers_for_incident(
         db,
         supplier_tenant_id=tenant_id,
@@ -144,7 +156,7 @@ async def declare_incident(
         customer_ids=customer_ids,
         kind="incident_declared",
         title=f"Incidente declarado por {supplier_name}",
-        body=f"{supplier_name} ha declarado un incidente ({category}): {safe_summary}",
+        body=body,
         dedup_key=f"incident_declared:{incident.id}",
     )
     return incident
@@ -185,7 +197,7 @@ async def close_incident(
     supplier_name, customer_ids = await _find_connected_customer_ids(
         db, supplier_tenant_id=tenant_id
     )
-    safe_reason = html.escape(reason, quote=True)
+    plain_reason = reason.strip()
     await _notify_customers_for_incident(
         db,
         supplier_tenant_id=tenant_id,
@@ -193,7 +205,7 @@ async def close_incident(
         customer_ids=customer_ids,
         kind="incident_closed",
         title=f"Incidente cerrado por {supplier_name}",
-        body=f"{supplier_name} ha cerrado el incidente: {safe_reason}",
+        body=f"{supplier_name} ha cerrado el incidente: {plain_reason}",
         dedup_key=f"incident_closed:{incident.id}",
     )
     return incident

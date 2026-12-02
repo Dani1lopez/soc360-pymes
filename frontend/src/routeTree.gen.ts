@@ -21,10 +21,13 @@ import { Route as AppAuthenticatedAdminUsersRouteImport } from './routes/app/_au
 import { Route as AppAuthenticatedReaderIndexRouteImport } from './routes/app/_authenticated/_reader/index'
 import { Route as AppAuthenticatedReaderAssetsRouteImport } from './routes/app/_authenticated/_reader/assets'
 import { Route as AppAuthenticatedReaderEmailRouteImport } from './routes/app/_authenticated/_reader/email'
+import { Route as AppAuthenticatedReaderPerfilRouteImport } from './routes/app/_authenticated/_reader/perfil'
 import { Route as AppAuthenticatedReaderReportsRouteImport } from './routes/app/_authenticated/_reader/reports'
 import { Route as AppAuthenticatedReaderScansRouteImport } from './routes/app/_authenticated/_reader/scans'
 import { Route as AppAuthenticatedReaderSettingsRouteImport } from './routes/app/_authenticated/_reader/settings'
 import { Route as AppAuthenticatedReaderVulnerabilitiesRouteImport } from './routes/app/_authenticated/_reader/vulnerabilities'
+import { Route as AppAuthenticatedReaderProveedoresIndexRouteImport } from './routes/app/_authenticated/_reader/proveedores.index'
+import { Route as AppAuthenticatedReaderProveedoresIdRouteImport } from './routes/app/_authenticated/_reader/proveedores.$id'
 import { Route as AppAuthenticatedReaderScansIndexRouteImport } from './routes/app/_authenticated/_reader/scans.index'
 import { Route as AppAuthenticatedReaderScansIdRouteImport } from './routes/app/_authenticated/_reader/scans.$id'
 import { Route as AppAuthenticatedReaderVulnerabilitiesIndexRouteImport } from './routes/app/_authenticated/_reader/vulnerabilities.index'
@@ -93,6 +96,12 @@ const AppAuthenticatedReaderEmailRoute =
     path: '/email',
     getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
+const AppAuthenticatedReaderPerfilRoute =
+  AppAuthenticatedReaderPerfilRouteImport.update({
+    id: '/perfil',
+    path: '/perfil',
+    getParentRoute: () => AppAuthenticatedReaderRoute,
+  } as any)
 const AppAuthenticatedReaderReportsRoute =
   AppAuthenticatedReaderReportsRouteImport.update({
     id: '/reports',
@@ -115,6 +124,18 @@ const AppAuthenticatedReaderVulnerabilitiesRoute =
   AppAuthenticatedReaderVulnerabilitiesRouteImport.update({
     id: '/vulnerabilities',
     path: '/vulnerabilities',
+    getParentRoute: () => AppAuthenticatedReaderRoute,
+  } as any)
+const AppAuthenticatedReaderProveedoresIndexRoute =
+  AppAuthenticatedReaderProveedoresIndexRouteImport.update({
+    id: '/proveedores/',
+    path: '/proveedores/',
+    getParentRoute: () => AppAuthenticatedReaderRoute,
+  } as any)
+const AppAuthenticatedReaderProveedoresIdRoute =
+  AppAuthenticatedReaderProveedoresIdRouteImport.update({
+    id: '/proveedores/$id',
+    path: '/proveedores/$id',
     getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
 const AppAuthenticatedReaderScansIndexRoute =
@@ -152,13 +173,16 @@ export interface FileRoutesByFullPath {
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
   '/app/email': typeof AppAuthenticatedReaderEmailRoute
+  '/app/perfil': typeof AppAuthenticatedReaderPerfilRoute
   '/app/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
   '/app/settings': typeof AppAuthenticatedReaderSettingsRoute
   '/app/vulnerabilities': typeof AppAuthenticatedReaderVulnerabilitiesRouteWithChildren
   '/app/': typeof AppAuthenticatedReaderIndexRoute
+  '/app/proveedores/$id': typeof AppAuthenticatedReaderProveedoresIdRoute
   '/app/scans/$id': typeof AppAuthenticatedReaderScansIdRoute
   '/app/vulnerabilities/$id': typeof AppAuthenticatedReaderVulnerabilitiesIdRoute
+  '/app/proveedores/': typeof AppAuthenticatedReaderProveedoresIndexRoute
   '/app/scans/': typeof AppAuthenticatedReaderScansIndexRoute
   '/app/vulnerabilities/': typeof AppAuthenticatedReaderVulnerabilitiesIndexRoute
 }
@@ -172,10 +196,13 @@ export interface FileRoutesByTo {
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
   '/app/email': typeof AppAuthenticatedReaderEmailRoute
+  '/app/perfil': typeof AppAuthenticatedReaderPerfilRoute
   '/app/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/settings': typeof AppAuthenticatedReaderSettingsRoute
+  '/app/proveedores/$id': typeof AppAuthenticatedReaderProveedoresIdRoute
   '/app/scans/$id': typeof AppAuthenticatedReaderScansIdRoute
   '/app/vulnerabilities/$id': typeof AppAuthenticatedReaderVulnerabilitiesIdRoute
+  '/app/proveedores': typeof AppAuthenticatedReaderProveedoresIndexRoute
   '/app/scans': typeof AppAuthenticatedReaderScansIndexRoute
   '/app/vulnerabilities': typeof AppAuthenticatedReaderVulnerabilitiesIndexRoute
 }
@@ -192,13 +219,16 @@ export interface FileRoutesById {
   '/app/_authenticated/_admin/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/_authenticated/_reader/assets': typeof AppAuthenticatedReaderAssetsRoute
   '/app/_authenticated/_reader/email': typeof AppAuthenticatedReaderEmailRoute
+  '/app/_authenticated/_reader/perfil': typeof AppAuthenticatedReaderPerfilRoute
   '/app/_authenticated/_reader/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/_authenticated/_reader/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
   '/app/_authenticated/_reader/settings': typeof AppAuthenticatedReaderSettingsRoute
   '/app/_authenticated/_reader/vulnerabilities': typeof AppAuthenticatedReaderVulnerabilitiesRouteWithChildren
   '/app/_authenticated/_reader/': typeof AppAuthenticatedReaderIndexRoute
+  '/app/_authenticated/_reader/proveedores/$id': typeof AppAuthenticatedReaderProveedoresIdRoute
   '/app/_authenticated/_reader/scans/$id': typeof AppAuthenticatedReaderScansIdRoute
   '/app/_authenticated/_reader/vulnerabilities/$id': typeof AppAuthenticatedReaderVulnerabilitiesIdRoute
+  '/app/_authenticated/_reader/proveedores/': typeof AppAuthenticatedReaderProveedoresIndexRoute
   '/app/_authenticated/_reader/scans/': typeof AppAuthenticatedReaderScansIndexRoute
   '/app/_authenticated/_reader/vulnerabilities/': typeof AppAuthenticatedReaderVulnerabilitiesIndexRoute
 }
@@ -214,13 +244,16 @@ export interface FileRouteTypes {
     | '/app/users'
     | '/app/assets'
     | '/app/email'
+    | '/app/perfil'
     | '/app/reports'
     | '/app/scans'
     | '/app/settings'
     | '/app/vulnerabilities'
     | '/app/'
+    | '/app/proveedores/$id'
     | '/app/scans/$id'
     | '/app/vulnerabilities/$id'
+    | '/app/proveedores/'
     | '/app/scans/'
     | '/app/vulnerabilities/'
   fileRoutesByTo: FileRoutesByTo
@@ -234,10 +267,13 @@ export interface FileRouteTypes {
     | '/app/users'
     | '/app/assets'
     | '/app/email'
+    | '/app/perfil'
     | '/app/reports'
     | '/app/settings'
+    | '/app/proveedores/$id'
     | '/app/scans/$id'
     | '/app/vulnerabilities/$id'
+    | '/app/proveedores'
     | '/app/scans'
     | '/app/vulnerabilities'
   id:
@@ -253,13 +289,16 @@ export interface FileRouteTypes {
     | '/app/_authenticated/_admin/users'
     | '/app/_authenticated/_reader/assets'
     | '/app/_authenticated/_reader/email'
+    | '/app/_authenticated/_reader/perfil'
     | '/app/_authenticated/_reader/reports'
     | '/app/_authenticated/_reader/scans'
     | '/app/_authenticated/_reader/settings'
     | '/app/_authenticated/_reader/vulnerabilities'
     | '/app/_authenticated/_reader/'
+    | '/app/_authenticated/_reader/proveedores/$id'
     | '/app/_authenticated/_reader/scans/$id'
     | '/app/_authenticated/_reader/vulnerabilities/$id'
+    | '/app/_authenticated/_reader/proveedores/'
     | '/app/_authenticated/_reader/scans/'
     | '/app/_authenticated/_reader/vulnerabilities/'
   fileRoutesById: FileRoutesById
@@ -358,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthenticatedReaderEmailRouteImport
       parentRoute: typeof AppAuthenticatedReaderRoute
     }
+    '/app/_authenticated/_reader/perfil': {
+      id: '/app/_authenticated/_reader/perfil'
+      path: '/perfil'
+      fullPath: '/app/perfil'
+      preLoaderRoute: typeof AppAuthenticatedReaderPerfilRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
+    }
     '/app/_authenticated/_reader/reports': {
       id: '/app/_authenticated/_reader/reports'
       path: '/reports'
@@ -384,6 +430,20 @@ declare module '@tanstack/react-router' {
       path: '/vulnerabilities'
       fullPath: '/app/vulnerabilities'
       preLoaderRoute: typeof AppAuthenticatedReaderVulnerabilitiesRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
+    }
+    '/app/_authenticated/_reader/proveedores/': {
+      id: '/app/_authenticated/_reader/proveedores/'
+      path: '/proveedores'
+      fullPath: '/app/proveedores/'
+      preLoaderRoute: typeof AppAuthenticatedReaderProveedoresIndexRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
+    }
+    '/app/_authenticated/_reader/proveedores/$id': {
+      id: '/app/_authenticated/_reader/proveedores/$id'
+      path: '/proveedores/$id'
+      fullPath: '/app/proveedores/$id'
+      preLoaderRoute: typeof AppAuthenticatedReaderProveedoresIdRouteImport
       parentRoute: typeof AppAuthenticatedReaderRoute
     }
     '/app/_authenticated/_reader/scans/': {
@@ -468,17 +528,21 @@ const AppAuthenticatedReaderVulnerabilitiesRouteWithChildren =
 interface AppAuthenticatedReaderRouteChildren {
   AppAuthenticatedReaderAssetsRoute: typeof AppAuthenticatedReaderAssetsRoute
   AppAuthenticatedReaderEmailRoute: typeof AppAuthenticatedReaderEmailRoute
+  AppAuthenticatedReaderPerfilRoute: typeof AppAuthenticatedReaderPerfilRoute
   AppAuthenticatedReaderReportsRoute: typeof AppAuthenticatedReaderReportsRoute
   AppAuthenticatedReaderScansRoute: typeof AppAuthenticatedReaderScansRouteWithChildren
   AppAuthenticatedReaderSettingsRoute: typeof AppAuthenticatedReaderSettingsRoute
   AppAuthenticatedReaderVulnerabilitiesRoute: typeof AppAuthenticatedReaderVulnerabilitiesRouteWithChildren
   AppAuthenticatedReaderIndexRoute: typeof AppAuthenticatedReaderIndexRoute
+  AppAuthenticatedReaderProveedoresIdRoute: typeof AppAuthenticatedReaderProveedoresIdRoute
+  AppAuthenticatedReaderProveedoresIndexRoute: typeof AppAuthenticatedReaderProveedoresIndexRoute
 }
 
 const AppAuthenticatedReaderRouteChildren: AppAuthenticatedReaderRouteChildren =
   {
     AppAuthenticatedReaderAssetsRoute: AppAuthenticatedReaderAssetsRoute,
     AppAuthenticatedReaderEmailRoute: AppAuthenticatedReaderEmailRoute,
+    AppAuthenticatedReaderPerfilRoute: AppAuthenticatedReaderPerfilRoute,
     AppAuthenticatedReaderReportsRoute: AppAuthenticatedReaderReportsRoute,
     AppAuthenticatedReaderScansRoute:
       AppAuthenticatedReaderScansRouteWithChildren,
@@ -486,6 +550,10 @@ const AppAuthenticatedReaderRouteChildren: AppAuthenticatedReaderRouteChildren =
     AppAuthenticatedReaderVulnerabilitiesRoute:
       AppAuthenticatedReaderVulnerabilitiesRouteWithChildren,
     AppAuthenticatedReaderIndexRoute: AppAuthenticatedReaderIndexRoute,
+    AppAuthenticatedReaderProveedoresIdRoute:
+      AppAuthenticatedReaderProveedoresIdRoute,
+    AppAuthenticatedReaderProveedoresIndexRoute:
+      AppAuthenticatedReaderProveedoresIndexRoute,
   }
 
 const AppAuthenticatedReaderRouteWithChildren =

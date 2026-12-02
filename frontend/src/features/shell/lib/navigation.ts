@@ -1,4 +1,5 @@
 import {
+  Building2,
   FileText,
   LayoutDashboard,
   Mail,
@@ -6,6 +7,7 @@ import {
   Server,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -18,6 +20,8 @@ type NavigationItem = {
     | "/app"
     | "/app/assets"
     | "/app/email"
+    | "/app/perfil"
+    | "/app/proveedores"
     | "/app/scans"
     | "/app/vulnerabilities"
     | "/app/reports"
@@ -49,6 +53,20 @@ export const NAV_ITEMS: readonly NavigationItem[] = [
     allowed: READ_ROLES,
     icon: Mail,
     keywords: ["spf", "dkim", "dmarc", "suplantacion"],
+  },
+  {
+    label: "Perfil de confianza",
+    to: "/app/perfil",
+    allowed: READ_ROLES,
+    icon: ShieldCheck,
+    keywords: ["compartir", "evidencias", "confianza", "invitaciones"],
+  },
+  {
+    label: "Proveedores",
+    to: "/app/proveedores",
+    allowed: READ_ROLES,
+    icon: Building2,
+    keywords: ["terceros", "cadena", "proveedores", "suministro"],
   },
   {
     label: "Escaneos",

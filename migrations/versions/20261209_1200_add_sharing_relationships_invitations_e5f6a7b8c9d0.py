@@ -1,7 +1,7 @@
 """Add tenant_relationships and relationship_invitations tables (F06 slice a).
 
 Revision ID: e5f6a7b8c9d0
-Revises: d3e4f5a6b7c8
+Revises: e4f5a6b7c8d9
 Create Date: 2026-12-09 12:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e5f6a7b8c9d0"
-down_revision: str | None = "d3e4f5a6b7c8"
+down_revision: str | None = "e4f5a6b7c8d9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -114,7 +114,7 @@ def _test_service() -> EvidenceService:
                 "dkim_status": "pass",
                 "dmarc_status": "enforce",
                 "mta_sts_status": "enforce",
-                "score": 95,
+                "overall": "protected",
                 "checked_at": "2026-12-01T13:00:00Z",
                 "version": 1,
                 "email": "postmaster@pyme.es",

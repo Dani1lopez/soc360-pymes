@@ -85,6 +85,8 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
             "threat_intel.sync_epss": {"queue": MAINTENANCE_QUEUE},
             "transparency.seal_tree": {"queue": MAINTENANCE_QUEUE},
             "collective_defense.scan_lookalikes": {"queue": MAINTENANCE_QUEUE},
+            "evidence.collect": {"queue": MAINTENANCE_QUEUE},
+            "evidence.kev_sweep": {"queue": MAINTENANCE_QUEUE},
         },
         "task_serializer": "json",
         "result_serializer": "json",
@@ -135,6 +137,7 @@ def create_celery_app(config: BrokerSettings) -> Celery:
             "app.modules.email_posture.tasks",
             "app.modules.transparency.tasks",
             "app.modules.collective_defense.tasks",
+            "app.modules.evidence.tasks",
         ],
     )
     app.add_defaults(lambda: build_celery_config(config))

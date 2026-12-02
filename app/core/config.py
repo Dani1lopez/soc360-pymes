@@ -403,6 +403,7 @@ class Settings(BaseSettings):
     EVIDENCE_SIGNING_KEY_ID: str = ""
     EVIDENCE_SIGNING_PRIVATE_KEY: SecretStr | None = None
     EVIDENCE_SIGNING_KEY_FILE: str | None = None
+    EVIDENCE_ENABLED: bool = True
 
     # Collective Defense (F09 — IBAN HMAC & crt.sh CT log parameters)
     IBAN_HMAC_SECRET: SecretStr = SecretStr("dev-iban-hmac-secret-change-in-production")

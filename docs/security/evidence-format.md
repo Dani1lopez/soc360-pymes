@@ -97,3 +97,14 @@ python scripts/verify_evidence.py bundle.json
 ```bash
 python scripts/verify_evidence.py bundle.json --transparency-url https://soc360.example/api/v1/transparency --prev-head prev_head.json
 ```
+
+## 7. How evidence is produced (F04 wiring)
+- Business actions enqueue a reference-only message **after** their transaction commits: ownership
+  verification or approval, scan completion, vulnerability status change, email posture checks, KEV
+  sync additions, and vulnerability creation with a CVE. The helpers never raise into the action.
+- Two Celery tasks on the `maintenance` queue build the evidence: `evidence.collect` rebuilds one
+  event from its database row under the tenant's RLS context, and `evidence.kev_sweep` matches CVEs
+  against active KEV entries under the superadmin context. Replays are idempotent.
+- Fail closed: without a configured signing key the task logs `evidence_signing_key_missing` and
+  records nothing; the business action still succeeds.
+- `EVIDENCE_ENABLED` (default `true`) gates enqueueing. The test suite sets it to `false`.

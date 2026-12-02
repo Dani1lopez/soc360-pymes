@@ -35,7 +35,7 @@ async def collect_email_posture_checked(
             "dkim_status": str(event_data["dkim_status"]),
             "dmarc_status": str(event_data["dmarc_status"]),
             "mta_sts_status": str(event_data["mta_sts_status"]),
-            "score": int(event_data["score"]),
+            "overall": str(event_data["overall"]),
         },
         idempotency_key=f"email_posture_checked:{check_id}:{version}",
     )

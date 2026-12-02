@@ -107,4 +107,7 @@ python scripts/verify_evidence.py bundle.json --transparency-url https://soc360.
   against active KEV entries under the superadmin context. Replays are idempotent.
 - Fail closed: without a configured signing key the task logs `evidence_signing_key_missing` and
   records nothing; the business action still succeeds.
+- Every recorded evidence is then appended to the public transparency log (`transparency_leaves`)
+  under the superadmin context, idempotently by `record_hash`; the next `transparency.seal_tree` run
+  includes it in a Signed Tree Head. A failed append is logged and retried by any replay of the task.
 - `EVIDENCE_ENABLED` (default `true`) gates enqueueing. The test suite sets it to `false`.

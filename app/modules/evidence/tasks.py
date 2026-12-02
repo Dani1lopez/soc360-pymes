@@ -22,6 +22,7 @@ from app.modules.evidence.collectors import dispatch_evidence_event
 from app.modules.evidence.keys import KeyConfigurationError
 from app.modules.evidence.models import EvidenceRecord
 from app.modules.evidence.service import EvidenceService
+from app.modules.transparency.service import TransparencyService
 from app.modules.vulnerabilities.models import Vulnerability
 from app.worker.celery_app import (
     MAINTENANCE_HARD_LIMIT_SECONDS,
@@ -52,6 +53,27 @@ async def _ensure_key_registered(
         async with session.begin():
             await set_tenant_context(session, None, is_superadmin=True)
             await service.ensure_key_registered(session)
+
+
+async def _append_to_transparency_log(
+    session_factory: SessionFactory, record: EvidenceRecord
+) -> None:
+    """Add a recorded evidence to the public Merkle log (idempotent per record_hash).
+
+    Leaves are global and insertable only under the superadmin context. A failure is
+    logged, never raised: a replay of the same task re-attempts the append.
+    """
+    try:
+        async with session_factory() as session:
+            async with session.begin():
+                await set_tenant_context(session, None, is_superadmin=True)
+                await TransparencyService().append_leaf(
+                    session, record_hash=record.record_hash, evidence_id=record.id
+                )
+    except Exception:
+        logger.error(
+            "transparency_append_failed", evidence_id=str(record.id), exc_info=True
+        )
 
 
 async def _scan_cve_ids(
@@ -94,6 +116,7 @@ async def run_kev_sweep(
             event_data=exposure,
         )
         if record is not None:
+            await _append_to_transparency_log(session_factory, record)
             recorded += 1
     return recorded
 
@@ -125,6 +148,8 @@ async def run_evidence_collection(
         event_type=event_type,
         event_data=event_data,
     )
+    if record is not None:
+        await _append_to_transparency_log(session_factory, record)
     if event_type == "scan.completed":
         cve_ids = await _scan_cve_ids(
             session_factory, tenant_id, uuid.UUID(refs["scan_id"])

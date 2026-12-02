@@ -32,6 +32,7 @@ from app.modules.evidence.models import EvidenceRecord
 from app.modules.evidence.service import EvidenceService
 from app.modules.scans.models import Scan
 from app.modules.threat_intel.models import KevEntry
+from app.modules.transparency.models import TransparencyLeaf
 from app.modules.vulnerabilities import service as vuln_service
 from app.modules.vulnerabilities.models import Vulnerability
 from app.modules.vulnerabilities.schemas import VulnerabilityCreate, VulnerabilityUpdate
@@ -392,3 +393,49 @@ async def test_broker_failure_never_breaks_the_status_change(monkeypatch, db_ses
         select(Vulnerability.status).where(Vulnerability.id == seeded["vulnerability_id"])
     )
     assert persisted == "fixed"
+
+
+async def _leaf_hashes(db: AsyncSession) -> list[str]:
+    await _superadmin(db)
+    rows = await db.execute(select(TransparencyLeaf.record_hash))
+    return list(rows.scalars().all())
+
+
+async def test_recorded_evidence_is_appended_to_transparency_log_once(db_session, signed):
+    seeded = await _seed_domain_with_scan(db_session)
+    factory = _session_factory(db_session)
+    refs = {"scan_id": str(seeded["scan_id"])}
+    record = await evidence_tasks.run_evidence_collection(
+        "scan.completed", TENANT_A_ID, refs, session_factory=factory, service=signed
+    )
+    replay = await evidence_tasks.run_evidence_collection(
+        "scan.completed", TENANT_A_ID, refs, session_factory=factory, service=signed
+    )
+    assert record is not None and replay is not None
+    leaves = await _leaf_hashes(db_session)
+    assert leaves.count(record.record_hash) == 1
+    leaf = await db_session.scalar(
+        select(TransparencyLeaf).where(TransparencyLeaf.record_hash == record.record_hash)
+    )
+    assert leaf is not None and leaf.evidence_id == record.id
+
+
+async def test_kev_exposure_evidence_is_appended_to_transparency_log(db_session, signed):
+    await _superadmin(db_session)
+    db_session.add(
+        KevEntry(cve_id="CVE-2099-0101", vendor="v", product="p", date_added=date(2026, 1, 1), is_active=True)
+    )
+    seeded = await _seed_domain_with_scan(db_session)
+    db_session.add(
+        Vulnerability(
+            tenant_id=TENANT, scan_id=seeded["scan_id"], title="kev", severity="high",
+            status="open", cve_id="CVE-2099-0101",
+        )
+    )
+    await db_session.flush()
+    created = await evidence_tasks.run_kev_sweep(
+        ["CVE-2099-0101"], session_factory=_session_factory(db_session), service=signed
+    )
+    assert created == 1
+    records = await _records(db_session, "kev_exposure")
+    assert records[0].record_hash in await _leaf_hashes(db_session)

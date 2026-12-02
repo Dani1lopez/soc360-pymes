@@ -1786,10 +1786,7 @@ export interface components {
         };
         /** Body_upload_questionnaire_endpoint_api_v1_questionnaires_post */
         Body_upload_questionnaire_endpoint_api_v1_questionnaires_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
             /**
              * Name
@@ -4028,6 +4025,10 @@ export interface components {
         };
         /** ValidationError */
         ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
             /** Location */
             loc: (string | number)[];
             /** Message */

@@ -5,16 +5,16 @@ description = "SOC as a Service backend for small and medium businesses."
 license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi==0.115.6",
+    "fastapi>=0.165.0",
     "uvicorn[standard]==0.32.1",
     "sqlalchemy[asyncio]==2.0.36",
     "asyncpg==0.30.0",
     "alembic==1.14.0",
     "redis[hiredis]==5.2.1",
     "celery[redis]==5.4.0",
-    "PyJWT[crypto]>=2.8,<3",
+    "PyJWT[crypto]>=2.15.0,<3",
     "bcrypt>=4.0",
-    "python-multipart==0.0.12",
+    "python-multipart>=0.0.31",
     "pydantic==2.10.4",
     "pydantic-settings==2.7.0",
     "httpx==0.27.2",
@@ -25,7 +25,7 @@ dependencies = [
     # The DNS TXT ownership challenge (H2, S5) needs real TXT lookups. It was
     # present only as a transitive dependency, and importing an undeclared
     # package breaks the API image the day that transitive edge disappears.
-    "dnspython==2.8.0",
+    "dnspython>=2.9.2",
     "langgraph==1.2.14",
     # The production server. entrypoint.sh runs Gunicorn, but it was missing
     # from the dependencies, so the API image could never start: the API had
@@ -37,7 +37,7 @@ dependencies = [
     # deprecated.
     "uvicorn-worker>=0.2,<1",
     "fpdf2>=2.9.0",
-    "cryptography>=49.0.0",
+    "cryptography>=50.0.0",
     "openpyxl>=3.1.5",
 ]
 
@@ -49,7 +49,7 @@ dev = [
     "httpx==0.27.2",
     "ruff==0.8.4",
     "mypy==1.13.0",
-    "anyio==4.12.1",
+    "anyio>=4.14.2",
     "fakeredis==2.34.1",
 ]
 

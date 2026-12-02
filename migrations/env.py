@@ -26,6 +26,10 @@ from app.modules.collective_defense.models import (  # noqa: F401
     LookalikeFinding,
     VerifiedIBAN,
 )
+from app.modules.delegations.models import (  # noqa: F401
+    DelegationInvitation,
+    ProviderDelegation,
+)
 from app.modules.email_posture.models import EmailPostureCheck  # noqa: F401
 from app.modules.evidence.models import (  # noqa: F401
     EvidenceChainHead,

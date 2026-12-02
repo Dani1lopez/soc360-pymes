@@ -40,7 +40,7 @@ _FORBIDDEN_METADATA_KEYS = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class AuditActor:
-    actor_type: Literal["user", "system", "share_grantee"]
+    actor_type: Literal["user", "system", "share_grantee", "provider"]
     user_id: UUID | None = None
     tenant_id: UUID | None = None
 
@@ -125,8 +125,20 @@ async def record_audit_event(
     """
     if actor.actor_type not in AUDIT_ACTOR_TYPES:
         raise ValueError(f"Unsupported actor_type: {actor.actor_type!r}")
+    from app.dependencies.acting_tenant import get_current_acting_context
+
+    acting_ctx = get_current_acting_context()
+    effective_actor_type = actor.actor_type
+    merged_metadata = dict(metadata) if metadata is not None else {}
+    if acting_ctx is not None and actor.actor_type == "user":
+        effective_actor_type = "provider"
+        merged_metadata.setdefault(
+            "provider_tenant_id", str(acting_ctx.provider_tenant_id)
+        )
+        merged_metadata.setdefault("delegation_id", str(acting_ctx.delegation_id))
+
     validated_action = validate_action(action)
-    validated_metadata = validate_metadata(metadata)
+    validated_metadata = validate_metadata(merged_metadata)
     if not target_type or len(target_type) > 64:
         raise ValueError("target_type must be a non-empty string up to 64 chars")
 
@@ -136,7 +148,7 @@ async def record_audit_event(
     event = AuditEvent(
         tenant_id=resolved_tenant_id,
         actor_user_id=actor.user_id,
-        actor_type=actor.actor_type,
+        actor_type=effective_actor_type,
         action=validated_action,
         target_type=target_type,
         target_id=resolved_target_id,

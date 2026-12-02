@@ -46,6 +46,7 @@ from app.modules.evidence.router import router as evidence_router
 from app.modules.transparency.router import router as transparency_router
 from app.modules.auth.router import router as auth_router
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.delegations.router import router as delegations_router
 from app.modules.email_posture.router import router as email_posture_router
 from app.modules.enrichment.router import router as enrichment_router
 from app.modules.reports.router import router as reports_router
@@ -225,7 +226,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Acting-Tenant"],
     )
     app.add_middleware(HTTPSRedirectMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
@@ -295,6 +296,7 @@ def create_app() -> FastAPI:
     app.include_router(incidents_router, prefix="/api/v1")
     app.include_router(collective_defense_router, prefix="/api/v1")
     app.include_router(remediation_router, prefix="/api/v1")
+    app.include_router(delegations_router, prefix="/api/v1")
 
     # PR4 #260 — inline ``/metrics`` route (matches /health pattern).
     # Auth runs BEFORE any Prometheus rendering so unauthenticated scrapers cannot

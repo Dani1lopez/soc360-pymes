@@ -1,5 +1,5 @@
 import { ApiError, networkError, parseApiError } from "@/api/errors";
-import { getBearer, refreshSession } from "@/api/session";
+import { getActingTenant, getBearer, refreshSession } from "@/api/session";
 
 export interface ApiRequestOptions extends Omit<RequestInit, "body" | "headers"> {
   /** Plain data serialized as JSON. */
@@ -15,7 +15,7 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body" | "headers">
   parseAs?: "json" | "text" | "blob";
 }
 
-function buildInit(options: ApiRequestOptions): RequestInit {
+function buildInit(path: string, options: ApiRequestOptions): RequestInit {
   const { body, auth = true, headers, ...rest } = options;
   const merged = new Headers(headers);
   const init: RequestInit = { ...rest, credentials: "include", headers: merged };
@@ -26,6 +26,18 @@ function buildInit(options: ApiRequestOptions): RequestInit {
   if (auth) {
     const current = getBearer();
     if (current !== null) merged.set("Authorization", `Bearer ${current}`);
+    const acting = getActingTenant();
+    if (
+      acting !== null &&
+      !path.startsWith("/api/v1/delegations") &&
+      !path.startsWith("/api/v1/auth") &&
+      !path.startsWith("/api/v1/users") &&
+      !path.startsWith("/api/v1/tenants") &&
+      !path.startsWith("/api/v1/sharing") &&
+      !merged.has("X-Acting-Tenant")
+    ) {
+      merged.set("X-Acting-Tenant", acting.id);
+    }
   }
   return init;
 }
@@ -58,10 +70,10 @@ async function read<T>(response: Response, parseAs: "json" | "text" | "blob"): P
  */
 export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const { auth = true, parseAs = "json" } = options;
-  let response = await send(path, buildInit(options));
+  let response = await send(path, buildInit(path, options));
   if (response.status === 401 && auth) {
     const refreshed = await refreshSession();
-    if (refreshed !== null) response = await send(path, buildInit(options));
+    if (refreshed !== null) response = await send(path, buildInit(path, options));
   }
   return read<T>(response, parseAs);
 }

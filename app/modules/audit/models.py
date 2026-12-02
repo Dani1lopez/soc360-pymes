@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 
-AUDIT_ACTOR_TYPES = ("user", "system", "share_grantee")
+AUDIT_ACTOR_TYPES = ("user", "system", "share_grantee", "provider")
 
 
 class AuditEvent(Base):

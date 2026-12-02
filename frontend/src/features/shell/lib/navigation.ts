@@ -24,6 +24,7 @@ type NavigationItem = {
     | "/app/email"
     | "/app/perfil"
     | "/app/proveedores"
+    | "/app/consola-proveedor"
     | "/app/notificaciones"
     | "/app/incidentes"
     | "/app/scans"
@@ -71,6 +72,13 @@ export const NAV_ITEMS: readonly NavigationItem[] = [
     allowed: READ_ROLES,
     icon: Building2,
     keywords: ["terceros", "cadena", "proveedores", "suministro"],
+  },
+  {
+    label: "Consola IT",
+    to: "/app/consola-proveedor",
+    allowed: READ_ROLES,
+    icon: ShieldAlert,
+    keywords: ["msp", "proveedor", "delegacion", "clientes", "consola"],
   },
   {
     label: "Notificaciones",

@@ -136,3 +136,20 @@ export type EmailPostureHistoryResponse = ApiSchemas["EmailPostureHistoryRespons
 // Transparency log (F05).
 export type SignedTreeHeadResponse = ApiSchemas["SignedTreeHeadResponse"];
 export type InclusionProofResponse = ApiSchemas["InclusionProofResponse"];
+
+// Consented sharing (F06 / F07).
+export type InvitationDirection = ApiSchemas["InvitationCreateRequest"]["direction"];
+export type InvitationCreateRequest = ApiSchemas["InvitationCreateRequest"];
+export type InvitationCreateResponse = ApiSchemas["InvitationCreateResponse"];
+export type InvitationAcceptRequest = ApiSchemas["InvitationAcceptRequest"];
+export type RelationshipResponse = ApiSchemas["RelationshipResponse"];
+export type RelationshipListResponse = ApiSchemas["RelationshipListResponse"];
+export type ShareScope = ApiSchemas["ShareGrantCreateRequest"]["scopes"][number];
+export type ShareGrantCreateRequest = ApiSchemas["ShareGrantCreateRequest"];
+export type ShareGrantResponse = ApiSchemas["ShareGrantResponse"];
+export type SharedProfileItemResponse = Omit<ApiSchemas["SharedProfileItemResponse"], "summary"> & {
+  summary: Record<string, unknown>;
+};
+export type SupplierProfileResponse = Omit<ApiSchemas["SupplierProfileResponse"], "items"> & {
+  items: SharedProfileItemResponse[];
+};

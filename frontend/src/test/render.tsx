@@ -17,6 +17,9 @@ export function renderShell(ui: ReactElement, queryKey: readonly unknown[], user
   const paths = [
     "/app",
     "/app/assets",
+    "/app/email",
+    "/app/perfil",
+    "/app/proveedores",
     "/app/scans",
     "/app/scans/$id",
     "/app/vulnerabilities",

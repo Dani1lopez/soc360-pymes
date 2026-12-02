@@ -62,9 +62,11 @@ class CrtShClient:
             self._last_request_at = time.monotonic()
 
     async def query_domain(self, domain: str) -> set[str]:
-        """Query crt.sh for certificates matching `%.<domain>` and return hostnames."""
+        """Query crt.sh for certificates matching `%<stem>%` and return hostnames."""
+        cleaned = domain.strip().lower().rstrip(".")
+        stem = cleaned.split(".")[0] or cleaned
         url = f"{self._base_url}/"
-        params = {"q": f"%.{domain.strip().lower()}", "output": "json"}
+        params = {"q": f"%{stem}%", "output": "json"}
         last_error: str = "crt.sh request failed"
 
         async with httpx.AsyncClient(

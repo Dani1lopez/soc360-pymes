@@ -22,13 +22,14 @@ describe("Sharing routes integration (F07)", () => {
     server.use(
       http.post("*/api/v1/auth/refresh", () => HttpResponse.json(tokenBody("viewer"))),
       http.get("*/api/v1/users/me", () => HttpResponse.json(makeUser({ role: "viewer" }))),
-      http.get("*/api/v1/sharing/relationships", () =>
-        HttpResponse.json(
+      http.get("*/api/v1/sharing/relationships", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("role")).toBe("supplier");
+        return HttpResponse.json(
           makeRelationshipList([
             makeRelationship({ customer_tenant_id: "cliente-visible-viewer" }),
           ]),
-        ),
-      ),
+        );
+      }),
     );
 
     renderApp("/app/perfil");
@@ -42,13 +43,14 @@ describe("Sharing routes integration (F07)", () => {
     server.use(
       http.post("*/api/v1/auth/refresh", () => HttpResponse.json(tokenBody("viewer"))),
       http.get("*/api/v1/users/me", () => HttpResponse.json(makeUser({ role: "viewer" }))),
-      http.get("*/api/v1/sharing/relationships", () =>
-        HttpResponse.json(
+      http.get("*/api/v1/sharing/relationships", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("role")).toBe("customer");
+        return HttpResponse.json(
           makeRelationshipList([
             makeRelationship({ supplier_tenant_id: "proveedor-visible-viewer" }),
           ]),
-        ),
-      ),
+        );
+      }),
     );
 
     renderApp("/app/proveedores");

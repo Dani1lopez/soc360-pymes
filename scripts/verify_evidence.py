@@ -53,15 +53,27 @@ def _format_observed_at(raw: str) -> str:
     return _parse_iso_utc(raw).isoformat().replace("+00:00", "Z")
 
 
-def verify_bundle(bundle: dict[str, Any]) -> tuple[bool, list[str], list[str]]:
-    """Verify hashes, chain continuity, Ed25519 signatures, and key revocation."""
+def verify_bundle(
+    bundle: dict[str, Any],
+    *,
+    trusted_keys: list[dict[str, Any]] | None = None,
+) -> tuple[bool, list[str], list[str]]:
+    """Verify hashes, chain continuity, Ed25519 signatures, and key revocation.
+
+    When ``trusted_keys`` is provided, only those pinned keys are trusted and
+    keys embedded inside the bundle are ignored.
+    """
     errors: list[str] = []
     warnings: list[str] = []
 
     records = bundle.get("records")
-    keys_list = bundle.get("keys")
+    keys_list = trusted_keys if trusted_keys is not None else bundle.get("keys")
     if not isinstance(records, list) or not isinstance(keys_list, list):
         return False, ["Bundle must contain 'records' and 'keys' lists"], warnings
+    if trusted_keys is None:
+        warnings.append(
+            "No pinned trusted keys provided; verifying against keys embedded in bundle"
+        )
 
     keys_by_id: dict[str, dict[str, Any]] = {
         k["key_id"]: k for k in keys_list if isinstance(k, dict) and "key_id" in k
@@ -117,7 +129,7 @@ def verify_bundle(bundle: dict[str, Any]) -> tuple[bool, list[str], list[str]]:
             errors.append(f"Missing public key {key_id!r} for seq={seq}")
             break
 
-        signed_at = _parse_iso_utc(rec.get("created_at") or rec["observed_at"])
+        signed_at = _parse_iso_utc(rec["observed_at"])
         if key.get("status") == "revoked":
             revoked_raw = key.get("revoked_at")
             if not revoked_raw:
@@ -234,6 +246,30 @@ def verify_consistency_proof(
     return sn == 0 and fr == first_root and sr == second_root
 
 
+def verify_sth_signature(
+    head: dict[str, Any],
+    keys_by_id: dict[str, dict[str, Any]],
+) -> tuple[bool, str | None]:
+    """Verify the Ed25519 signature of a Signed Tree Head against known keys."""
+    key_id = head.get("key_id")
+    key = keys_by_id.get(key_id) if isinstance(key_id, str) else None
+    if key is None:
+        return False, f"Untrusted or missing STH signing key {key_id!r}"
+    try:
+        tree_size = int(head["tree_size"])
+        root_hash = str(head["root_hash"])
+        signed_at = _format_observed_at(str(head["signed_at"]))
+        preimage = f"{tree_size}|{root_hash}|{signed_at}"
+        digest = hashlib.sha256(preimage.encode("utf-8")).hexdigest()
+        pub_raw = base64.b64decode(key["public_key"], validate=True)
+        pub = Ed25519PublicKey.from_public_bytes(pub_raw)
+        sig = base64.b64decode(str(head["signature"]), validate=True)
+        pub.verify(sig, digest.encode("ascii"))
+    except (InvalidSignature, ValueError, KeyError) as exc:
+        return False, f"Invalid STH Ed25519 signature: {exc}"
+    return True, None
+
+
 def _fetch_json(url: str) -> dict[str, Any]:
     with urllib.request.urlopen(url, timeout=10) as resp:  # noqa: S310
         return json.loads(resp.read().decode("utf-8"))
@@ -242,6 +278,12 @@ def _fetch_json(url: str) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify a SOC360 signed evidence bundle.")
     parser.add_argument("bundle", type=Path, help="Path to exported bundle.json")
+    parser.add_argument(
+        "--trusted-keys",
+        type=Path,
+        default=None,
+        help="Path to JSON file with pinned SOC360 public keys (overrides bundle keys).",
+    )
     parser.add_argument(
         "--transparency-url",
         default=None,
@@ -261,7 +303,22 @@ def main() -> int:
         print(f"ERROR: failed to read bundle: {exc}", file=sys.stderr)
         return 1
 
-    ok, errors, warnings = verify_bundle(bundle)
+    trusted_keys: list[dict[str, Any]] | None = None
+    if args.trusted_keys:
+        try:
+            loaded = json.loads(args.trusted_keys.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("keys"), list):
+                trusted_keys = loaded["keys"]
+            elif isinstance(loaded, list):
+                trusted_keys = loaded
+            else:
+                print("ERROR: --trusted-keys must be a JSON list or {'keys': [...]}", file=sys.stderr)
+                return 1
+        except Exception as exc:
+            print(f"ERROR: failed to read --trusted-keys: {exc}", file=sys.stderr)
+            return 1
+
+    ok, errors, warnings = verify_bundle(bundle, trusted_keys=trusted_keys)
     for w in warnings:
         print(f"WARNING: {w}", file=sys.stderr)
     if not ok:
@@ -273,6 +330,16 @@ def main() -> int:
         base = args.transparency_url.rstrip("/")
         try:
             head = _fetch_json(f"{base}/head")
+            sth_keys_list = trusted_keys if trusted_keys is not None else bundle.get("keys", [])
+            sth_keys_by_id = {
+                k["key_id"]: k
+                for k in sth_keys_list
+                if isinstance(k, dict) and "key_id" in k
+            }
+            sth_ok, sth_err = verify_sth_signature(head, sth_keys_by_id)
+            if not sth_ok:
+                print(f"ERROR: {sth_err}", file=sys.stderr)
+                return 1
             tree_size = int(head["tree_size"])
             root_hash = str(head["root_hash"])
 

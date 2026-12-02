@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.dependencies import DBWithTenantDep
 from app.dependencies.auth import require_any_role
+from app.modules.evidence.dispatch import enqueue_evidence_event
 from app.modules.assets.ownership import service
 from app.modules.assets.ownership.schemas import (
     OwnershipDeclarationListResponse,
@@ -157,6 +158,10 @@ async def verify_ownership(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"target rejected: {exc.reason}",
         ) from exc
+    await db.commit()
+    await enqueue_evidence_event(
+        "ownership.verified", declaration.tenant_id, {"declaration_id": str(declaration.id)}
+    )
     return OwnershipDeclarationResponse.model_validate(declaration)
 
 
@@ -200,6 +205,10 @@ async def approve_ownership(
         raise HTTPException(
             status_code=409, detail="ownership declaration cannot be approved"
         ) from exc
+    await db.commit()
+    await enqueue_evidence_event(
+        "ownership.verified", declaration.tenant_id, {"declaration_id": str(declaration.id)}
+    )
     return OwnershipDeclarationResponse.model_validate(declaration)
 
 

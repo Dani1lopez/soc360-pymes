@@ -8,7 +8,7 @@ from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import UTC, date, datetime
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session_with_tenant
@@ -208,28 +208,78 @@ async def handle_vulnerability_created(
     )
 
 
+async def run_kev_cascade_batch(
+    cve_ids: list[str] | None = None,
+    *,
+    session_factory: SessionFactory = get_session_with_tenant,
+) -> int:
+    """Process pending KEV CVEs (derived from DB when cve_ids is None) and mark notified_at."""
+    if cve_ids is None:
+        async with session_factory(None, True) as db:
+            rows = await db.execute(
+                select(KevEntry.cve_id).where(
+                    and_(
+                        KevEntry.is_active.is_(True),
+                        KevEntry.notified_at.is_(None),
+                    )
+                )
+            )
+            pending = list(rows.scalars().all())
+    else:
+        pending = list(dict.fromkeys(c.strip() for c in cve_ids if c and c.strip()))
+
+    total = 0
+    for cve_id in pending:
+        total += await handle_kev_entry_added(
+            KevEntryAddedEvent(
+                event_id=uuid.uuid4(),
+                tenant_id=None,
+                timestamp=datetime.now(UTC),
+                cve_id=cve_id,
+            ),
+            session_factory=session_factory,
+        )
+        async with session_factory(None, True) as db:
+            await db.execute(
+                update(KevEntry)
+                .where(KevEntry.cve_id == cve_id)
+                .values(notified_at=datetime.now(UTC))
+            )
+    return total
+
+
+async def enqueue_kev_cascade_batch(cve_ids: list[str] | None = None) -> bool:
+    """Queue ``notifications.process_kev_cascade_batch`` on maintenance queue; never raises."""
+    try:
+        task = celery_app.tasks["notifications.process_kev_cascade_batch"]
+        await asyncio.wait_for(
+            asyncio.to_thread(
+                task.apply_async,
+                args=[cve_ids],
+                queue=MAINTENANCE_QUEUE,
+                retry=True,
+                retry_policy={"max_retries": 2, "interval_start": 0, "interval_step": 0.5, "interval_max": 1},
+            ),
+            timeout=3.0,
+        )
+        return True
+    except Exception:
+        logger.warning("notifications_kev_cascade_enqueue_failed", exc_info=True)
+        return False
+
+
 @celery_app.task(
     name="notifications.process_kev_cascade_batch",
     queue=MAINTENANCE_QUEUE,
     soft_time_limit=MAINTENANCE_SOFT_LIMIT_SECONDS,
     time_limit=MAINTENANCE_HARD_LIMIT_SECONDS,
 )
-def process_kev_cascade_batch_task(cve_ids: list[str]) -> int:
+def process_kev_cascade_batch_task(cve_ids: list[str] | None = None) -> int:
     """Process a batch of newly added KEV CVEs in the maintenance queue."""
-
-    async def _run() -> int:
-        total = 0
-        for cve_id in cve_ids:
-            total += await handle_kev_entry_added(
-                KevEntryAddedEvent(
-                    event_id=uuid.uuid4(),
-                    tenant_id=None,
-                    timestamp=datetime.now(UTC),
-                    cve_id=cve_id,
-                )
-            )
-        return total
-
-    created = asyncio.run(_run())
-    logger.info("notifications_kev_batch_done", cves=len(cve_ids), created=created)
+    created = asyncio.run(run_kev_cascade_batch(cve_ids))
+    logger.info(
+        "notifications_kev_batch_done",
+        cves=len(cve_ids) if cve_ids is not None else "pending",
+        created=created,
+    )
     return created

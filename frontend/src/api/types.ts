@@ -5279,6 +5279,7 @@ export interface operations {
     list_sharing_relationships_api_v1_sharing_relationships_get: {
         parameters: {
             query?: {
+                role?: ("supplier" | "customer") | null;
                 limit?: number;
                 offset?: number;
             };

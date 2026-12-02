@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session_with_tenant
 from app.core.logging import get_logger
 from app.event_schemas import KevEntryAddedEvent, VulnerabilityCreatedEvent
-from app.modules.notifications.service import create_notification_idempotent
+from app.modules.notifications.service import upsert_daily_kev_notification
 from app.modules.sharing.models import ShareGrant, TenantRelationship
 from app.modules.tenants.models import Tenant
 from app.modules.threat_intel.models import KevEntry
@@ -105,15 +105,10 @@ async def _dispatch_kev_notifications(
     created = 0
     for supplier_id, supplier_name, customer_ids in targets:
         async with session_factory(supplier_id, False) as db:
-            nid = await create_notification_idempotent(
+            nid = await upsert_daily_kev_notification(
                 db,
                 tenant_id=supplier_id,
-                kind="kev_exposure",
-                title=f"Vulnerabilidad explotada activamente ({cve_id})",
-                body=(
-                    f"Se ha detectado 1 vulnerabilidad explotada activamente ({cve_id}) "
-                    "sin corregir en tus activos."
-                ),
+                cve_id=cve_id,
                 link="/app/vulnerabilities",
                 dedup_key=f"kev_exposure:self:{date_iso}",
             )
@@ -122,17 +117,13 @@ async def _dispatch_kev_notifications(
 
         for customer_id in customer_ids:
             async with session_factory(customer_id, False) as db:
-                nid = await create_notification_idempotent(
+                nid = await upsert_daily_kev_notification(
                     db,
                     tenant_id=customer_id,
-                    kind="kev_exposure",
-                    title=f"Aviso de exposición KEV en {supplier_name}",
-                    body=(
-                        f"{supplier_name}: 1 vulnerabilidad explotada activamente "
-                        f"({cve_id}) sin corregir."
-                    ),
+                    cve_id=cve_id,
                     link=f"/app/proveedores/{supplier_id}",
                     dedup_key=f"kev_exposure:{supplier_id}:{date_iso}",
+                    supplier_name=supplier_name,
                 )
                 if nid is not None:
                     created += 1

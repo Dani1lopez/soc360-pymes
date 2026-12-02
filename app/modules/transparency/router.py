@@ -28,9 +28,20 @@ async def _enforce_ip_rate_limit(request: Request, redis: RedisDep) -> None:
     ip = get_request_client_ip(request)
     ip_hash = hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
     key = f"ratelimit:transparency:{ip_hash}"
-    count = await redis.incr(key)
-    if count == 1:
-        await redis.expire(key, TRANSPARENCY_RATE_LIMIT_WINDOW_SECONDS)
+    pipe_fn = getattr(redis, "pipeline", None)
+    pipe = pipe_fn(transaction=True) if callable(pipe_fn) else None
+    if pipe is not None and hasattr(pipe, "__aenter__"):
+        async with pipe as tx:
+            tx.incr(key)
+            tx.expire(key, TRANSPARENCY_RATE_LIMIT_WINDOW_SECONDS, nx=True)
+            results = await tx.execute()
+        count = int(results[0])
+    else:
+        if pipe is not None and hasattr(pipe, "close"):
+            pipe.close()
+        count = await redis.incr(key)
+        if count == 1:
+            await redis.expire(key, TRANSPARENCY_RATE_LIMIT_WINDOW_SECONDS)
     if count > TRANSPARENCY_RATE_LIMIT_MAX:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,

@@ -308,3 +308,36 @@ async def test_guidance_never_uses_prohibited_invariant4_terms() -> None:
             for word in prohibited:
                 assert word not in text
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("target_record", "expected_spf_status", "expected_qualifier", "expected_overall"),
+    [
+        ("v=spf1 ip4:1.2.3.4 -all", "valid", "-all", "protected"),
+        ("v=spf1 ip4:1.2.3.4 ~all", "softfail_all", "~all", "partial"),
+        ("v=spf1 ip4:1.2.3.4 ?all", "weak_all", "?all", "spoofable"),
+        ("v=spf1 ip4:1.2.3.4 +all", "weak_all", "+all", "spoofable"),
+        ("v=spf1 ip4:1.2.3.4", "weak_all", None, "spoofable"),
+    ],
+)
+async def test_spf_redirect_evaluates_target_all_qualifier(
+    target_record: str,
+    expected_spf_status: str,
+    expected_qualifier: str | None,
+    expected_overall: str,
+) -> None:
+    """SPF redirect= evaluates the target's all qualifier instead of assuming -all (#65)."""
+    resolver = FakeResolver(
+        txt={
+            "example.com": ["v=spf1 redirect=_spf.example.net"],
+            "_spf.example.net": [target_record],
+            "_dmarc.example.com": ["v=DMARC1; p=reject"],
+            "google._domainkey.example.com": ["v=DKIM1; k=rsa; p=MIIBIjAN"],
+        },
+        mx={"example.com": ["mail.example.com"]},
+    )
+    report = await check_domain_email_posture("example.com", resolver=resolver)
+    assert report.spf.status == expected_spf_status
+    assert report.spf.all_qualifier == expected_qualifier
+    assert report.overall == expected_overall
+

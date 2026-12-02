@@ -459,6 +459,7 @@
         "type": "object"
       },
       "ControlDeclareRequest": {
+        "additionalProperties": false,
         "properties": {
           "statement": {
             "maxLength": 1000,
@@ -3308,6 +3309,7 @@
         "type": "object"
       },
       "QuestionnaireItemApproveRequest": {
+        "additionalProperties": false,
         "properties": {
           "action": {
             "enum": [

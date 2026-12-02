@@ -155,6 +155,7 @@ async def process_questionnaire(
                 select(EvidenceRecord)
                 .where(EvidenceRecord.tenant_id == tenant_id)
                 .order_by(EvidenceRecord.observed_at.desc())
+                .limit(500)
             )
         )
         .scalars()
@@ -178,29 +179,47 @@ async def process_questionnaire(
 
     processed = 0
     llm_used = 0
-    for item in items:
-        proposal = await propose_answer_for_question(
-            question_text=item.question_text,
-            controls=controls,
-            evidences=evidences,
-            tenant_id=tenant_id,
-            provider=active_provider,
-            redis=redis,
-            daily_limit=daily_limit,
-        )
-        item.control_ids = proposal.control_ids
-        item.answer_draft = proposal.answer_draft
-        item.evidence_ids = proposal.evidence_ids
-        item.confidence = proposal.confidence
-        item.warnings = proposal.warnings
-        processed += 1
-        if proposal.used_llm:
-            llm_used += 1
-        questionnaire.processed_questions = processed
-        questionnaire.llm_calls_used = llm_used
+    batch_size = 10
+    try:
+        for item in items:
+            proposal = await propose_answer_for_question(
+                question_text=item.question_text,
+                controls=controls,
+                evidences=evidences,
+                tenant_id=tenant_id,
+                provider=active_provider,
+                redis=redis,
+                daily_limit=daily_limit,
+            )
+            item.control_ids = proposal.control_ids
+            item.answer_draft = proposal.answer_draft
+            item.evidence_ids = proposal.evidence_ids
+            item.confidence = proposal.confidence
+            item.warnings = proposal.warnings
+            processed += 1
+            if proposal.used_llm:
+                llm_used += 1
+            questionnaire.processed_questions = processed
+            questionnaire.llm_calls_used = llm_used
+            if processed % batch_size == 0:
+                await db.commit()
 
-    questionnaire.status = "ready"
-    await db.commit()
+        questionnaire.status = "ready"
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        failed_q = (
+            await db.execute(
+                select(Questionnaire).where(
+                    Questionnaire.id == questionnaire_id,
+                    Questionnaire.tenant_id == tenant_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if failed_q is not None:
+            failed_q.status = "failed"
+            await db.commit()
+        raise
     await db.refresh(questionnaire)
     return questionnaire
 
@@ -350,7 +369,8 @@ async def export_questionnaire_xlsx(
 
     wb = Workbook()
     ws = wb.active
-    assert ws is not None
+    if ws is None:
+        raise RuntimeError("Workbook active worksheet missing")
     ws.title = "Respuestas"
     ws.append(
         [

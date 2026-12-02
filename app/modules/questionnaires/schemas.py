@@ -55,6 +55,8 @@ class QuestionnaireDetailOut(BaseModel):
 
 
 class QuestionnaireItemApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     action: Literal["approve", "edit"]
     approved_answer: str | None = Field(default=None, max_length=4000)
 

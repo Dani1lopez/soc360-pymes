@@ -191,3 +191,24 @@ class TestControlsAndQuestionnairesFlow:
         ).scalars().all()
         assert "questionnaire.item_approved" in audits
         assert "questionnaire.exported" in audits
+
+        # Verify self_declaration evidence was appended to the F05 transparency log
+        from app.modules.transparency.models import TransparencyLeaf
+
+        await set_tenant_context(db_session, None, is_superadmin=True)
+        leaf = (
+            await db_session.execute(
+                select(TransparencyLeaf).where(
+                    TransparencyLeaf.evidence_id == UUID(active_ev_id)
+                )
+            )
+        ).scalar_one_or_none()
+        assert leaf is not None
+
+        # Whitespace-only declaration statement is rejected (422)
+        bad_decl = await client.post(
+            "/api/v1/controls/ctrl-mfa-access/declare",
+            headers=admin_a_headers,
+            json={"statement": "          ", "valid_days": 365},
+        )
+        assert bad_decl.status_code == 422

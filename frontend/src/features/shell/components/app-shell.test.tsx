@@ -9,10 +9,10 @@ beforeEach(() => vi.spyOn(window, "scrollTo").mockImplementation(() => {}));
 afterEach(() => vi.restoreAllMocks());
 
 test.each([
-  ["viewer", "Lector", 9],
-  ["analyst", "Analista", 9],
-  ["admin", "Administrador", 10],
-  ["superadmin", "Superadministrador", 10],
+  ["viewer", "Lector", 11],
+  ["analyst", "Analista", 11],
+  ["admin", "Administrador", 12],
+  ["superadmin", "Superadministrador", 12],
 ] as const)("renders %s navigation and identity", async (role, label, count) => {
   renderShell(<AppShell />, currentUserQueryKey, makeUser({ role }));
   const nav = await screen.findByRole("navigation", { name: "Navegación principal" });

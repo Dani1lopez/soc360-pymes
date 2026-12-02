@@ -9,6 +9,8 @@ export const handlers = [
   // Estado de propiedad (H2): sin declaración salvo que el test diga otra cosa.
   // Sin este handler, cada fila de activos haría una petición sin respuesta.
   http.get("*/api/v1/assets/:assetId/ownership", () => HttpResponse.json({ items: [], total: 0 })),
+  // Campana de notificaciones (F08) presente en el AppShell.
+  http.get("*/api/v1/notifications/unread-count", () => HttpResponse.json({ unread_count: 0 })),
 ];
 
 export const server = setupServer(...handlers);

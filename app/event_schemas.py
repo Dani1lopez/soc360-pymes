@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
@@ -421,3 +421,18 @@ class ReportDeletedEvent(BaseEvent):
 
     event_type: Literal["report.deleted"] = "report.deleted"
     report_id: uuid.UUID
+
+
+class KevEntryAddedEvent(TenantlessEvent):
+    """kev.entry_added event emitted when a new CVE enters the CISA KEV catalog."""
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        str_strip_whitespace=True,
+    )
+
+    event_type: Literal["kev.entry_added"] = "kev.entry_added"
+    cve_id: Annotated[str, Field(min_length=4, max_length=50)]
+    vendor: str | None = None
+    product: str | None = None
+    date_added: date | None = None

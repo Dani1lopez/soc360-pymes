@@ -7,6 +7,8 @@ Create Date: 2026-12-14 12:00:00.000000
 
 from __future__ import annotations
 
+import json
+
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
@@ -46,18 +48,48 @@ def upgrade() -> None:
         ),
     )
     op.execute("GRANT SELECT ON controls TO soc360_app")
-
-    controls_table = sa.table(
-        "controls",
-        sa.column("id", sa.String),
-        sa.column("title_es", sa.String),
-        sa.column("description_es", sa.Text),
-        sa.column("mappings", postgresql.JSONB),
-        sa.column("evidence_kinds", postgresql.ARRAY(sa.Text)),
-        sa.column("declarable", sa.Boolean),
-        sa.column("keywords", postgresql.ARRAY(sa.Text)),
+    op.execute("ALTER TABLE controls ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE controls FORCE ROW LEVEL SECURITY")
+    op.execute(
+        "CREATE POLICY rls_controls_select ON controls FOR SELECT USING (true)"
     )
-    op.bulk_insert(controls_table, [dict(c) for c in CATALOG_CONTROLS])
+
+    if op.get_context().as_sql:
+        for control in CATALOG_CONTROLS:
+            cid = str(control["id"]).replace("'", "''")
+            title_es = str(control["title_es"]).replace("'", "''")
+            desc_es = str(control["description_es"]).replace("'", "''")
+            mappings_json = json.dumps(control["mappings"], ensure_ascii=False).replace(
+                "'", "''"
+            )
+            ev_kinds = ",".join(
+                "'" + str(k).replace("'", "''") + "'"
+                for k in control["evidence_kinds"]
+            )
+            ev_sql = f"ARRAY[{ev_kinds}]::text[]" if ev_kinds else "'{}'::text[]"
+            decl_sql = "true" if control["declarable"] else "false"
+            kw = ",".join(
+                "'" + str(k).replace("'", "''") + "'" for k in control["keywords"]
+            )
+            kw_sql = f"ARRAY[{kw}]::text[]" if kw else "'{}'::text[]"
+            op.execute(
+                "INSERT INTO controls "
+                "(id, title_es, description_es, mappings, evidence_kinds, declarable, keywords) "
+                f"VALUES ('{cid}', '{title_es}', '{desc_es}', "
+                f"'{mappings_json}'::jsonb, {ev_sql}, {decl_sql}, {kw_sql})"
+            )
+    else:
+        controls_table = sa.table(
+            "controls",
+            sa.column("id", sa.String),
+            sa.column("title_es", sa.String),
+            sa.column("description_es", sa.Text),
+            sa.column("mappings", postgresql.JSONB),
+            sa.column("evidence_kinds", postgresql.ARRAY(sa.Text)),
+            sa.column("declarable", sa.Boolean),
+            sa.column("keywords", postgresql.ARRAY(sa.Text)),
+        )
+        op.bulk_insert(controls_table, [dict(c) for c in CATALOG_CONTROLS])
 
     op.create_table(
         "control_declarations",

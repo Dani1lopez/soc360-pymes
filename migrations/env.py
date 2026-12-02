@@ -35,6 +35,11 @@ from app.modules.threat_intel.models import (  # noqa: F401
     KevEntry,
     ThreatIntelSync,
 )
+from app.modules.transparency.models import (  # noqa: F401
+    TransparencyLeaf,
+    TransparencyLogState,
+    TransparencyTreeHead,
+)
 from app.modules.users.models import User  # noqa: F401
 from app.modules.vulnerabilities.enrichment_models import (
     VulnerabilityEnrichment,  # noqa: F401

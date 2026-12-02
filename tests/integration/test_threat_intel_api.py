@@ -205,3 +205,83 @@ async def test_stale_epss_not_hidden_by_recent_kev_sync(
     assert dash_resp.status_code == 200
     reported_dash = datetime.fromisoformat(dash_resp.json()["threat_intel_updated_at"])
     assert abs((reported_dash - ten_days_ago).total_seconds()) < 2
+
+
+async def test_post_and_patch_vulnerability_return_kev_and_epss(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seed_data,
+    admin_a_token: str,
+) -> None:
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    db_session.add(
+        KevEntry(
+            cve_id="CVE-2024-55555",
+            vendor="Acme",
+            product="Widget",
+            date_added=date(2024, 5, 1),
+            due_date=date(2024, 5, 22),
+            known_ransomware=True,
+            is_active=True,
+        )
+    )
+    db_session.add(
+        EpssScore(
+            cve_id="CVE-2024-55555",
+            score=0.91234,
+            percentile=0.99123,
+            score_date=date(2026, 12, 1),
+        )
+    )
+    await db_session.flush()
+
+    await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
+    asset = Asset(
+        tenant_id=UUID(TENANT_A_ID),
+        asset_type="domain",
+        value="post-patch-kev.example.com",
+        status="active",
+    )
+    db_session.add(asset)
+    await db_session.flush()
+    scan = Scan(
+        tenant_id=UUID(TENANT_A_ID),
+        asset_id=asset.id,
+        name="Post Patch KEV Scan",
+        scan_type="vulnerability",
+        status="completed",
+        config={},
+    )
+    db_session.add(scan)
+    await db_session.flush()
+
+    headers = {"Authorization": f"Bearer {admin_a_token}"}
+    post_resp = await client.post(
+        "/api/v1/vulnerabilities/",
+        headers=headers,
+        json={
+            "tenant_id": TENANT_A_ID,
+            "scan_id": str(scan.id),
+            "title": "KEV Widget RCE",
+            "severity": "critical",
+            "cve_id": "CVE-2024-55555",
+        },
+    )
+    assert post_resp.status_code == 201, post_resp.text
+    created = post_resp.json()
+    assert created["in_kev"] is True
+    assert created["kev_due_date"] == "2024-05-22"
+    assert created["epss_score"] == pytest.approx(0.91234)
+    assert created["epss_percentile"] == pytest.approx(0.99123)
+
+    patch_resp = await client.patch(
+        f"/api/v1/vulnerabilities/{created['id']}",
+        headers=headers,
+        json={"status": "fixed"},
+    )
+    assert patch_resp.status_code == 200, patch_resp.text
+    updated = patch_resp.json()
+    assert updated["in_kev"] is True
+    assert updated["kev_due_date"] == "2024-05-22"
+    assert updated["epss_score"] == pytest.approx(0.91234)
+    assert updated["epss_percentile"] == pytest.approx(0.99123)

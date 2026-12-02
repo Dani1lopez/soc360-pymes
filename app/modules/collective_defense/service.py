@@ -86,6 +86,8 @@ async def verify_domain_owned_by_tenant(
                     Asset.tenant_id == tenant_id,
                     func.lower(Asset.value) == norm.lower(),
                     AssetOwnershipDeclaration.status == "verified",
+                    # Decision D4: editing the asset invalidates the old declaration.
+                    AssetOwnershipDeclaration.declared_value == Asset.value,
                 )
             )
             .limit(1)
@@ -642,6 +644,7 @@ async def check_invoice(
                             and_(
                                 Asset.tenant_id == supplier_tenant_id,
                                 AssetOwnershipDeclaration.status == "verified",
+                                AssetOwnershipDeclaration.declared_value == Asset.value,
                             )
                         )
                     )

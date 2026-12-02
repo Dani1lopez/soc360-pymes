@@ -95,7 +95,13 @@ async def test_network_demo_dataset_complete_and_idempotent(db_session: AsyncSes
     ).scalar_one_or_none()
     assert lookalike is not None
 
-    # Active remediation agreement exists
+    # Active remediation agreement exists with valid AgreementRuleSchema rules
+    from app.modules.collective_defense.models import FraudIndicator, VerifiedIBAN
+    from app.modules.evidence.models import SigningKey
+    from app.modules.remediation.schemas import AgreementRuleSchema
+    from app.modules.sharing.models import SharedProfileItem
+    from scripts.verify_evidence import verify_bundle
+
     agreement = (
         await db_session.execute(
             select(RemediationAgreement).where(
@@ -105,3 +111,81 @@ async def test_network_demo_dataset_complete_and_idempotent(db_session: AsyncSes
         )
     ).scalar_one_or_none()
     assert agreement is not None
+    parsed_rules = [AgreementRuleSchema.model_validate(r) for r in agreement.rules]
+    assert len(parsed_rules) >= 2
+
+    # Verified IBAN + fraud indicator (invoice IBAN mismatch scenario)
+    iban = (
+        await db_session.execute(
+            select(VerifiedIBAN).where(VerifiedIBAN.tenant_id == DEMO_SUPPLIER_TENANT_ID)
+        )
+    ).scalar_one_or_none()
+    assert iban is not None
+    indicator = (
+        await db_session.execute(
+            select(FraudIndicator).where(
+                FraudIndicator.reported_by_tenant_id == DEMO_CLIENT_TENANT_ID,
+                FraudIndicator.target_tenant_id == DEMO_SUPPLIER_TENANT_ID,
+                FraudIndicator.kind == "iban_hmac",
+            )
+        )
+    ).scalar_one_or_none()
+    assert indicator is not None
+
+    # SharedProfileItem rows exist for supplier trust profile & remediation metrics
+    shared_scopes = set(
+        (
+            await db_session.execute(
+                select(SharedProfileItem.scope).where(
+                    SharedProfileItem.supplier_tenant_id == DEMO_SUPPLIER_TENANT_ID
+                )
+            )
+        ).scalars().all()
+    )
+    assert {"email_posture", "remediation_metrics"}.issubset(shared_scopes)
+
+    # Chained evidences verify offline with scripts/verify_evidence.py + pinned key
+    ev_rows = (
+        await db_session.execute(
+            select(EvidenceRecord)
+            .where(EvidenceRecord.tenant_id == DEMO_SUPPLIER_TENANT_ID)
+            .order_by(EvidenceRecord.observed_at.asc())
+        )
+    ).scalars().all()
+    assert len(ev_rows) >= 2
+    demo_key = (
+        await db_session.execute(select(SigningKey).where(SigningKey.key_id == "demo-only-key"))
+    ).scalar_one()
+    bundle = {
+        "records": [
+            {
+                "id": str(ev.id),
+                "tenant_id": str(ev.tenant_id),
+                "seq": ev.seq,
+                "kind": ev.kind,
+                "subject": ev.subject,
+                "observed_at": ev.observed_at.isoformat(),
+                "valid_until": ev.valid_until.isoformat() if ev.valid_until else None,
+                "payload": ev.payload,
+                "payload_hash": ev.payload_hash,
+                "prev_hash": ev.prev_hash,
+                "record_hash": ev.record_hash,
+                "signature": ev.signature,
+                "key_id": ev.key_id,
+            }
+            for ev in ev_rows
+        ],
+        "keys": [],
+    }
+    ok, errors, _warnings = verify_bundle(
+        bundle,
+        trusted_keys=[
+            {
+                "key_id": demo_key.key_id,
+                "public_key": demo_key.public_key,
+                "status": demo_key.status,
+                "revoked_at": None,
+            }
+        ],
+    )
+    assert ok, f"Demo evidence verification failed: {errors}"

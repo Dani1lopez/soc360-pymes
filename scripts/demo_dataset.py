@@ -20,6 +20,7 @@ Rules the data keeps, because the product enforces them on real use:
 from __future__ import annotations
 
 import base64
+import hashlib
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -37,14 +38,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.assets.models import Asset
 from app.modules.assets.ownership.models import AssetOwnershipDeclaration
-from app.modules.collective_defense.models import LookalikeFinding
+from app.modules.collective_defense.models import (
+    FraudIndicator,
+    LookalikeFinding,
+    VerifiedIBAN,
+)
 from app.modules.delegations.models import ProviderDelegation
 from app.modules.evidence.keys import SigningKeyProvider
 from app.modules.evidence.models import EvidenceRecord
 from app.modules.evidence.service import EvidenceService
 from app.modules.remediation.models import RemediationAgreement
 from app.modules.scans.models import Scan
-from app.modules.sharing.models import ShareGrant, TenantRelationship
+from app.modules.sharing.models import (
+    SharedProfileItem,
+    ShareGrant,
+    TenantRelationship,
+)
 from app.modules.tenants.models import Tenant
 from app.modules.vulnerabilities.models import Vulnerability
 
@@ -538,7 +547,10 @@ class NetworkDemoDataset:
     grants: list[dict[str, Any]]
     delegations: list[dict[str, Any]]
     lookalikes: list[dict[str, Any]]
+    verified_ibans: list[dict[str, Any]]
+    fraud_indicators: list[dict[str, Any]]
     agreements: list[dict[str, Any]]
+    shared_profile_items: list[dict[str, Any]]
     client_tenant_id: uuid.UUID
     observed_at: datetime
 
@@ -551,6 +563,9 @@ def build_network_demo_dataset(
     """Build deterministic multi-tenant network demo rows (client, supplier, IT provider)."""
     ref = now or datetime.now(UTC)
     rel_id = demo_id("relationship", "gestoria-supermercado")
+    ag_id = demo_id("agreement", "gestoria-sla")
+    legit_iban_hmac = hashlib.sha256(b"demo-legit-iban:ES9121000418450200051332").hexdigest()
+    fraud_iban_hmac = hashlib.sha256(b"demo-fraud-iban:ES7921000813610123456789").hexdigest()
     return NetworkDemoDataset(
         client_tenant_id=client_tenant_id,
         observed_at=ref - timedelta(days=2),
@@ -625,22 +640,88 @@ def build_network_demo_dataset(
                 "status": "new",
             }
         ],
+        verified_ibans=[
+            {
+                "id": demo_id("verified-iban", "gestoria-principal"),
+                "tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "iban_hmac": legit_iban_hmac,
+                "key_version": 1,
+                "last4": "1332",
+                "country_code": "ES",
+                "label": "Cuenta principal facturación (demo)",
+            }
+        ],
+        fraud_indicators=[
+            {
+                "id": demo_id("fraud-indicator", "gestoria-invoice-iban-mismatch"),
+                "kind": "iban_hmac",
+                "value": fraud_iban_hmac,
+                "reported_by_tenant_id": client_tenant_id,
+                "target_tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "reason": "Factura recibida con IBAN distinto al verificado de Gestoría Norte (demo)",
+                "weight": 0.6,
+                "status": "suspected",
+                "expires_at": ref + timedelta(days=90),
+            }
+        ],
         agreements=[
             {
-                "id": demo_id("agreement", "gestoria-sla"),
+                "id": ag_id,
                 "relationship_id": rel_id,
                 "supplier_tenant_id": DEMO_SUPPLIER_TENANT_ID,
                 "customer_tenant_id": client_tenant_id,
                 "proposed_by_tenant_id": client_tenant_id,
                 "accepted_by_tenant_id": DEMO_SUPPLIER_TENANT_ID,
                 "rules": [
-                    {"severity": "critical", "sla_hours": 168},
-                    {"severity": "high", "sla_hours": 720},
+                    {"match": "kev", "days": 14},
+                    {"match": "severity:critical", "days": 7},
+                    {"match": "severity:high", "days": 30},
                 ],
                 "effective_from": ref - timedelta(days=10),
                 "status": "active",
                 "accepted_at": ref - timedelta(days=10),
             }
+        ],
+        shared_profile_items=[
+            {
+                "id": demo_id("shared-profile", "gestoria-email-posture"),
+                "supplier_tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "scope": "email_posture",
+                "summary": {
+                    "domain": "gestoria-norte.example",
+                    "overall": "protected",
+                    "spf": "pass",
+                    "dkim": "pass",
+                    "dmarc": "reject",
+                },
+                "observed_at": ref - timedelta(days=2),
+                "valid_until": ref + timedelta(days=88),
+            },
+            {
+                "id": demo_id("shared-profile", "gestoria-remediation-metrics"),
+                "supplier_tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "scope": "remediation_metrics",
+                "summary": {
+                    "relationships": {
+                        str(rel_id): {
+                            "agreement_id": str(ag_id),
+                            "has_sufficient_data": True,
+                            "status_label": "ok",
+                            "fixed_in_sla": 3,
+                            "fixed_out_of_sla": 0,
+                            "open_in_sla": 1,
+                            "open_overdue": 0,
+                            "excluded_count": 0,
+                            "overall_mttr_days": 4.5,
+                            "mttr_by_category": {"critical": 3.0, "high": 6.0},
+                            "excluded_items": [],
+                            "computed_at": (ref - timedelta(hours=6)).isoformat(),
+                        }
+                    }
+                },
+                "observed_at": ref - timedelta(hours=6),
+                "valid_until": None,
+            },
         ],
     )
 
@@ -656,7 +737,10 @@ async def insert_network_demo_dataset(
         (ShareGrant, dataset.grants),
         (ProviderDelegation, dataset.delegations),
         (LookalikeFinding, dataset.lookalikes),
+        (VerifiedIBAN, dataset.verified_ibans),
+        (FraudIndicator, dataset.fraud_indicators),
         (RemediationAgreement, dataset.agreements),
+        (SharedProfileItem, dataset.shared_profile_items),
     ):
         for row in rows:
             res = await session.execute(
@@ -668,8 +752,12 @@ async def insert_network_demo_dataset(
             if res.scalar_one_or_none() is not None:
                 created += 1
 
-    # Demo-only ephemeral signing key (never reused in production).
-    priv = Ed25519PrivateKey.generate()
+    # Deterministic demo-only signing key (never reused in production; always
+    # matches the public key registered under key_id='demo-only-key').
+    demo_seed = hashlib.sha256(
+        b"soc360-demo-only-ed25519-key-never-use-in-production"
+    ).digest()
+    priv = Ed25519PrivateKey.from_private_bytes(demo_seed)
     priv_b64 = base64.b64encode(
         priv.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
     ).decode("ascii")
@@ -677,33 +765,34 @@ async def insert_network_demo_dataset(
         SigningKeyProvider.from_base64(key_id="demo-only-key", private_key_b64=priv_b64)
     )
     await ev_svc.ensure_key_registered(session)
-    for idx, (kind, subject) in enumerate(
-        (
-            ("ownership_verified", "acme.example"),
-            ("email_posture_checked", "acme.example"),
-        ),
-        start=1,
+    for target_tenant, prefix, domain in (
+        (dataset.client_tenant_id, "demo-network-ev", "acme.example"),
+        (DEMO_SUPPLIER_TENANT_ID, "demo-supplier-ev", "gestoria-norte.example"),
     ):
-        idem_key = f"demo-network-ev-{idx}"
-        already = (
-            await session.execute(
-                select(EvidenceRecord.id).where(
-                    EvidenceRecord.tenant_id == dataset.client_tenant_id,
-                    EvidenceRecord.idempotency_key == idem_key,
+        for idx, kind in enumerate(
+            ("ownership_verified", "email_posture_checked"),
+            start=1,
+        ):
+            idem_key = f"{prefix}-{idx}"
+            already = (
+                await session.execute(
+                    select(EvidenceRecord.id).where(
+                        EvidenceRecord.tenant_id == target_tenant,
+                        EvidenceRecord.idempotency_key == idem_key,
+                    )
                 )
+            ).scalar_one_or_none()
+            if already is not None:
+                continue
+            await ev_svc.record_evidence(
+                session,
+                tenant_id=target_tenant,
+                kind=kind,
+                subject=domain,
+                observed_at=dataset.observed_at + timedelta(hours=idx),
+                valid_until=dataset.observed_at + timedelta(days=90),
+                payload={"demo_only": True, "subject": domain},
+                idempotency_key=idem_key,
             )
-        ).scalar_one_or_none()
-        if already is not None:
-            continue
-        await ev_svc.record_evidence(
-            session,
-            tenant_id=dataset.client_tenant_id,
-            kind=kind,
-            subject=subject,
-            observed_at=dataset.observed_at + timedelta(hours=idx),
-            valid_until=dataset.observed_at + timedelta(days=90),
-            payload={"demo_only": True, "subject": subject},
-            idempotency_key=idem_key,
-        )
-        created += 1
+            created += 1
     return created

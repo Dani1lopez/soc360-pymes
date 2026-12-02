@@ -1,6 +1,7 @@
 import {
   FileText,
   LayoutDashboard,
+  Mail,
   Radar,
   Server,
   Settings,
@@ -16,6 +17,7 @@ type NavigationItem = {
   to:
     | "/app"
     | "/app/assets"
+    | "/app/email"
     | "/app/scans"
     | "/app/vulnerabilities"
     | "/app/reports"
@@ -40,6 +42,13 @@ export const NAV_ITEMS: readonly NavigationItem[] = [
     allowed: READ_ROLES,
     icon: Server,
     keywords: ["inventario", "dominios", "ip"],
+  },
+  {
+    label: "Correo",
+    to: "/app/email",
+    allowed: READ_ROLES,
+    icon: Mail,
+    keywords: ["spf", "dkim", "dmarc", "suplantacion"],
   },
   {
     label: "Escaneos",

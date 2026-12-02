@@ -121,3 +121,14 @@ export type TenantResponse = ApiSchemas["TenantResponse"];
 export type TenantSettings = ApiSchemas["TenantSettings"];
 export type TenantUpdateInput = ApiSchemas["TenantUpdate"];
 export type ChangePasswordInput = ApiSchemas["ChangePasswordRequest"];
+
+// Email posture (F03).
+export type EmailOverallPosture = ApiSchemas["EmailPostureCheckResponse"]["overall"];
+export type EmailPostureResults = ApiSchemas["EmailPostureResultsSchema"];
+export type EmailPostureGuidanceItem = ApiSchemas["EmailPostureGuidanceItem"];
+export type EmailPostureCheckRequest = ApiSchemas["EmailPostureCheckRequest"];
+export type EmailPostureCheckResponse = ApiSchemas["EmailPostureCheckResponse"];
+export type EmailPostureDomainSummary = ApiSchemas["EmailPostureDomainSummary"];
+export type EmailPostureDomainList = ApiSchemas["EmailPostureDomainListResponse"];
+export type EmailPostureHistoryItem = ApiSchemas["EmailPostureHistoryItem"];
+export type EmailPostureHistoryResponse = ApiSchemas["EmailPostureHistoryResponse"];

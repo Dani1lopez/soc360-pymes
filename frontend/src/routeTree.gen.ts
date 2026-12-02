@@ -19,6 +19,7 @@ import { Route as AppAuthenticatedForbiddenRouteImport } from './routes/app/_aut
 import { Route as AppAuthenticatedAdminUsersRouteImport } from './routes/app/_authenticated/_admin/users'
 import { Route as AppAuthenticatedReaderIndexRouteImport } from './routes/app/_authenticated/_reader/index'
 import { Route as AppAuthenticatedReaderAssetsRouteImport } from './routes/app/_authenticated/_reader/assets'
+import { Route as AppAuthenticatedReaderEmailRouteImport } from './routes/app/_authenticated/_reader/email'
 import { Route as AppAuthenticatedReaderReportsRouteImport } from './routes/app/_authenticated/_reader/reports'
 import { Route as AppAuthenticatedReaderScansRouteImport } from './routes/app/_authenticated/_reader/scans'
 import { Route as AppAuthenticatedReaderSettingsRouteImport } from './routes/app/_authenticated/_reader/settings'
@@ -80,6 +81,12 @@ const AppAuthenticatedReaderAssetsRoute =
     path: '/assets',
     getParentRoute: () => AppAuthenticatedReaderRoute,
   } as any)
+const AppAuthenticatedReaderEmailRoute =
+  AppAuthenticatedReaderEmailRouteImport.update({
+    id: '/email',
+    path: '/email',
+    getParentRoute: () => AppAuthenticatedReaderRoute,
+  } as any)
 const AppAuthenticatedReaderReportsRoute =
   AppAuthenticatedReaderReportsRouteImport.update({
     id: '/reports',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
+  '/app/email': typeof AppAuthenticatedReaderEmailRoute
   '/app/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
   '/app/settings': typeof AppAuthenticatedReaderSettingsRoute
@@ -155,6 +163,7 @@ export interface FileRoutesByTo {
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
+  '/app/email': typeof AppAuthenticatedReaderEmailRoute
   '/app/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/settings': typeof AppAuthenticatedReaderSettingsRoute
   '/app/scans/$id': typeof AppAuthenticatedReaderScansIdRoute
@@ -173,6 +182,7 @@ export interface FileRoutesById {
   '/app/_authenticated/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/_authenticated/_admin/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/_authenticated/_reader/assets': typeof AppAuthenticatedReaderAssetsRoute
+  '/app/_authenticated/_reader/email': typeof AppAuthenticatedReaderEmailRoute
   '/app/_authenticated/_reader/reports': typeof AppAuthenticatedReaderReportsRoute
   '/app/_authenticated/_reader/scans': typeof AppAuthenticatedReaderScansRouteWithChildren
   '/app/_authenticated/_reader/settings': typeof AppAuthenticatedReaderSettingsRoute
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/app/forbidden'
     | '/app/users'
     | '/app/assets'
+    | '/app/email'
     | '/app/reports'
     | '/app/scans'
     | '/app/settings'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/app/forbidden'
     | '/app/users'
     | '/app/assets'
+    | '/app/email'
     | '/app/reports'
     | '/app/settings'
     | '/app/scans/$id'
@@ -228,6 +240,7 @@ export interface FileRouteTypes {
     | '/app/_authenticated/forbidden'
     | '/app/_authenticated/_admin/users'
     | '/app/_authenticated/_reader/assets'
+    | '/app/_authenticated/_reader/email'
     | '/app/_authenticated/_reader/reports'
     | '/app/_authenticated/_reader/scans'
     | '/app/_authenticated/_reader/settings'
@@ -316,6 +329,13 @@ declare module '@tanstack/react-router' {
       path: '/assets'
       fullPath: '/app/assets'
       preLoaderRoute: typeof AppAuthenticatedReaderAssetsRouteImport
+      parentRoute: typeof AppAuthenticatedReaderRoute
+    }
+    '/app/_authenticated/_reader/email': {
+      id: '/app/_authenticated/_reader/email'
+      path: '/email'
+      fullPath: '/app/email'
+      preLoaderRoute: typeof AppAuthenticatedReaderEmailRouteImport
       parentRoute: typeof AppAuthenticatedReaderRoute
     }
     '/app/_authenticated/_reader/reports': {
@@ -427,6 +447,7 @@ const AppAuthenticatedReaderVulnerabilitiesRouteWithChildren =
 
 interface AppAuthenticatedReaderRouteChildren {
   AppAuthenticatedReaderAssetsRoute: typeof AppAuthenticatedReaderAssetsRoute
+  AppAuthenticatedReaderEmailRoute: typeof AppAuthenticatedReaderEmailRoute
   AppAuthenticatedReaderReportsRoute: typeof AppAuthenticatedReaderReportsRoute
   AppAuthenticatedReaderScansRoute: typeof AppAuthenticatedReaderScansRouteWithChildren
   AppAuthenticatedReaderSettingsRoute: typeof AppAuthenticatedReaderSettingsRoute
@@ -437,6 +458,7 @@ interface AppAuthenticatedReaderRouteChildren {
 const AppAuthenticatedReaderRouteChildren: AppAuthenticatedReaderRouteChildren =
   {
     AppAuthenticatedReaderAssetsRoute: AppAuthenticatedReaderAssetsRoute,
+    AppAuthenticatedReaderEmailRoute: AppAuthenticatedReaderEmailRoute,
     AppAuthenticatedReaderReportsRoute: AppAuthenticatedReaderReportsRoute,
     AppAuthenticatedReaderScansRoute:
       AppAuthenticatedReaderScansRouteWithChildren,

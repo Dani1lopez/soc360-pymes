@@ -124,6 +124,7 @@ async def verify_ownership(
     txt_lookup: TxtLookup | None = None,
     http_fetch: HttpFetch | None = None,
     resolver: Resolver | None = None,
+    actor: AuditActor | None = None,
 ) -> AssetOwnershipDeclaration:
     """Run the published challenge and record its answer (decision D3).
 
@@ -173,7 +174,8 @@ async def verify_ownership(
         action="asset.ownership_verified",
         target_type="asset",
         target_id=asset.id,
-        actor=AuditActor(actor_type="system", tenant_id=declaration.tenant_id),
+        actor=actor
+        or AuditActor(actor_type="system", tenant_id=declaration.tenant_id),
         metadata={"method": declaration.method, "declaration_id": str(declaration.id)},
         tenant_id=declaration.tenant_id,
     )
@@ -235,6 +237,7 @@ async def revoke_ownership(
     *,
     tenant_id: uuid.UUID | None,
     db: AsyncSession,
+    actor: AuditActor | None = None,
 ) -> AssetOwnershipDeclaration:
     """Revoke every declaration of one visible asset and return the newest.
 
@@ -260,7 +263,8 @@ async def revoke_ownership(
             action="asset.ownership_revoked",
             target_type="asset",
             target_id=asset_id,
-            actor=AuditActor(actor_type="system", tenant_id=declarations[0].tenant_id),
+            actor=actor
+            or AuditActor(actor_type="system", tenant_id=declarations[0].tenant_id),
             metadata={"declaration_id": str(declarations[0].id)},
             tenant_id=declarations[0].tenant_id,
         )

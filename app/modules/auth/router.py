@@ -98,6 +98,35 @@ def _clear_refresh_cookie(response: Response) -> None:
     )
 
 
+async def _record_login_failed_audit(
+    db: DBDep,
+    *,
+    email: str,
+    ip: str,
+    status_code: int,
+    reason: str | None = None,
+) -> None:
+    metadata: dict[str, object] = {
+        "email_hash": hash_audit_value(email, purpose="email"),
+        "status_code": status_code,
+    }
+    if reason is not None:
+        metadata["reason"] = reason
+    try:
+        await record_audit_event_on_auth_session(
+            db,
+            action="auth.login_failed",
+            target_type="auth",
+            target_id=None,
+            actor=AuditActor(actor_type="system"),
+            metadata=metadata,
+            tenant_id=None,
+            ip=ip,
+        )
+    except Exception:
+        logger.warning("login_failed_audit_error", reason=reason, ip=ip)
+
+
 @router.post("/login", response_model=TokenResponse)
 async def login(
     body: LoginRequest,
@@ -118,6 +147,13 @@ async def login(
             status = await rate_limiter.check(ip, body.email)
             if status.is_locked:
                 logger.warning("login_rate_limited", ip=ip, email=body.email[:3] + "***")
+                await _record_login_failed_audit(
+                    db,
+                    email=body.email,
+                    ip=ip,
+                    status_code=401,
+                    reason="rate_limited",
+                )
                 raise HTTPException(
                     status_code=401,
                     detail="Credenciales incorrectas",
@@ -127,6 +163,13 @@ async def login(
         except RedisError:
             _record_outage(_FLOW_ID_AUTH_LOGIN_RATE_PRECHECK)
             logger.warning("rate_limit_check_failed", reason="redis_error", ip=ip)
+            await _record_login_failed_audit(
+                db,
+                email=body.email,
+                ip=ip,
+                status_code=401,
+                reason="rate_limit_unavailable",
+            )
             raise HTTPException(
                 status_code=401,
                 detail="Credenciales incorrectas",
@@ -159,18 +202,11 @@ async def login(
             except Exception:
                 _record_partial_rate_limit(_FLOW_ID_AUTH_LOGIN_RATE_RECORD)
                 logger.warning("rate_limit_record_failed", reason="redis_error", ip=ip)
-        await record_audit_event_on_auth_session(
+        await _record_login_failed_audit(
             db,
-            action="auth.login_failed",
-            target_type="auth",
-            target_id=None,
-            actor=AuditActor(actor_type="system"),
-            metadata={
-                "email_hash": hash_audit_value(body.email, purpose="email"),
-                "status_code": exc.status_code,
-            },
-            tenant_id=None,
+            email=body.email,
             ip=ip,
+            status_code=exc.status_code,
         )
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 

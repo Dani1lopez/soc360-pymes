@@ -366,6 +366,8 @@ async def update_vulnerability(
     data: VulnerabilityUpdate,
     db: AsyncSession,
     event_bus: EventBus,
+    *,
+    actor: AuditActor | None = None,
 ) -> Vulnerability | None:
     """Apply a partial update; return the updated vulnerability or None.
 
@@ -435,7 +437,8 @@ async def update_vulnerability(
             action="vulnerability.status_changed",
             target_type="vulnerability",
             target_id=vulnerability.id,
-            actor=AuditActor(actor_type="system", tenant_id=vulnerability.tenant_id),
+            actor=actor
+            or AuditActor(actor_type="system", tenant_id=vulnerability.tenant_id),
             metadata={"from_status": previous_status, "to_status": vulnerability.status},
             tenant_id=vulnerability.tenant_id,
             flush=False,

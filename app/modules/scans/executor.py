@@ -179,8 +179,6 @@ async def execute_scan(
             await session.rollback()
             return "cancelled"
         await session.commit()
-        await enqueue_evidence_event("scan.completed", tenant_id, {"scan_id": str(scan_id)})
-        return "completed"
     except asyncio.CancelledError:
         # Only a scan this executor claimed may be cancelled; before the claim
         # the row is still pending (or owned by another executor) and untouched.
@@ -193,3 +191,12 @@ async def execute_scan(
             # Never fail a row this executor does not own; let the caller decide.
             raise
         return await _shielded(fail("internal_error"))
+
+    # Scan is already committed as "completed": evidence publishing is best-effort
+    # outside the cancel/fail handler so a late cancellation never tries to
+    # cancel a completed scan or hides the "completed" outcome (#70).
+    try:
+        await enqueue_evidence_event("scan.completed", tenant_id, {"scan_id": str(scan_id)})
+    except asyncio.CancelledError:
+        logger.warning("scan_evidence_enqueue_cancelled scan_id=%s", scan_id)
+    return "completed"

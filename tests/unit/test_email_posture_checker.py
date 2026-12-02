@@ -350,6 +350,45 @@ async def test_dnspython_resolver_preserves_null_mx_root_dot() -> None:
 
 
 @pytest.mark.asyncio
+async def test_spf_diamond_include_is_valid_and_counts_lookups() -> None:
+    """Two sibling branches reaching the same include are a diamond, not a loop (#64)."""
+    resolver = FakeResolver(
+        txt={
+            "example.com": [
+                "v=spf1 include:_spf.google.com include:_netblocks.google.com -all"
+            ],
+            "_spf.google.com": ["v=spf1 include:_netblocks.google.com ~all"],
+            "_netblocks.google.com": ["v=spf1 ip4:1.2.3.4 ~all"],
+            "_dmarc.example.com": ["v=DMARC1; p=reject"],
+            "google._domainkey.example.com": ["v=DKIM1; k=rsa; p=MIIBIjAN"],
+        },
+        mx={"example.com": ["mail.example.com"]},
+    )
+    report = await check_domain_email_posture("example.com", resolver=resolver)
+    assert report.spf.status == "valid"
+    assert report.spf.error is None
+    assert report.spf.lookup_count == 3
+    assert report.overall == "protected"
+
+
+@pytest.mark.asyncio
+async def test_spf_real_include_cycle_remains_invalid() -> None:
+    """A true cycle (A -> B -> A) is still rejected as spf_include_loop (#64)."""
+    resolver = FakeResolver(
+        txt={
+            "a.example.com": ["v=spf1 include:b.example.com -all"],
+            "b.example.com": ["v=spf1 include:a.example.com -all"],
+            "_dmarc.a.example.com": ["v=DMARC1; p=reject"],
+        },
+        mx={"a.example.com": ["mail.a.example.com"]},
+    )
+    report = await check_domain_email_posture("a.example.com", resolver=resolver)
+    assert report.spf.status == "invalid"
+    assert report.spf.error == "spf_include_loop"
+    assert report.overall == "spoofable"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("target_record", "expected_spf_status", "expected_qualifier", "expected_overall"),
     [

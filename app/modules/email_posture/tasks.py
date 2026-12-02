@@ -26,6 +26,7 @@ from app.worker.tasks import build_task_engine
 logger = get_logger(__name__)
 
 WEEKLY_CHECK_MAX_CONCURRENCY = 5
+WEEKLY_EVIDENCE_PUBLISH_BUDGET_SECONDS = 10.0
 
 
 async def run_weekly_email_posture_checks(
@@ -74,10 +75,26 @@ async def run_weekly_email_posture_checks(
         db.add(row)
         created.append(row)
     await db.commit()
-    for row in created:
-        await enqueue_evidence_event(
-            "email_posture.checked", row.tenant_id, {"check_id": str(row.id)}
-        )
+    if created:
+        publish_sem = asyncio.Semaphore(max_concurrency)
+
+        async def _publish_one(row: EmailPostureCheck) -> None:
+            async with publish_sem:
+                await enqueue_evidence_event(
+                    "email_posture.checked", row.tenant_id, {"check_id": str(row.id)}
+                )
+
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(*(_publish_one(row) for row in created)),
+                timeout=WEEKLY_EVIDENCE_PUBLISH_BUDGET_SECONDS,
+            )
+        except TimeoutError:
+            logger.warning(
+                "email_posture_evidence_batch_timeout",
+                count=len(created),
+                budget_seconds=WEEKLY_EVIDENCE_PUBLISH_BUDGET_SECONDS,
+            )
     return len(targets)
 
 

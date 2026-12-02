@@ -41,6 +41,7 @@ from app.dependencies import DBWithTenantDep
 from app.dependencies.auth import require_any_role
 from app.dependencies.event_deps import get_event_bus
 from app.event_bus import EventBus
+from app.modules.audit.service import AuditActor
 from app.modules.scans.models import Scan
 from app.modules.threat_intel.service import get_threat_intel_last_updated
 from app.modules.users.models import User
@@ -252,6 +253,11 @@ async def update_vulnerability(
         data=payload,
         db=db,
         event_bus=event_bus,
+        actor=AuditActor(
+            actor_type="user",
+            user_id=current_user.id,
+            tenant_id=_caller_tenant_id(current_user),
+        ),
     )
     if vulnerability is None:
         raise HTTPException(

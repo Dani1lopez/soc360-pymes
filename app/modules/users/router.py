@@ -17,6 +17,7 @@ from app.dependencies import (
     UserForAdminPatchDep,
     UserForAdminDeleteDep,
 )
+from app.modules.audit.service import AuditActor
 from app.modules.users import service
 from app.modules.users.models import User
 from app.modules.users.schemas import RoleEnum, UserCreate, UserResponse, UserUpdate
@@ -53,7 +54,15 @@ async def create_user(
                 detail="No puedes asignar un rol igual o superior al tuyo",
             )
     try:
-        user = await service.create_user(data=body, db=db)
+        user = await service.create_user(
+            data=body,
+            db=db,
+            actor=AuditActor(
+                actor_type="user",
+                user_id=current_user.id,
+                tenant_id=body.tenant_id,
+            ),
+        )
     except UserError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 

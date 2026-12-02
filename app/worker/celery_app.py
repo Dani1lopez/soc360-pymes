@@ -158,3 +158,26 @@ def create_celery_app(config: BrokerSettings) -> Celery:
 
 
 celery_app = create_celery_app(settings)
+
+
+def validate_worker_evidence_signing_key() -> None:
+    """Fail closed at worker startup when evidence signing key is required or misconfigured (#69)."""
+    from app.modules.evidence.service import EvidenceService
+
+    has_key_config = bool(
+        settings.EVIDENCE_SIGNING_KEY_ID
+        or settings.EVIDENCE_SIGNING_PRIVATE_KEY
+        or settings.EVIDENCE_SIGNING_KEY_FILE
+    )
+    if settings.ENVIRONMENT == "production" or has_key_config:
+        EvidenceService.from_settings()
+
+
+try:
+    from celery.signals import worker_init
+
+    @worker_init.connect
+    def _on_worker_init(**_kwargs: Any) -> None:
+        validate_worker_evidence_signing_key()
+except Exception:  # pragma: no cover - defensive import guard
+    pass

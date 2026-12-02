@@ -56,7 +56,12 @@ async def _get_active_tenant(
     return tenant
 
 
-async def create_user(data: UserCreate | UserInternalCreate, db: AsyncSession) -> User:
+async def create_user(
+    data: UserCreate | UserInternalCreate,
+    db: AsyncSession,
+    *,
+    actor: AuditActor | None = None,
+) -> User:
     """Crea un nuevo usuario"""
     if await _is_email_taken(db, data.email):
         raise UserError("El email ya está registrado", status_code=409)
@@ -97,7 +102,7 @@ async def create_user(data: UserCreate | UserInternalCreate, db: AsyncSession) -
         action="user.created",
         target_type="user",
         target_id=user.id,
-        actor=AuditActor(actor_type="system", tenant_id=user.tenant_id),
+        actor=actor or AuditActor(actor_type="system", tenant_id=user.tenant_id),
         metadata={"role": user.role},
         tenant_id=user.tenant_id,
         flush=False,

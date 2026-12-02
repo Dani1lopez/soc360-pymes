@@ -24,6 +24,10 @@ from app.modules.threat_intel.parser import (
 )
 
 DEFAULT_BATCH_SIZE = 5000
+ASYNCPG_MAX_BIND_PARAMS = 32767
+_KEV_UPSERT_COLUMNS = 9
+KEV_MAX_BATCH_SIZE = ASYNCPG_MAX_BIND_PARAMS // _KEV_UPSERT_COLUMNS
+KEV_DEFAULT_BATCH_SIZE = min(2000, KEV_MAX_BATCH_SIZE)
 EPSS_MIN_RETENTION_RATIO = 0.5
 
 
@@ -112,7 +116,7 @@ async def sync_kev(
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     transport: httpx.AsyncBaseTransport | None = None,
     backoff_base_seconds: float = 0.5,
-    batch_size: int = DEFAULT_BATCH_SIZE,
+    batch_size: int = KEV_DEFAULT_BATCH_SIZE,
 ) -> SyncOutcome:
     """Sync CISA KEV catalog atomically, rejecting empty loads and soft-marking removals."""
     sync_row = await _get_or_create_sync(session, "kev")
@@ -165,14 +169,18 @@ async def sync_kev(
             added_cves = tuple(
                 r.cve_id for r in parsed.entries if r.cve_id not in existing_active_set
             )
-            for i in range(0, len(parsed.entries), batch_size):
-                await _upsert_kev_batch(session, parsed.entries[i : i + batch_size])
+            effective_batch_size = max(1, min(batch_size, KEV_MAX_BATCH_SIZE))
+            for i in range(0, len(parsed.entries), effective_batch_size):
+                await _upsert_kev_batch(
+                    session, parsed.entries[i : i + effective_batch_size]
+                )
             active_cves = {r.cve_id for r in parsed.entries}
             removed_cves = [c for c in existing_active if c not in active_cves]
-            if removed_cves:
+            for i in range(0, len(removed_cves), effective_batch_size):
+                chunk = removed_cves[i : i + effective_batch_size]
                 await session.execute(
                     update(KevEntry)
-                    .where(KevEntry.cve_id.in_(removed_cves))
+                    .where(KevEntry.cve_id.in_(chunk))
                     .values(is_active=False, removed_at=now, updated_at=now)
                 )
     except Exception as exc:
@@ -294,6 +302,13 @@ async def sync_epss(
 
 
 async def get_threat_intel_last_updated(session: AsyncSession) -> datetime | None:
-    """Return the most recent successful sync timestamp across KEV and EPSS."""
-    stmt = select(func.max(ThreatIntelSync.last_success_at))
+    """Return the oldest successful sync timestamp across KEV and EPSS.
+
+    Using MIN instead of MAX ensures a stale EPSS feed is not hidden by a
+    more frequently synced KEV feed (and vice versa).
+    """
+    stmt = select(func.min(ThreatIntelSync.last_success_at)).where(
+        ThreatIntelSync.source.in_(("kev", "epss")),
+        ThreatIntelSync.last_success_at.is_not(None),
+    )
     return (await session.execute(stmt)).scalar_one_or_none()

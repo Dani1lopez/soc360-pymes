@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.dependencies import DBWithTenantDep
 from app.dependencies.auth import require_any_role
+from app.modules.audit.service import AuditActor
 from app.modules.evidence.dispatch import enqueue_evidence_event
 from app.modules.assets.ownership import service
 from app.modules.assets.ownership.schemas import (
@@ -130,6 +131,11 @@ async def verify_ownership(
             txt_lookup=txt_lookup,
             http_fetch=http_fetch,
             resolver=resolver,
+            actor=AuditActor(
+                actor_type="user",
+                user_id=current_user.id,
+                tenant_id=current_user.tenant_id,
+            ),
         )
     except (
         service.OwnershipAssetNotFoundError,
@@ -224,7 +230,14 @@ async def revoke_ownership(
 ) -> OwnershipDeclarationResponse:
     try:
         declaration = await service.revoke_ownership(
-            asset_id, tenant_id=current_user.tenant_id, db=db
+            asset_id,
+            tenant_id=current_user.tenant_id,
+            db=db,
+            actor=AuditActor(
+                actor_type="user",
+                user_id=current_user.id,
+                tenant_id=current_user.tenant_id,
+            ),
         )
     except service.OwnershipAssetNotFoundError as exc:
         raise HTTPException(status_code=404, detail="asset not found") from exc

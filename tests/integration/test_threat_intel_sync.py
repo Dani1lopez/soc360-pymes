@@ -174,3 +174,34 @@ def test_celery_beat_registers_kev_and_epss_on_maintenance_queue() -> None:
     assert conf["task_routes"]["threat_intel.sync_epss"] == {"queue": MAINTENANCE_QUEUE}
     assert "threat_intel.sync_kev" in conf["beat_schedule"]
     assert "threat_intel.sync_epss" in conf["beat_schedule"]
+
+
+async def test_sync_kev_handles_more_than_3640_entries_without_asyncpg_param_limit(
+    db_session: AsyncSession,
+) -> None:
+    """Syncing > 3640 KEV entries (3640 * 9 > 32767 asyncpg limit) succeeds cleanly."""
+    import json
+
+    count = 3700
+    payload = {
+        "vulnerabilities": [
+            {
+                "cveID": f"CVE-2026-{i:05d}",
+                "vendorProject": "Vendor",
+                "product": "Product",
+                "dateAdded": "2026-01-10",
+                "dueDate": "2026-01-31",
+                "knownRansomwareCampaignUse": "Unknown",
+            }
+            for i in range(1, count + 1)
+        ]
+    }
+    raw = json.dumps(payload).encode("utf-8")
+    outcome = await sync_kev(
+        db_session,
+        url=KEV_URL,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, content=raw)),
+        backoff_base_seconds=0.0,
+    )
+    assert outcome.status == "updated", outcome.detail
+    assert outcome.row_count == count

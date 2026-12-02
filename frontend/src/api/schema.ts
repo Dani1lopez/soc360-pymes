@@ -198,3 +198,16 @@ export type ProviderDelegationOut = ApiSchemas["ProviderDelegationOut"];
 export type ProviderDelegationListOut = ApiSchemas["ProviderDelegationListOut"];
 export type ProviderClientSummaryOut = ApiSchemas["ProviderClientSummaryOut"];
 export type ProviderClientListOut = ApiSchemas["ProviderClientListOut"];
+
+// Controls catalog & questionnaires copilot (F12).
+export type ControlOut = ApiSchemas["ControlOut"];
+export type ControlListOut = ApiSchemas["ControlListOut"];
+export type ControlDeclareRequest = ApiSchemas["ControlDeclareRequest"];
+export type ControlDeclarationOut = ApiSchemas["ControlDeclarationOut"];
+export type ControlDeclarationListOut = ApiSchemas["ControlDeclarationListOut"];
+export type QuestionnaireOut = ApiSchemas["QuestionnaireOut"];
+export type QuestionnaireListOut = ApiSchemas["QuestionnaireListOut"];
+export type QuestionnaireItemOut = ApiSchemas["QuestionnaireItemOut"];
+export type QuestionnaireDetailOut = ApiSchemas["QuestionnaireDetailOut"];
+export type QuestionnaireItemApproveRequest = ApiSchemas["QuestionnaireItemApproveRequest"];
+export type CopilotQuotaOut = ApiSchemas["CopilotQuotaOut"];

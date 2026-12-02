@@ -385,6 +385,57 @@ export interface paths {
         patch: operations["patch_lookalike_status_api_v1_collective_defense_lookalikes__finding_id__patch"];
         trace?: never;
     };
+    "/api/v1/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Controls Endpoint */
+        get: operations["list_controls_endpoint_api_v1_controls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/controls/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Declarations Endpoint */
+        get: operations["list_declarations_endpoint_api_v1_controls_declarations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/controls/{control_id}/declare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Declare Control Endpoint */
+        post: operations["declare_control_endpoint_api_v1_controls__control_id__declare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/summary": {
         parameters: {
             query?: never;
@@ -752,6 +803,110 @@ export interface paths {
         put?: never;
         /** Mark Single Notification Read */
         post: operations["mark_single_notification_read_api_v1_notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questionnaires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Questionnaires Endpoint */
+        get: operations["list_questionnaires_endpoint_api_v1_questionnaires_get"];
+        put?: never;
+        /** Upload Questionnaire Endpoint */
+        post: operations["upload_questionnaire_endpoint_api_v1_questionnaires_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questionnaires/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quota Endpoint */
+        get: operations["get_quota_endpoint_api_v1_questionnaires_quota_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questionnaires/{questionnaire_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Questionnaire Endpoint */
+        get: operations["get_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Questionnaire Endpoint */
+        delete: operations["delete_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questionnaires/{questionnaire_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Questionnaire Endpoint */
+        get: operations["export_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questionnaires/{questionnaire_id}/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Approve Or Edit Item Endpoint */
+        patch: operations["approve_or_edit_item_endpoint_api_v1_questionnaires__questionnaire_id__items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/questionnaires/{questionnaire_id}/process": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Process Questionnaire Endpoint */
+        post: operations["process_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__process_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1629,6 +1784,21 @@ export interface components {
             /** Tenant Id */
             tenant_id: string | null;
         };
+        /** Body_upload_questionnaire_endpoint_api_v1_questionnaires_post */
+        Body_upload_questionnaire_endpoint_api_v1_questionnaires_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Question Column */
+            question_column?: string | null;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -1663,6 +1833,105 @@ export interface components {
             second: number;
             /** Second Root */
             second_root: string;
+        };
+        /** ControlDeclarationListOut */
+        ControlDeclarationListOut: {
+            /** Items */
+            items: components["schemas"]["ControlDeclarationOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** ControlDeclarationOut */
+        ControlDeclarationOut: {
+            /**
+             * Badge Label
+             * @default Declarado
+             * @constant
+             */
+            badge_label: "Declarado";
+            /** Control Id */
+            control_id: string;
+            /**
+             * Declared At
+             * Format: date-time
+             */
+            declared_at: string;
+            /** Evidence Id */
+            evidence_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Statement */
+            statement: string;
+            /** Status */
+            status: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /**
+             * Valid Until
+             * Format: date-time
+             */
+            valid_until: string;
+        };
+        /** ControlDeclareRequest */
+        ControlDeclareRequest: {
+            /** Statement */
+            statement: string;
+            /**
+             * Valid Days
+             * @default 365
+             */
+            valid_days: number;
+        };
+        /** ControlListOut */
+        ControlListOut: {
+            /** Items */
+            items: components["schemas"]["ControlOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** ControlOut */
+        ControlOut: {
+            /** Declarable */
+            declarable: boolean;
+            /** Description Es */
+            description_es: string;
+            /** Evidence Kinds */
+            evidence_kinds: string[];
+            /** Id */
+            id: string;
+            /** Keywords */
+            keywords: string[];
+            /** Mappings */
+            mappings: {
+                [key: string]: string[];
+            };
+            /** Title Es */
+            title_es: string;
+        };
+        /** CopilotQuotaOut */
+        CopilotQuotaOut: {
+            /** Daily Limit */
+            daily_limit: number;
+            /** Llm Enabled */
+            llm_enabled: boolean;
+            /** Remaining Today */
+            remaining_today: number;
+            /** Used Today */
+            used_today: number;
         };
         /**
          * CoverageMetric
@@ -2767,6 +3036,103 @@ export interface components {
             revoked_at?: string | null;
             /** Status */
             status: string;
+        };
+        /** QuestionnaireDetailOut */
+        QuestionnaireDetailOut: {
+            /** Items */
+            items: components["schemas"]["QuestionnaireItemOut"][];
+            questionnaire: components["schemas"]["QuestionnaireOut"];
+        };
+        /** QuestionnaireItemApproveRequest */
+        QuestionnaireItemApproveRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "edit";
+            /** Approved Answer */
+            approved_answer?: string | null;
+        };
+        /** QuestionnaireItemOut */
+        QuestionnaireItemOut: {
+            /** Answer Draft */
+            answer_draft: string;
+            /** Approval Status */
+            approval_status: string;
+            /** Approved Answer */
+            approved_answer?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Confidence */
+            confidence: string;
+            /** Control Ids */
+            control_ids: string[];
+            /** Evidence Ids */
+            evidence_ids: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question Text */
+            question_text: string;
+            /**
+             * Questionnaire Id
+             * Format: uuid
+             */
+            questionnaire_id: string;
+            /** Row Index */
+            row_index: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** QuestionnaireListOut */
+        QuestionnaireListOut: {
+            /** Items */
+            items: components["schemas"]["QuestionnaireOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** QuestionnaireOut */
+        QuestionnaireOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Llm Calls Used */
+            llm_calls_used: number;
+            /** Name */
+            name: string;
+            /** Processed Questions */
+            processed_questions: number;
+            /** Question Column */
+            question_column: string;
+            /**
+             * Retention Expires At
+             * Format: date-time
+             */
+            retention_expires_at: string;
+            /** Source Format */
+            source_format: string;
+            /** Status */
+            status: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Total Questions */
+            total_questions: number;
         };
         /** RelationshipListResponse */
         RelationshipListResponse: {
@@ -4778,6 +5144,106 @@ export interface operations {
             };
         };
     };
+    list_controls_endpoint_api_v1_controls_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_declarations_endpoint_api_v1_controls_declarations_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlDeclarationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    declare_control_endpoint_api_v1_controls__control_id__declare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                control_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlDeclareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlDeclarationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_summary_api_v1_dashboard_summary_get: {
         parameters: {
             query?: {
@@ -5456,6 +5922,249 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_questionnaires_endpoint_api_v1_questionnaires_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_questionnaire_endpoint_api_v1_questionnaires_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_questionnaire_endpoint_api_v1_questionnaires_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quota_endpoint_api_v1_questionnaires_quota_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotQuotaOut"];
+                };
+            };
+        };
+    };
+    get_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionnaire_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionnaire_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionnaire_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_or_edit_item_endpoint_api_v1_questionnaires__questionnaire_id__items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionnaire_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionnaireItemApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    process_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__process_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionnaire_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireOut"];
                 };
             };
             /** @description Validation Error */

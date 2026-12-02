@@ -248,6 +248,38 @@
         "title": "AuditEventResponse",
         "type": "object"
       },
+      "Body_upload_questionnaire_endpoint_api_v1_questionnaires_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "question_column": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Column"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_questionnaire_endpoint_api_v1_questionnaires_post",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -328,6 +360,238 @@
           "hashes"
         ],
         "title": "ConsistencyProofResponse",
+        "type": "object"
+      },
+      "ControlDeclarationListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ControlDeclarationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ControlDeclarationListOut",
+        "type": "object"
+      },
+      "ControlDeclarationOut": {
+        "properties": {
+          "badge_label": {
+            "const": "Declarado",
+            "default": "Declarado",
+            "title": "Badge Label",
+            "type": "string"
+          },
+          "control_id": {
+            "title": "Control Id",
+            "type": "string"
+          },
+          "declared_at": {
+            "format": "date-time",
+            "title": "Declared At",
+            "type": "string"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "control_id",
+          "statement",
+          "status",
+          "declared_at",
+          "valid_until"
+        ],
+        "title": "ControlDeclarationOut",
+        "type": "object"
+      },
+      "ControlDeclareRequest": {
+        "properties": {
+          "statement": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Statement",
+            "type": "string"
+          },
+          "valid_days": {
+            "default": 365,
+            "maximum": 365.0,
+            "minimum": 30.0,
+            "title": "Valid Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "statement"
+        ],
+        "title": "ControlDeclareRequest",
+        "type": "object"
+      },
+      "ControlListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ControlOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ControlListOut",
+        "type": "object"
+      },
+      "ControlOut": {
+        "properties": {
+          "declarable": {
+            "title": "Declarable",
+            "type": "boolean"
+          },
+          "description_es": {
+            "title": "Description Es",
+            "type": "string"
+          },
+          "evidence_kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Kinds",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "mappings": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Mappings",
+            "type": "object"
+          },
+          "title_es": {
+            "title": "Title Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title_es",
+          "description_es",
+          "mappings",
+          "evidence_kinds",
+          "declarable",
+          "keywords"
+        ],
+        "title": "ControlOut",
+        "type": "object"
+      },
+      "CopilotQuotaOut": {
+        "properties": {
+          "daily_limit": {
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "llm_enabled": {
+            "title": "Llm Enabled",
+            "type": "boolean"
+          },
+          "remaining_today": {
+            "title": "Remaining Today",
+            "type": "integer"
+          },
+          "used_today": {
+            "title": "Used Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "daily_limit",
+          "used_today",
+          "remaining_today",
+          "llm_enabled"
+        ],
+        "title": "CopilotQuotaOut",
         "type": "object"
       },
       "CoverageMetric": {
@@ -3019,6 +3283,246 @@
           "created_at"
         ],
         "title": "ProviderDelegationOut",
+        "type": "object"
+      },
+      "QuestionnaireDetailOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionnaireItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "questionnaire": {
+            "$ref": "#/components/schemas/QuestionnaireOut"
+          }
+        },
+        "required": [
+          "questionnaire",
+          "items"
+        ],
+        "title": "QuestionnaireDetailOut",
+        "type": "object"
+      },
+      "QuestionnaireItemApproveRequest": {
+        "properties": {
+          "action": {
+            "enum": [
+              "approve",
+              "edit"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "approved_answer": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Answer"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "QuestionnaireItemApproveRequest",
+        "type": "object"
+      },
+      "QuestionnaireItemOut": {
+        "properties": {
+          "answer_draft": {
+            "title": "Answer Draft",
+            "type": "string"
+          },
+          "approval_status": {
+            "title": "Approval Status",
+            "type": "string"
+          },
+          "approved_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Answer"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "control_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Control Ids",
+            "type": "array"
+          },
+          "evidence_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "question_text": {
+            "title": "Question Text",
+            "type": "string"
+          },
+          "questionnaire_id": {
+            "format": "uuid",
+            "title": "Questionnaire Id",
+            "type": "string"
+          },
+          "row_index": {
+            "title": "Row Index",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "questionnaire_id",
+          "row_index",
+          "question_text",
+          "control_ids",
+          "answer_draft",
+          "evidence_ids",
+          "confidence",
+          "approval_status",
+          "warnings"
+        ],
+        "title": "QuestionnaireItemOut",
+        "type": "object"
+      },
+      "QuestionnaireListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionnaireOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "QuestionnaireListOut",
+        "type": "object"
+      },
+      "QuestionnaireOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "llm_calls_used": {
+            "title": "Llm Calls Used",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "processed_questions": {
+            "title": "Processed Questions",
+            "type": "integer"
+          },
+          "question_column": {
+            "title": "Question Column",
+            "type": "string"
+          },
+          "retention_expires_at": {
+            "format": "date-time",
+            "title": "Retention Expires At",
+            "type": "string"
+          },
+          "source_format": {
+            "title": "Source Format",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "total_questions": {
+            "title": "Total Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "name",
+          "source_format",
+          "question_column",
+          "status",
+          "total_questions",
+          "processed_questions",
+          "llm_calls_used",
+          "retention_expires_at",
+          "created_at"
+        ],
+        "title": "QuestionnaireOut",
         "type": "object"
       },
       "RelationshipListResponse": {
@@ -7215,6 +7719,202 @@
         ]
       }
     },
+    "/api/v1/controls": {
+      "get": {
+        "operationId": "list_controls_endpoint_api_v1_controls_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Controls Endpoint",
+        "tags": [
+          "controls"
+        ]
+      }
+    },
+    "/api/v1/controls/declarations": {
+      "get": {
+        "operationId": "list_declarations_endpoint_api_v1_controls_declarations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlDeclarationListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Declarations Endpoint",
+        "tags": [
+          "controls"
+        ]
+      }
+    },
+    "/api/v1/controls/{control_id}/declare": {
+      "post": {
+        "operationId": "declare_control_endpoint_api_v1_controls__control_id__declare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "control_id",
+            "required": true,
+            "schema": {
+              "title": "Control Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlDeclareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlDeclarationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Declare Control Endpoint",
+        "tags": [
+          "controls"
+        ]
+      }
+    },
     "/api/v1/dashboard/summary": {
       "get": {
         "description": "Return metrics for the caller's tenant or an explicit superadmin target.",
@@ -8428,6 +9128,386 @@
         "summary": "Mark Single Notification Read",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/v1/questionnaires": {
+      "get": {
+        "operationId": "list_questionnaires_endpoint_api_v1_questionnaires_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionnaireListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Questionnaires Endpoint",
+        "tags": [
+          "questionnaires"
+        ]
+      },
+      "post": {
+        "operationId": "upload_questionnaire_endpoint_api_v1_questionnaires_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_questionnaire_endpoint_api_v1_questionnaires_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionnaireOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Upload Questionnaire Endpoint",
+        "tags": [
+          "questionnaires"
+        ]
+      }
+    },
+    "/api/v1/questionnaires/quota": {
+      "get": {
+        "operationId": "get_quota_endpoint_api_v1_questionnaires_quota_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotQuotaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quota Endpoint",
+        "tags": [
+          "questionnaires"
+        ]
+      }
+    },
+    "/api/v1/questionnaires/{questionnaire_id}": {
+      "delete": {
+        "operationId": "delete_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "questionnaire_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Questionnaire Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Questionnaire Endpoint",
+        "tags": [
+          "questionnaires"
+        ]
+      },
+      "get": {
+        "operationId": "get_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "questionnaire_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Questionnaire Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionnaireDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Questionnaire Endpoint",
+        "tags": [
+          "questionnaires"
+        ]
+      }
+    },
+    "/api/v1/questionnaires/{questionnaire_id}/export": {
+      "get": {
+        "operationId": "export_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "questionnaire_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Questionnaire Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Export Questionnaire Endpoint",
+        "tags": [
+          "questionnaires"
+        ]
+      }
+    },
+    "/api/v1/questionnaires/{questionnaire_id}/items/{item_id}": {
+      "patch": {
+        "operationId": "approve_or_edit_item_endpoint_api_v1_questionnaires__questionnaire_id__items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "questionnaire_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Questionnaire Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionnaireItemApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionnaireItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve Or Edit Item Endpoint",
+        "tags": [
+          "questionnaires"
+        ]
+      }
+    },
+    "/api/v1/questionnaires/{questionnaire_id}/process": {
+      "post": {
+        "operationId": "process_questionnaire_endpoint_api_v1_questionnaires__questionnaire_id__process_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "questionnaire_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Questionnaire Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionnaireOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Process Questionnaire Endpoint",
+        "tags": [
+          "questionnaires"
         ]
       }
     },

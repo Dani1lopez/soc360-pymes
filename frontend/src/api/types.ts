@@ -585,6 +585,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sharing/grants/{grant_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Sharing Grant
+         * @description Revoke a share grant immediately (supplier admin only).
+         */
+        post: operations["revoke_sharing_grant_api_v1_sharing_grants__grant_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sharing/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Sharing Invitation
+         * @description Create a single-use 7-day invitation token (shown once).
+         */
+        post: operations["create_sharing_invitation_api_v1_sharing_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sharing/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Sharing Invitation
+         * @description Accept a single-use invitation token and activate the relationship.
+         */
+        post: operations["accept_sharing_invitation_api_v1_sharing_invitations_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sharing/relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sharing Relationships
+         * @description List relationships for the current tenant (RLS-scoped).
+         */
+        get: operations["list_sharing_relationships_api_v1_sharing_relationships_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sharing/relationships/{relationship_id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Sharing Grant
+         * @description Create a consented share grant (supplier admin only).
+         */
+        post: operations["create_sharing_grant_api_v1_sharing_relationships__relationship_id__grants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sharing/relationships/{relationship_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Sharing Relationship
+         * @description Revoke a relationship immediately.
+         */
+        post: operations["revoke_sharing_relationship_api_v1_sharing_relationships__relationship_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{relationship_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Supplier Profile
+         * @description Return summarized supplier profile items visible to the customer via RLS.
+         */
+        get: operations["get_supplier_profile_api_v1_suppliers__relationship_id__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/": {
         parameters: {
             query?: never;
@@ -1509,6 +1649,41 @@ export interface components {
             /** Tree Size */
             tree_size: number;
         };
+        /** InvitationAcceptRequest */
+        InvitationAcceptRequest: {
+            /** Token */
+            token: string;
+        };
+        /** InvitationCreateRequest */
+        InvitationCreateRequest: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "as_supplier" | "as_customer";
+        };
+        /** InvitationCreateResponse */
+        InvitationCreateResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Direction */
+            direction: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Token */
+            token: string;
+        };
         /** IpAssetCreate */
         IpAssetCreate: {
             /**
@@ -1622,6 +1797,48 @@ export interface components {
             updated_at: string;
             /** Verified At */
             verified_at: string | null;
+        };
+        /** RelationshipListResponse */
+        RelationshipListResponse: {
+            /** Items */
+            items: components["schemas"]["RelationshipResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** RelationshipResponse */
+        RelationshipResponse: {
+            /** Activated At */
+            activated_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Customer Tenant Id
+             * Format: uuid
+             */
+            customer_tenant_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /** Revoked By Tenant Id */
+            revoked_by_tenant_id?: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Supplier Tenant Id
+             * Format: uuid
+             */
+            supplier_tenant_id: string;
         };
         /**
          * ReportCreate
@@ -1902,6 +2119,77 @@ export interface components {
              */
             medium: number;
         };
+        /** ShareGrantCreateRequest */
+        ShareGrantCreateRequest: {
+            /** Expires At */
+            expires_at?: string | null;
+            /** Scopes */
+            scopes: ("email_posture" | "vulnerability_summary" | "kev_exposure" | "scan_activity" | "ownership" | "impersonation_alerts" | "remediation_metrics")[];
+        };
+        /** ShareGrantResponse */
+        ShareGrantResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By User Id */
+            created_by_user_id?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Relationship Id
+             * Format: uuid
+             */
+            relationship_id: string;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /** Scopes */
+            scopes: string[];
+        };
+        /** SharedProfileItemResponse */
+        SharedProfileItemResponse: {
+            /** Evidence Id */
+            evidence_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Expired
+             * @default false
+             */
+            is_expired: boolean;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Record Hash */
+            record_hash?: string | null;
+            /** Scope */
+            scope: string;
+            /**
+             * Status Label
+             * @default vigente
+             */
+            status_label: string;
+            /** Summary */
+            summary: Record<string, never>;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
         /** SignedTreeHeadResponse */
         SignedTreeHeadResponse: {
             /** Key Id */
@@ -1980,6 +2268,21 @@ export interface components {
             type: "subnet";
             /** Value */
             value: string;
+        };
+        /** SupplierProfileResponse */
+        SupplierProfileResponse: {
+            /** Items */
+            items: components["schemas"]["SharedProfileItemResponse"][];
+            /**
+             * Relationship Id
+             * Format: uuid
+             */
+            relationship_id: string;
+            /**
+             * Supplier Tenant Id
+             * Format: uuid
+             */
+            supplier_tenant_id: string;
         };
         /** TenantCreate */
         TenantCreate: {
@@ -3598,6 +3901,232 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_sharing_grant_api_v1_sharing_grants__grant_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareGrantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_sharing_invitation_api_v1_sharing_invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_sharing_invitation_api_v1_sharing_invitations_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sharing_relationships_api_v1_sharing_relationships_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_sharing_grant_api_v1_sharing_relationships__relationship_id__grants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareGrantCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareGrantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_sharing_relationship_api_v1_sharing_relationships__relationship_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_supplier_profile_api_v1_suppliers__relationship_id__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierProfileResponse"];
                 };
             };
             /** @description Validation Error */

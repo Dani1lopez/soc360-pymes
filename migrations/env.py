@@ -29,6 +29,12 @@ from app.modules.evidence.models import (  # noqa: F401
 )
 from app.modules.reports.models import Report  # noqa: F401
 from app.modules.scans.models import Scan  # noqa: F401
+from app.modules.sharing.models import (  # noqa: F401
+    RelationshipInvitation,
+    SharedProfileItem,
+    ShareGrant,
+    TenantRelationship,
+)
 from app.modules.tenants.models import Tenant  # noqa: F401
 from app.modules.threat_intel.models import (  # noqa: F401
     EpssScore,

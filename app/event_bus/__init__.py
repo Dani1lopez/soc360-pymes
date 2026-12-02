@@ -27,3 +27,9 @@ EVIDENCE_SUBSCRIBED_EVENTS: tuple[str, ...] = (
     "email_posture.checked",
     "threat_intel.kev_exposure",
 )
+
+SHARING_CONSUMER_GROUP = "sharing-projections"
+SHARING_SUBSCRIBED_EVENTS: tuple[str, ...] = (
+    "evidence.recorded",
+    "asset.deleted",
+)

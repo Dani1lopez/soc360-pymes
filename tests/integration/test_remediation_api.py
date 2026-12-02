@@ -317,3 +317,99 @@ async def test_remediation_agreements_rls_isolation_across_tenants(
         await db_session.execute(select(RemediationAgreement))
     ).scalars().all()
     assert agreements_c == []
+
+
+async def test_shared_profile_remediation_metrics_does_not_leak_other_customers(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seed_data,
+    admin_a_headers: dict[str, str],
+    admin_b_headers: dict[str, str],
+) -> None:
+    """GET /sharing/relationships/{rel}/profile must filter remediation_metrics per relationship."""
+    from app.modules.sharing.models import TenantRelationship
+    from app.modules.tenants.models import Tenant
+
+    rel_b_id = await _establish_relationship(client, admin_a_headers, admin_b_headers)
+    now = datetime.now(UTC)
+
+    # Create active agreement for Customer B
+    r_prop = await client.post(
+        f"/api/v1/remediation/relationships/{rel_b_id}/agreements",
+        headers=admin_a_headers,
+        json={
+            "rules": [{"match": "severity:critical", "days": 14}],
+            "effective_from": (now - timedelta(days=5)).isoformat(),
+        },
+    )
+    assert r_prop.status_code == 201, r_prop.text
+    ag_b_id = r_prop.json()["id"]
+    r_acc = await client.post(
+        f"/api/v1/remediation/agreements/{ag_b_id}/accept",
+        headers=admin_b_headers,
+    )
+    assert r_acc.status_code == 200, r_acc.text
+
+    # Seed a second customer (Customer C) with its own active relationship and agreement
+    customer_c_id = uuid4()
+    rel_c_id = uuid4()
+    ag_c_id = uuid4()
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    db_session.add(
+        Tenant(
+            id=customer_c_id,
+            name="Secret Customer C",
+            slug=f"secret-c-{customer_c_id.hex[:8]}",
+            plan="starter",
+            max_assets=25,
+            is_active=True,
+        )
+    )
+    await db_session.flush()
+    db_session.add(
+        TenantRelationship(
+            id=rel_c_id,
+            supplier_tenant_id=TENANT_A,
+            customer_tenant_id=customer_c_id,
+            status="active",
+            activated_at=now - timedelta(days=5),
+        )
+    )
+    await db_session.flush()
+    db_session.add(
+        RemediationAgreement(
+            id=ag_c_id,
+            relationship_id=rel_c_id,
+            supplier_tenant_id=TENANT_A,
+            customer_tenant_id=customer_c_id,
+            proposed_by_tenant_id=TENANT_A,
+            accepted_by_tenant_id=customer_c_id,
+            rules=[{"match": "kev", "days": 7}],
+            effective_from=now - timedelta(days=5),
+            status="active",
+            accepted_at=now - timedelta(days=5),
+        )
+    )
+    await db_session.commit()
+
+    # Grant remediation_metrics to Customer B and refresh projections
+    r_grant = await client.post(
+        f"/api/v1/sharing/relationships/{rel_b_id}/grants",
+        headers=admin_a_headers,
+        json={"scopes": ["remediation_metrics"]},
+    )
+    assert r_grant.status_code == 201, r_grant.text
+    await refresh_all_remediation_projections(_session_factory(db_session))
+
+    # Customer B reads supplier profile -> must NOT see Customer C's relationship or agreement
+    r_prof = await client.get(
+        f"/api/v1/suppliers/{rel_b_id}/profile",
+        headers=admin_b_headers,
+    )
+    assert r_prof.status_code == 200, r_prof.text
+    assert str(rel_c_id) not in r_prof.text
+    assert str(ag_c_id) not in r_prof.text
+    rem_items = [it for it in r_prof.json()["items"] if it["scope"] == "remediation_metrics"]
+    assert len(rem_items) == 1
+    assert "relationships" not in rem_items[0]["summary"]
+    assert rem_items[0]["summary"]["agreement_id"] == ag_b_id

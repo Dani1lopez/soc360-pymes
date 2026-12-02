@@ -393,11 +393,17 @@ async def get_supplier_profile(
             if is_expired and item.valid_until is not None
             else "vigente"
         )
+        summary = item.summary
+        if item.scope == "remediation_metrics" and isinstance(summary, dict):
+            rels = summary.get("relationships")
+            if isinstance(rels, dict):
+                rel_entry = rels.get(str(relationship_id))
+                summary = dict(rel_entry) if isinstance(rel_entry, dict) else {}
         item_responses.append(
             SharedProfileItemResponse(
                 id=item.id,
                 scope=item.scope,
-                summary=item.summary,
+                summary=summary,
                 evidence_id=item.evidence_id,
                 record_hash=item.record_hash,
                 observed_at=item.observed_at,

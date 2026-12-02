@@ -29,13 +29,16 @@ async def _enforce_ip_rate_limit(request: Request, redis: RedisDep) -> None:
     ip_hash = hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
     key = f"ratelimit:transparency:{ip_hash}"
     pipe_fn = getattr(redis, "pipeline", None)
-    if callable(pipe_fn):
-        async with pipe_fn(transaction=True) as pipe:
-            pipe.incr(key)
-            pipe.expire(key, TRANSPARENCY_RATE_LIMIT_WINDOW_SECONDS, nx=True)
-            results = await pipe.execute()
+    pipe = pipe_fn(transaction=True) if callable(pipe_fn) else None
+    if pipe is not None and hasattr(pipe, "__aenter__"):
+        async with pipe as tx:
+            tx.incr(key)
+            tx.expire(key, TRANSPARENCY_RATE_LIMIT_WINDOW_SECONDS, nx=True)
+            results = await tx.execute()
         count = int(results[0])
     else:
+        if pipe is not None and hasattr(pipe, "close"):
+            pipe.close()
         count = await redis.incr(key)
         if count == 1:
             await redis.expire(key, TRANSPARENCY_RATE_LIMIT_WINDOW_SECONDS)

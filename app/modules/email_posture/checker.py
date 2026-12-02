@@ -116,9 +116,13 @@ class DnspythonResolver:
 
         hosts: list[str] = []
         for rdata in answer:
-            exchange = str(rdata.exchange).rstrip(".")
-            if exchange:
-                hosts.append(exchange)
+            raw_exchange = str(rdata.exchange)
+            if raw_exchange == ".":
+                hosts.append(".")
+            else:
+                exchange = raw_exchange.rstrip(".")
+                if exchange:
+                    hosts.append(exchange)
         return hosts
 
     async def query_a_exists(self, domain: str) -> bool:
@@ -634,27 +638,35 @@ async def check_dkim(
             ordered_selectors.append(sel)
 
     records: list[DkimSelectorResult] = []
+    tested_selectors: list[str] = []
     found_selectors: list[str] = []
     has_revoked = False
     had_unknown = False
+    budget_exceeded = False
 
     for sel in ordered_selectors:
         qname = f"{sel}._domainkey.{norm}"
         try:
             txt_records = await resolver.query_txt(qname)
+        except DnsBudgetExceededError:
+            budget_exceeded = True
+            break
         except DnsNxdomainError:
+            tested_selectors.append(sel)
             records.append(DkimSelectorResult(selector=sel, status="not_found"))
             continue
-        except DnsBudgetExceededError:
-            break
         except DnsTimeoutError:
+            tested_selectors.append(sel)
             had_unknown = True
             records.append(DkimSelectorResult(selector=sel, status="unknown"))
             continue
         except DnsQueryError:
+            tested_selectors.append(sel)
             had_unknown = True
             records.append(DkimSelectorResult(selector=sel, status="unknown"))
             continue
+
+        tested_selectors.append(sel)
 
         dkim_txt = next(
             (
@@ -698,14 +710,14 @@ async def check_dkim(
         ] = "found"
     elif has_revoked:
         status = "revoked"
-    elif had_unknown:
+    elif had_unknown or budget_exceeded:
         status = "unknown"
     else:
         status = "not_found_in_tested_selectors"
 
     return DkimResult(
         status=status,
-        tested_selectors=ordered_selectors,
+        tested_selectors=tested_selectors,
         found_selectors=found_selectors,
         records=records,
     )

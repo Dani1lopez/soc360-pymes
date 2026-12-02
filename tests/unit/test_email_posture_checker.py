@@ -310,6 +310,46 @@ async def test_guidance_never_uses_prohibited_invariant4_terms() -> None:
 
 
 @pytest.mark.asyncio
+async def test_dkim_budget_exceeded_reports_only_queried_selectors_and_unknown() -> None:
+    """When DNS query budget stops DKIM checks, only queried selectors are reported and status is unknown (#66)."""
+    includes = " ".join(f"include:s{i}.example.net" for i in range(1, 10))
+    txt: dict[str, list[str]] = {
+        "example.com": [f"v=spf1 {includes} -all"],
+        "_dmarc.example.com": ["v=DMARC1; p=reject"],
+    }
+    for i in range(1, 10):
+        txt[f"s{i}.example.net"] = ["v=spf1 ip4:1.2.3.4 ~all"]
+
+    resolver = FakeResolver(txt=txt, mx={"example.com": ["mail.example.com"]})
+    declared = ["custom1", "custom2", "custom3", "custom4", "custom5"]
+    report = await check_domain_email_posture(
+        "example.com", selectors=declared, resolver=resolver
+    )
+    assert report.queries_used == 20
+    # 1 MX + 1 SPF + 9 includes + 1 DMARC + 1 MTA-STS = 13 queries -> 7 DKIM queries left out of 10 selectors
+    assert len(report.dkim.tested_selectors) == 7
+    assert len(report.dkim.records) == 7
+    assert report.dkim.status == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_dnspython_resolver_preserves_null_mx_root_dot() -> None:
+    """Null MX (MX 0 .) is preserved as '.' so check_mx reports status='null_mx' (#66)."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from app.modules.email_posture.checker import DnspythonResolver, check_mx
+
+    dns_resolver = DnspythonResolver()
+    dns_resolver._resolver.resolve = AsyncMock(  # type: ignore[method-assign]
+        return_value=[SimpleNamespace(exchange=".")]
+    )
+    mx = await check_mx("no-mail.example.com", resolver=dns_resolver)
+    assert mx.status == "null_mx"
+    assert mx.has_mx is False
+
+
+@pytest.mark.asyncio
 async def test_spf_diamond_include_is_valid_and_counts_lookups() -> None:
     """Two sibling branches reaching the same include are a diamond, not a loop (#64)."""
     resolver = FakeResolver(

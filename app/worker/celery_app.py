@@ -88,6 +88,7 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
             "evidence.collect": {"queue": MAINTENANCE_QUEUE},
             "evidence.kev_sweep": {"queue": MAINTENANCE_QUEUE},
             "notifications.process_kev_cascade_batch": {"queue": MAINTENANCE_QUEUE},
+            "remediation.refresh_projections": {"queue": MAINTENANCE_QUEUE},
         },
         "task_serializer": "json",
         "result_serializer": "json",
@@ -122,6 +123,10 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
                 "task": "collective_defense.scan_lookalikes",
                 "schedule": crontab(minute=30, hour=4),
             },
+            "remediation.refresh_projections": {
+                "task": "remediation.refresh_projections",
+                "schedule": crontab(minute=45, hour=2),
+            },
         },
         "timezone": "UTC",
         "enable_utc": True,
@@ -140,6 +145,7 @@ def create_celery_app(config: BrokerSettings) -> Celery:
             "app.modules.collective_defense.tasks",
             "app.modules.evidence.tasks",
             "app.modules.notifications.consumer",
+            "app.modules.remediation.tasks",
         ],
     )
     app.add_defaults(lambda: build_celery_config(config))

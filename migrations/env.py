@@ -34,6 +34,11 @@ from app.modules.evidence.models import (  # noqa: F401
 )
 from app.modules.incidents.models import Incident  # noqa: F401
 from app.modules.notifications.models import Notification  # noqa: F401
+from app.modules.remediation.models import (  # noqa: F401
+    RemediationAgreement,
+    RemediationDispute,
+    RemediationExclusion,
+)
 from app.modules.reports.models import Report  # noqa: F401
 from app.modules.scans.models import Scan  # noqa: F401
 from app.modules.sharing.models import (  # noqa: F401

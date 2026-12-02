@@ -213,7 +213,16 @@ async def dispatch_sharing_projection_event(
                         )
                     ).scalar_one_or_none()
                     if ev is not None:
-                        return await upsert_shared_profile_from_evidence(session, evidence=ev)
+                        item = await upsert_shared_profile_from_evidence(session, evidence=ev)
+                        if ev.kind in ("vulnerability_status_changed", "scan_completed"):
+                            from app.modules.remediation.service import (
+                                refresh_remediation_projection_for_supplier,
+                            )
+
+                            await refresh_remediation_projection_for_supplier(
+                                session, supplier_tenant_id=tenant_id
+                            )
+                        return item
     except Exception:
         logger.warning(
             "sharing_projection_event_failed",

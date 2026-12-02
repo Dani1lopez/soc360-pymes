@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from app.core.config import settings
 from app.core.rate_limit import UserRateLimiter
 from app.dependencies import AdminDep, CurrentUserDep, DBWithTenantDep, RedisDep
+from app.modules.users.models import User
 from app.modules.sharing.audit import (
     record_dual_tenant_audit,
     record_share_viewed,
@@ -43,6 +44,15 @@ router = APIRouter(tags=["sharing"])
 _INVITE_CREATE_LIMIT = 20
 _INVITE_ACCEPT_LIMIT = 10
 _RATE_WINDOW_SECONDS = 60
+
+
+def _require_tenant_id(current_user: User) -> UUID:
+    if current_user.tenant_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tenant context required",
+        )
+    return current_user.tenant_id
 
 
 async def _enforce_accept_rate_limit(
@@ -96,14 +106,15 @@ async def create_sharing_invitation(
                 headers={"Retry-After": str(rl.retry_after)},
             )
 
+    tenant_id = _require_tenant_id(current_user)
     invitation, raw_token = await create_invitation(
         db,
-        created_by_tenant_id=current_user.tenant_id,
+        created_by_tenant_id=tenant_id,
         direction=body.direction,
     )
     await record_single_tenant_audit(
         db,
-        tenant_id=current_user.tenant_id,
+        tenant_id=tenant_id,
         user_id=current_user.id,
         action="sharing.invitation_created",
         target_type="relationship_invitation",
@@ -133,12 +144,13 @@ async def accept_sharing_invitation(
     redis: RedisDep,
 ) -> RelationshipResponse:
     """Accept a single-use invitation token and activate the relationship."""
+    tenant_id = _require_tenant_id(current_user)
     await _enforce_accept_rate_limit(request, current_user.id, redis)
     try:
         rel = await accept_invitation(
             db,
             raw_token=body.token,
-            accepting_tenant_id=current_user.tenant_id,
+            accepting_tenant_id=tenant_id,
         )
     except InvitationError as exc:
         raise HTTPException(
@@ -152,12 +164,12 @@ async def accept_sharing_invitation(
         ) from exc
     other_tenant_id = (
         rel.customer_tenant_id
-        if rel.supplier_tenant_id == current_user.tenant_id
+        if rel.supplier_tenant_id == tenant_id
         else rel.supplier_tenant_id
     )
     await record_dual_tenant_audit(
         db,
-        primary_tenant_id=current_user.tenant_id,
+        primary_tenant_id=tenant_id,
         secondary_tenant_id=other_tenant_id,
         user_id=current_user.id,
         action="sharing.invitation_accepted",
@@ -180,9 +192,10 @@ async def list_sharing_relationships(
     offset: int = Query(default=0, ge=0),
 ) -> RelationshipListResponse:
     """List relationships for the current tenant (RLS-scoped)."""
+    tenant_id = _require_tenant_id(current_user)
     rows, total = await list_relationships(
         db,
-        tenant_id=current_user.tenant_id,
+        tenant_id=tenant_id,
         limit=limit,
         offset=offset,
     )
@@ -205,11 +218,12 @@ async def revoke_sharing_relationship(
     current_user: AdminDep,
 ) -> RelationshipResponse:
     """Revoke a relationship immediately."""
+    tenant_id = _require_tenant_id(current_user)
     try:
         rel = await revoke_relationship(
             db,
             relationship_id=relationship_id,
-            acting_tenant_id=current_user.tenant_id,
+            acting_tenant_id=tenant_id,
         )
     except SharingNotFoundError as exc:
         raise HTTPException(
@@ -218,12 +232,12 @@ async def revoke_sharing_relationship(
         ) from exc
     other_tenant_id = (
         rel.customer_tenant_id
-        if rel.supplier_tenant_id == current_user.tenant_id
+        if rel.supplier_tenant_id == tenant_id
         else rel.supplier_tenant_id
     )
     await record_dual_tenant_audit(
         db,
-        primary_tenant_id=current_user.tenant_id,
+        primary_tenant_id=tenant_id,
         secondary_tenant_id=other_tenant_id,
         user_id=current_user.id,
         action="sharing.relationship_revoked",
@@ -248,11 +262,12 @@ async def create_sharing_grant(
     current_user: AdminDep,
 ) -> ShareGrantResponse:
     """Create a consented share grant (supplier admin only)."""
+    tenant_id = _require_tenant_id(current_user)
     try:
         grant = await create_share_grant(
             db,
             relationship_id=relationship_id,
-            supplier_tenant_id=current_user.tenant_id,
+            supplier_tenant_id=tenant_id,
             created_by_user_id=current_user.id,
             scopes=list(body.scopes),
             expires_at=body.expires_at,
@@ -272,7 +287,7 @@ async def create_sharing_grant(
     ).scalar_one()
     await record_dual_tenant_audit(
         db,
-        primary_tenant_id=current_user.tenant_id,
+        primary_tenant_id=tenant_id,
         secondary_tenant_id=rel.customer_tenant_id,
         user_id=current_user.id,
         action="sharing.grant_created",
@@ -296,11 +311,12 @@ async def revoke_sharing_grant(
     current_user: AdminDep,
 ) -> ShareGrantResponse:
     """Revoke a share grant immediately (supplier admin only)."""
+    tenant_id = _require_tenant_id(current_user)
     try:
         grant = await revoke_share_grant(
             db,
             grant_id=grant_id,
-            supplier_tenant_id=current_user.tenant_id,
+            supplier_tenant_id=tenant_id,
         )
     except GrantNotFoundError as exc:
         raise HTTPException(
@@ -317,7 +333,7 @@ async def revoke_sharing_grant(
     ).scalar_one()
     await record_dual_tenant_audit(
         db,
-        primary_tenant_id=current_user.tenant_id,
+        primary_tenant_id=tenant_id,
         secondary_tenant_id=rel.customer_tenant_id,
         user_id=current_user.id,
         action="sharing.grant_revoked",
@@ -341,11 +357,12 @@ async def get_supplier_profile(
     redis: RedisDep,
 ) -> SupplierProfileResponse:
     """Return summarized supplier profile items visible to the customer via RLS."""
+    tenant_id = _require_tenant_id(current_user)
     try:
         supplier_tenant_id, items = await get_supplier_profile_for_customer(
             db,
             relationship_id=relationship_id,
-            customer_tenant_id=current_user.tenant_id,
+            customer_tenant_id=tenant_id,
         )
     except LookupError as exc:
         raise HTTPException(
@@ -357,7 +374,7 @@ async def get_supplier_profile(
         db,
         redis,
         supplier_tenant_id=supplier_tenant_id,
-        customer_tenant_id=current_user.tenant_id,
+        customer_tenant_id=tenant_id,
         relationship_id=relationship_id,
         ip=request.client.host if request.client else None,
     )

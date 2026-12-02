@@ -87,6 +87,88 @@ async def test_auth_login_failed_emits_audit_event_without_plaintext_email(
     assert bad_email not in str(ev.event_metadata)
 
 
+async def test_auth_login_rate_limited_emits_audit_event_with_identical_response(
+    client: AsyncClient, db_session: AsyncSession, seed_data, monkeypatch
+) -> None:
+    from app.core.config import settings
+    from app.core.rate_limit import LockoutStatus, RateLimiter
+
+    locked_email = "locked-out@alpha.test"
+
+    async def _locked_check(self: RateLimiter, ip: str, email: str) -> LockoutStatus:
+        return LockoutStatus(is_locked=True, retry_after=300, failures=10)
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(RateLimiter, "check", _locked_check)
+    resp = await client.post(
+        "/api/v1/auth/login",
+        json={"email": locked_email, "password": "AnyPassword123!"},
+    )
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Credenciales incorrectas"}
+
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    failed_events = (
+        await db_session.execute(
+            select(AuditEvent).where(AuditEvent.action == "auth.login_failed")
+        )
+    ).scalars().all()
+    matching = [
+        ev
+        for ev in failed_events
+        if ev.event_metadata.get("email_hash")
+        == hash_audit_value(locked_email, purpose="email")
+    ]
+    assert len(matching) == 1
+    ev = matching[0]
+    assert ev.event_metadata.get("reason") == "rate_limited"
+    assert ev.ip_hash is not None
+    assert locked_email not in str(ev.event_metadata)
+
+
+async def test_auth_login_rate_limit_redis_error_emits_audit_event(
+    client: AsyncClient, db_session: AsyncSession, seed_data, monkeypatch
+) -> None:
+    from redis.exceptions import RedisError
+
+    from app.core.config import settings
+    from app.core.rate_limit import RateLimiter
+
+    outage_email = "redis-outage@alpha.test"
+
+    async def _failing_check(self: RateLimiter, ip: str, email: str) -> None:
+        raise RedisError("redis unavailable")
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(RateLimiter, "check", _failing_check)
+    resp = await client.post(
+        "/api/v1/auth/login",
+        json={"email": outage_email, "password": "AnyPassword123!"},
+    )
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Credenciales incorrectas"}
+
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    failed_events = (
+        await db_session.execute(
+            select(AuditEvent).where(AuditEvent.action == "auth.login_failed")
+        )
+    ).scalars().all()
+    matching = [
+        ev
+        for ev in failed_events
+        if ev.event_metadata.get("email_hash")
+        == hash_audit_value(outage_email, purpose="email")
+    ]
+    assert len(matching) == 1
+    ev = matching[0]
+    assert ev.event_metadata.get("reason") == "rate_limit_unavailable"
+    assert ev.ip_hash is not None
+    assert outage_email not in str(ev.event_metadata)
+
+
 async def test_user_create_and_role_change_emit_audit_events(
     db_session: AsyncSession, seed_data
 ) -> None:

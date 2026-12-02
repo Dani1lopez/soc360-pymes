@@ -313,6 +313,8 @@ async def create_scan(
     tenant_id: uuid.UUID,
     db: AsyncSession,
     event_bus: EventBus,
+    *,
+    actor: AuditActor | None = None,
 ) -> Scan:
     """Create a new scan definition; persist then publish ``scan.created``.
 
@@ -355,7 +357,7 @@ async def create_scan(
         action="scan.created",
         target_type="scan",
         target_id=scan.id,
-        actor=AuditActor(actor_type="system", tenant_id=tenant_id),
+        actor=actor or AuditActor(actor_type="system", tenant_id=tenant_id),
         metadata={"asset_id": str(scan.asset_id), "scan_type": scan.scan_type},
         tenant_id=tenant_id,
         flush=False,

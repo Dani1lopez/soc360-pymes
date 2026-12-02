@@ -46,6 +46,7 @@ from app.dependencies.event_deps import get_event_bus
 from app.event_bus import EventBus
 from app.modules.assets.models import Asset
 from app.modules.assets.ownership.gate import OwnershipRequiredError
+from app.modules.audit.service import AuditActor
 from app.modules.scans import service
 from app.modules.scans.dispatch import ScanDispatcher, get_scan_dispatcher
 from app.modules.scans.schemas import (
@@ -144,6 +145,11 @@ async def create_scan(
             tenant_id=effective_tenant_id,
             db=db,
             event_bus=event_bus,
+            actor=AuditActor(
+                actor_type="user",
+                user_id=current_user.id,
+                tenant_id=effective_tenant_id,
+            ),
         )
     except service.ScanDuplicateError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))

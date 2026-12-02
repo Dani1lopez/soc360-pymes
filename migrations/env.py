@@ -21,6 +21,11 @@ from app.modules.assets.ownership.models import (  # noqa: F401
 )
 from app.modules.audit.models import AuditEvent  # noqa: F401
 from app.modules.auth.models import RefreshToken  # noqa: F401
+from app.modules.collective_defense.models import (  # noqa: F401
+    FraudIndicator,
+    LookalikeFinding,
+    VerifiedIBAN,
+)
 from app.modules.email_posture.models import EmailPostureCheck  # noqa: F401
 from app.modules.evidence.models import (  # noqa: F401
     EvidenceChainHead,

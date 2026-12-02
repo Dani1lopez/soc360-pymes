@@ -12,6 +12,7 @@ from app.dependencies import AdminDep, CurrentUserDep, DBWithTenantDep, RedisDep
 from app.modules.collective_defense.iban import InvalidIBANError
 from app.modules.collective_defense.indicators import (
     IndicatorNotFoundError,
+    IndicatorPermissionError,
     dismiss_indicator,
     dispute_indicator,
     list_visible_indicators,
@@ -34,6 +35,7 @@ from app.modules.collective_defense.schemas import (
     VerifiedIBANResponse,
 )
 from app.modules.collective_defense.service import (
+    DomainOwnershipRequiredError,
     LookalikeNotFoundError,
     RelationshipRequiredError,
     VerifiedIBANNotFoundError,
@@ -44,6 +46,7 @@ from app.modules.collective_defense.service import (
     retire_verified_iban,
     scan_lookalikes_for_domain,
     update_lookalike_status,
+    verify_domain_owned_by_tenant,
 )
 from app.modules.users.models import User
 
@@ -52,6 +55,7 @@ router = APIRouter(prefix="/collective-defense", tags=["collective-defense"])
 _INVOICE_CHECK_LIMIT_PER_HOUR = 30
 _INDICATOR_REPORT_LIMIT_PER_HOUR = 20
 _LOOKALIKE_CHECK_LIMIT_PER_HOUR = 10
+_MUTATION_LIMIT_PER_HOUR = 60
 _WINDOW_SECONDS = 3600
 
 
@@ -123,6 +127,14 @@ async def trigger_lookalike_check(
         _LOOKALIKE_CHECK_LIMIT_PER_HOUR,
         redis,
     )
+    try:
+        await verify_domain_owned_by_tenant(
+            db, tenant_id=tenant_id, domain=payload.domain
+        )
+    except DomainOwnershipRequiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     findings, checked, wildcard, ct_degraded, new_count = (
         await scan_lookalikes_for_domain(
             db,
@@ -149,8 +161,12 @@ async def patch_lookalike_status(
     payload: LookalikeStatusUpdateRequest,
     current_user: AdminDep,
     db: DBWithTenantDep,
+    redis: RedisDep,
 ) -> LookalikeFindingResponse:
     tenant_id = _require_tenant_id(current_user)
+    await _enforce_rate_limit(
+        str(current_user.id), "cd_lookalike_update", _MUTATION_LIMIT_PER_HOUR, redis
+    )
     try:
         finding = await update_lookalike_status(
             db,
@@ -195,8 +211,12 @@ async def create_verified_iban(
     payload: VerifiedIBANCreateRequest,
     current_user: AdminDep,
     db: DBWithTenantDep,
+    redis: RedisDep,
 ) -> VerifiedIBANResponse:
     tenant_id = _require_tenant_id(current_user)
+    await _enforce_rate_limit(
+        str(current_user.id), "cd_iban_create", _MUTATION_LIMIT_PER_HOUR, redis
+    )
     try:
         row = await add_verified_iban(
             db,
@@ -205,6 +225,10 @@ async def create_verified_iban(
             raw_iban=payload.iban,
             label=payload.label,
         )
+    except IndicatorPermissionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     except InvalidIBANError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
@@ -218,8 +242,12 @@ async def delete_verified_iban(
     iban_id: UUID,
     current_user: AdminDep,
     db: DBWithTenantDep,
+    redis: RedisDep,
 ) -> VerifiedIBANResponse:
     tenant_id = _require_tenant_id(current_user)
+    await _enforce_rate_limit(
+        str(current_user.id), "cd_iban_retire", _MUTATION_LIMIT_PER_HOUR, redis
+    )
     try:
         row = await retire_verified_iban(
             db,
@@ -264,6 +292,10 @@ async def post_invoice_check(
             sender_domain=payload.sender_domain,
         )
     except RelationshipRequiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
+    except IndicatorPermissionError as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
         ) from exc
@@ -333,6 +365,10 @@ async def create_indicator(
             reason=payload.reason,
             iban_hmac_secret=settings.IBAN_HMAC_SECRET.get_secret_value(),
         )
+    except IndicatorPermissionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     except InvalidIBANError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
@@ -347,8 +383,12 @@ async def post_dispute_indicator(
     payload: FraudIndicatorDisputeRequest,
     current_user: AdminDep,
     db: DBWithTenantDep,
+    redis: RedisDep,
 ) -> FraudIndicatorResponse:
     tenant_id = _require_tenant_id(current_user)
+    await _enforce_rate_limit(
+        str(current_user.id), "cd_indicator_dispute", _MUTATION_LIMIT_PER_HOUR, redis
+    )
     try:
         row = await dispute_indicator(
             db,
@@ -357,6 +397,10 @@ async def post_dispute_indicator(
             actor_user_id=current_user.id,
             reason=payload.reason,
         )
+    except IndicatorPermissionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     except IndicatorNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
@@ -370,8 +414,12 @@ async def post_dismiss_indicator(
     indicator_id: UUID,
     current_user: AdminDep,
     db: DBWithTenantDep,
+    redis: RedisDep,
 ) -> FraudIndicatorResponse:
     tenant_id = _require_tenant_id(current_user)
+    await _enforce_rate_limit(
+        str(current_user.id), "cd_indicator_dismiss", _MUTATION_LIMIT_PER_HOUR, redis
+    )
     try:
         row = await dismiss_indicator(
             db,

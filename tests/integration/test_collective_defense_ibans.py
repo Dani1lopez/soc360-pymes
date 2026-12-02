@@ -86,6 +86,7 @@ async def test_invoice_check_match_mismatch_retired_and_no_reference(
     assert any(s.code == "iban_no_reference" for s in res_no_ref.signals)
 
     # 2. Supplier registers verified IBAN -> stored only as HMAC + last4
+    await set_tenant_context(db_session, TENANT_A_ID)
     iban_row = await add_verified_iban(
         db_session,
         tenant_id=TENANT_A_ID,
@@ -97,6 +98,7 @@ async def test_invoice_check_match_mismatch_retired_and_no_reference(
     assert VALID_ES_IBAN_1 not in iban_row.iban_hmac
 
     # 3. Customer checks matching IBAN + lookalike domain + no DMARC
+    await set_tenant_context(db_session, TENANT_B_ID)
     res_match = await check_invoice(
         db_session,
         customer_tenant_id=TENANT_B_ID,
@@ -126,6 +128,7 @@ async def test_invoice_check_match_mismatch_retired_and_no_reference(
     assert any(s.code == "iban_mismatch" for s in res_mismatch.signals)
 
     # 5. Supplier retires IBAN -> no longer active
+    await set_tenant_context(db_session, TENANT_A_ID)
     await retire_verified_iban(
         db_session,
         tenant_id=TENANT_A_ID,
@@ -136,6 +139,7 @@ async def test_invoice_check_match_mismatch_retired_and_no_reference(
     assert active == []
 
     # 6. Audit events never contain raw IBAN
+    await set_tenant_context(db_session, TENANT_B_ID)
     audits = (
         await db_session.execute(
             select(AuditEvent).where(

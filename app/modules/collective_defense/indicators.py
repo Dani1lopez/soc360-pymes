@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import set_tenant_context
 from app.modules.assets.models import Asset
 from app.modules.assets.ownership.models import AssetOwnershipDeclaration
 from app.modules.audit.service import AuditActor, record_audit_event
@@ -28,6 +29,10 @@ MAX_REPORTER_WEIGHT = 1.0
 
 class IndicatorNotFoundError(LookupError):
     """Raised when an indicator does not exist or is not visible to the tenant."""
+
+
+class IndicatorPermissionError(PermissionError):
+    """Raised when a tenant is not authorized to target or mutate an indicator."""
 
 
 async def compute_reporter_weight(db: AsyncSession, *, tenant_id: uuid.UUID) -> float:
@@ -76,22 +81,30 @@ async def _find_verified_domain_owner(
     db: AsyncSession,
     *,
     domain: str,
+    restore_tenant_id: uuid.UUID,
 ) -> uuid.UUID | None:
     """Return the tenant_id that has verified ownership of `domain`, if any."""
-    row = (
-        await db.execute(
-            select(Asset.tenant_id)
-            .join(AssetOwnershipDeclaration, AssetOwnershipDeclaration.asset_id == Asset.id)
-            .where(
-                and_(
-                    func.lower(Asset.value) == domain.lower(),
-                    AssetOwnershipDeclaration.status == "verified",
+    await set_tenant_context(db, None, is_superadmin=True)
+    try:
+        row = (
+            await db.execute(
+                select(Asset.tenant_id)
+                .join(
+                    AssetOwnershipDeclaration,
+                    AssetOwnershipDeclaration.asset_id == Asset.id,
                 )
+                .where(
+                    and_(
+                        func.lower(Asset.value) == domain.lower(),
+                        AssetOwnershipDeclaration.status == "verified",
+                    )
+                )
+                .limit(1)
             )
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    return row
+        ).scalar_one_or_none()
+        return row
+    finally:
+        await set_tenant_context(db, restore_tenant_id)
 
 
 async def report_indicator(
@@ -116,6 +129,16 @@ async def report_indicator(
         else:
             value = hmac_iban(raw_value, iban_hmac_secret)
 
+    # Finding 1: prevent arbitrary cross-tenant targeting without an active relationship
+    if target_tenant_id is not None and target_tenant_id != reporter_tenant_id:
+        related_ids = await _get_direct_related_tenant_ids(
+            db, tenant_id=reporter_tenant_id
+        )
+        if str(target_tenant_id) not in {str(r) for r in related_ids}:
+            raise IndicatorPermissionError(
+                "Active relationship required to target another tenant in an indicator"
+            )
+
     weight = await compute_reporter_weight(db, tenant_id=reporter_tenant_id)
     now = datetime.now(UTC)
     expires_at = now + timedelta(days=DEFAULT_INDICATOR_TTL_DAYS)
@@ -123,7 +146,9 @@ async def report_indicator(
 
     verified_owner_id: uuid.UUID | None = None
     if kind == "domain":
-        verified_owner_id = await _find_verified_domain_owner(db, domain=value)
+        verified_owner_id = await _find_verified_domain_owner(
+            db, domain=value, restore_tenant_id=reporter_tenant_id
+        )
         if verified_owner_id is not None:
             status = "dismissed"
 
@@ -159,19 +184,23 @@ async def report_indicator(
     )
 
     if verified_owner_id is not None:
-        await create_notification_idempotent(
-            db,
-            tenant_id=verified_owner_id,
-            kind="collective_defense.domain_report_dismissed",
-            title=f"Reporte descartado automáticamente sobre tu dominio {value}",
-            body=(
-                f"Se recibió un reporte señalando el dominio {value} como sospechoso, "
-                "pero está verificado como propio en tu cuenta y se descartó automáticamente. "
-                "Revisa tu postura de correo (SPF/DKIM/DMARC) por si alguien intenta suplantarte."
-            ),
-            link="/collective-defense",
-            dedup_key=f"cd:auto-dismiss:{indicator.id}",
-        )
+        await set_tenant_context(db, None, is_superadmin=True)
+        try:
+            await create_notification_idempotent(
+                db,
+                tenant_id=verified_owner_id,
+                kind="collective_defense.domain_report_dismissed",
+                title=f"Reporte descartado automáticamente sobre tu dominio {value}",
+                body=(
+                    f"Se recibió un reporte señalando el dominio {value} como sospechoso, "
+                    "pero está verificado como propio en tu cuenta y se descartó automáticamente. "
+                    "Revisa tu postura de correo (SPF/DKIM/DMARC) por si alguien intenta suplantarte."
+                ),
+                link="/collective-defense",
+                dedup_key=f"cd:auto-dismiss:{indicator.id}",
+            )
+        finally:
+            await set_tenant_context(db, reporter_tenant_id)
 
     return indicator
 
@@ -276,6 +305,15 @@ async def dispute_indicator(
     if indicator is None:
         raise IndicatorNotFoundError("Indicator not found")
 
+    if (
+        indicator.target_tenant_id is not None
+        and indicator.target_tenant_id != tenant_id
+        and indicator.reported_by_tenant_id != tenant_id
+    ):
+        raise IndicatorPermissionError(
+            "Only the affected or reporting tenant may dispute this indicator"
+        )
+
     indicator.status = "disputed"
     indicator.dispute_reason = reason
     indicator.disputed_by_tenant_id = tenant_id
@@ -317,6 +355,15 @@ async def dismiss_indicator(
     ).scalar_one_or_none()
     if indicator is None:
         raise IndicatorNotFoundError("Indicator not found")
+
+    if (
+        indicator.target_tenant_id is not None
+        and indicator.target_tenant_id != tenant_id
+        and indicator.reported_by_tenant_id != tenant_id
+    ):
+        raise IndicatorPermissionError(
+            "Only the affected or reporting tenant may dispute this indicator"
+        )
 
     indicator.status = "dismissed"
     await db.flush()

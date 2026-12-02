@@ -414,6 +414,19 @@ class Settings(BaseSettings):
     CRTSH_MIN_INTERVAL_SECONDS: float = 1.0
 
     @model_validator(mode="after")
+    def iban_hmac_secret_required_in_production(self) -> Settings:
+        secret = self.IBAN_HMAC_SECRET.get_secret_value()
+        if self.ENVIRONMENT == "production" and (
+            not secret
+            or secret == "dev-iban-hmac-secret-change-in-production"
+            or len(secret.encode()) < 32
+        ):
+            raise ValueError(
+                "IBAN_HMAC_SECRET must be a non-default secret of at least 32 bytes in production"
+            )
+        return self
+
+    @model_validator(mode="after")
     def lock_key_secret_required_in_production(self) -> Settings:
         secret = self.LOCK_KEY_SECRET.get_secret_value() if self.LOCK_KEY_SECRET else ""
         if (

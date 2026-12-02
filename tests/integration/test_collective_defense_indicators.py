@@ -54,6 +54,7 @@ async def test_indicator_anti_poisoning_weight_and_auto_dismiss_verified_domain(
     assert ind_low.status == "suspected"
 
     # 2. Give Tenant A a verified domain + active relationship with B
+    await set_tenant_context(db_session, None, is_superadmin=True)
     asset = Asset(
         id=uuid.uuid4(),
         tenant_id=TENANT_A_ID,
@@ -108,6 +109,7 @@ async def test_indicator_anti_poisoning_weight_and_auto_dismiss_verified_domain(
         iban_hmac_secret=secret,
     )
     assert ind_auto.status == "dismissed"
+    await set_tenant_context(db_session, TENANT_A_ID)
     notifs = (
         await db_session.execute(
             select(Notification).where(

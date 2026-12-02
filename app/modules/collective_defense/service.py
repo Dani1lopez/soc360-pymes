@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.database import set_tenant_context
 from app.core.logging import get_logger
 from app.modules.assets.models import Asset
 from app.modules.assets.ownership.models import AssetOwnershipDeclaration
@@ -59,6 +60,41 @@ class VerifiedIBANNotFoundError(LookupError):
 
 class RelationshipRequiredError(PermissionError):
     """Raised when a customer checks an invoice against an unrelated supplier."""
+
+
+class DomainOwnershipRequiredError(PermissionError):
+    """Raised when a tenant tries to scan lookalikes for an unverified domain."""
+
+
+async def verify_domain_owned_by_tenant(
+    db: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    domain: str,
+) -> None:
+    """Ensure `domain` is a verified owned asset of `tenant_id`."""
+    norm = normalize_domain(domain)
+    row = (
+        await db.execute(
+            select(Asset.id)
+            .join(
+                AssetOwnershipDeclaration,
+                AssetOwnershipDeclaration.asset_id == Asset.id,
+            )
+            .where(
+                and_(
+                    Asset.tenant_id == tenant_id,
+                    func.lower(Asset.value) == norm.lower(),
+                    AssetOwnershipDeclaration.status == "verified",
+                )
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise DomainOwnershipRequiredError(
+            "Verified domain ownership is required before scanning lookalikes"
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -558,25 +594,62 @@ async def check_invoice(
                     "Active supplier relationship required to check invoices against this tenant"
                 )
 
-        supplier_name = (
-            await db.execute(select(Tenant.name).where(Tenant.id == supplier_tenant_id))
-        ).scalar_one_or_none() or str(supplier_tenant_id)
+        # After verifying active relationship, read supplier's name, active IBAN HMACs,
+        # and verified domains under controlled cross-tenant read, then restore context.
+        await set_tenant_context(db, None, is_superadmin=True)
+        try:
+            supplier_name = (
+                await db.execute(
+                    select(Tenant.name).where(Tenant.id == supplier_tenant_id)
+                )
+            ).scalar_one_or_none() or str(supplier_tenant_id)
+
+            active_ibans = (
+                (
+                    await db.execute(
+                        select(VerifiedIBAN).where(
+                            and_(
+                                VerifiedIBAN.tenant_id == supplier_tenant_id,
+                                VerifiedIBAN.retired_at.is_(None),
+                            )
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+                if raw_iban is not None
+                else []
+            )
+
+            supplier_domains = (
+                (
+                    await db.execute(
+                        select(Asset.value)
+                        .join(
+                            AssetOwnershipDeclaration,
+                            AssetOwnershipDeclaration.asset_id == Asset.id,
+                        )
+                        .where(
+                            and_(
+                                Asset.tenant_id == supplier_tenant_id,
+                                AssetOwnershipDeclaration.status == "verified",
+                            )
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+                if sender_domain is not None
+                else []
+            )
+        finally:
+            await set_tenant_context(db, customer_tenant_id)
 
         if raw_iban is not None:
             normalized = validate_iban(raw_iban)
             candidate_hmac = hmac_iban(
                 normalized, settings.IBAN_HMAC_SECRET.get_secret_value()
             )
-            active_ibans = (
-                await db.execute(
-                    select(VerifiedIBAN).where(
-                        and_(
-                            VerifiedIBAN.tenant_id == supplier_tenant_id,
-                            VerifiedIBAN.retired_at.is_(None),
-                        )
-                    )
-                )
-            ).scalars().all()
 
             if not active_ibans:
                 iban_status = "no_reference"
@@ -622,18 +695,6 @@ async def check_invoice(
 
         if sender_domain is not None:
             norm_sender = normalize_domain(sender_domain)
-            supplier_domains = (
-                await db.execute(
-                    select(Asset.value)
-                    .join(AssetOwnershipDeclaration, AssetOwnershipDeclaration.asset_id == Asset.id)
-                    .where(
-                        and_(
-                            Asset.tenant_id == supplier_tenant_id,
-                            AssetOwnershipDeclaration.status == "verified",
-                        )
-                    )
-                )
-            ).scalars().all()
 
             for sup_dom in supplier_domains:
                 if is_lookalike_of(norm_sender, sup_dom):

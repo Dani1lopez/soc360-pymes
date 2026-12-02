@@ -65,10 +65,12 @@ async def _consume_daily_quota(
         return True
     key = _quota_key(tenant_id)
     try:
-        count = await redis.incr(key)
-        if count == 1:
-            await redis.expire(key, 86400)
-        if count > daily_limit:
+        # Atomic initialization with TTL + increment via pipeline.
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.set(key, 0, ex=86400, nx=True)
+            pipe.incr(key)
+            _init, count = await pipe.execute()
+        if int(count) > daily_limit:
             await redis.decr(key)
             return False
         return True
@@ -77,24 +79,39 @@ async def _consume_daily_quota(
 
 
 def _sanitize_evidence_for_llm(evidences: list[EvidenceRecord]) -> list[dict[str, Any]]:
-    summaries: list[dict[str, Any]] = []
-    for ev in evidences[:40]:
-        summaries.append(
-            {
-                "id": str(ev.id),
-                "kind": ev.kind,
-                "observed_at": ev.observed_at.date().isoformat(),
-                "valid_until": ev.valid_until.date().isoformat()
-                if ev.valid_until
-                else None,
-                "verification_type": (
-                    "declarado (autodeclaración)"
-                    if ev.kind == "self_declaration"
-                    else "evidencia técnica firmada"
-                ),
-            }
-        )
-    return summaries
+    # Prioritize diverse (kind, subject) pairs so older self_declaration / email_posture
+    # evidences are not drowned out by bursts of vulnerability_status_changed records.
+    selected: list[EvidenceRecord] = []
+    seen_buckets: set[tuple[str, str]] = set()
+    overflow: list[EvidenceRecord] = []
+    for ev in evidences:
+        bucket = (ev.kind, ev.subject)
+        if bucket not in seen_buckets:
+            seen_buckets.add(bucket)
+            selected.append(ev)
+        else:
+            overflow.append(ev)
+        if len(selected) >= 40:
+            break
+    if len(selected) < 40:
+        selected.extend(overflow[: 40 - len(selected)])
+
+    return [
+        {
+            "id": str(ev.id),
+            "kind": ev.kind,
+            "observed_at": ev.observed_at.date().isoformat(),
+            "valid_until": ev.valid_until.date().isoformat()
+            if ev.valid_until
+            else None,
+            "verification_type": (
+                "declarado (autodeclaración)"
+                if ev.kind == "self_declaration"
+                else "evidencia técnica firmada"
+            ),
+        }
+        for ev in selected
+    ]
 
 
 def _escape_untrusted_question(text: str) -> str:
@@ -307,7 +324,7 @@ async def propose_answer_for_question(
         if daily_limit is not None
         else getattr(settings, "COPILOT_DAILY_LLM_LIMIT", 100)
     )
-    if provider is None or not await _consume_daily_quota(redis, tenant_id, limit):
+    if provider is None:
         return manual_keyword_map(
             question_text=question_text,
             controls=controls,
@@ -320,6 +337,8 @@ async def propose_answer_for_question(
     prompt = _build_prompt(question_text, controls, evidences)
 
     for _attempt in range(2):
+        if not await _consume_daily_quota(redis, tenant_id, limit):
+            break
         raw_text, failed = await llm_safe_complete(
             provider,
             prompt,

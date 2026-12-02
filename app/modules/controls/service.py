@@ -9,10 +9,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import set_tenant_context
 from app.modules.audit.service import AuditActor, record_audit_event
 from app.modules.controls.models import Control, ControlDeclaration
 from app.modules.controls.schemas import ControlDeclarationOut
 from app.modules.evidence.service import EvidenceService
+from app.modules.transparency.service import TransparencyService
 
 
 async def list_controls(
@@ -118,6 +120,14 @@ async def declare_control(
         metadata={"control_id": control_id, "evidence_id": str(evidence.id)},
         ip=ip,
     )
+    # Append self_declaration evidence to the public F05 transparency Merkle log.
+    await set_tenant_context(db, None, is_superadmin=True)
+    try:
+        await TransparencyService().append_leaf(
+            db, record_hash=evidence.record_hash, evidence_id=evidence.id
+        )
+    finally:
+        await set_tenant_context(db, tenant_id, is_superadmin=False)
     await db.commit()
     return ControlDeclarationOut(
         id=declaration.id,

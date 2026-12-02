@@ -17,6 +17,7 @@ from fastapi import (
     status,
 )
 from redis.asyncio import Redis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.client_ip import get_request_client_ip
@@ -24,6 +25,7 @@ from app.core.redis import get_redis
 from app.dependencies.auth import enforce_enrichment_rate_limit, require_any_role
 from app.dependencies.db_deps import get_db_with_tenant
 from app.modules.questionnaires.importer import MAX_UPLOAD_BYTES
+from app.modules.questionnaires.models import Questionnaire
 from app.modules.questionnaires.schemas import (
     CopilotQuotaOut,
     QuestionnaireDetailOut,
@@ -119,14 +121,26 @@ async def upload_questionnaire_endpoint(
 )
 async def process_questionnaire_endpoint(
     questionnaire_id: UUID,
-    _: None = Depends(enforce_enrichment_rate_limit),
+    _rate_limit: None = Depends(enforce_enrichment_rate_limit),
     current_user: User = Depends(require_any_role("admin", "superadmin")),
     db: AsyncSession = Depends(get_db_with_tenant),
 ) -> QuestionnaireOut:
     tenant_id = _require_tenant(current_user)
-    q, _ = await get_questionnaire_detail(
-        db, questionnaire_id=questionnaire_id, tenant_id=tenant_id
-    )
+    q = (
+        await db.execute(
+            select(Questionnaire)
+            .where(
+                Questionnaire.id == questionnaire_id,
+                Questionnaire.tenant_id == tenant_id,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if q is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Cuestionario no encontrado",
+        )
     if q.status == "processing":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -134,8 +148,16 @@ async def process_questionnaire_endpoint(
         )
     q.status = "processing"
     await db.commit()
+    try:
+        process_questionnaire_task.delay(str(q.id), str(tenant_id))
+    except Exception as exc:
+        q.status = "failed"
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No se pudo encolar el procesamiento del cuestionario",
+        ) from exc
     await db.refresh(q)
-    process_questionnaire_task.delay(str(q.id), str(tenant_id))
     return QuestionnaireOut.model_validate(q)
 
 

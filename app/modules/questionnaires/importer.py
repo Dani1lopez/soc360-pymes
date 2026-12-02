@@ -137,11 +137,19 @@ def _parse_xlsx(content: bytes, question_column: str | None) -> tuple[list[str],
         )
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as zf:
-            if sum(info.file_size for info in zf.infolist()) > MAX_UNCOMPRESSED_XLSX_BYTES:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Archivo XLSX excede el tamaño descomprimido permitido",
-                )
+            total_uncompressed = 0
+            for info in zf.infolist():
+                with zf.open(info, "r") as member:
+                    while True:
+                        chunk = member.read(65536)
+                        if not chunk:
+                            break
+                        total_uncompressed += len(chunk)
+                        if total_uncompressed > MAX_UNCOMPRESSED_XLSX_BYTES:
+                            raise HTTPException(
+                                status_code=status.HTTP_400_BAD_REQUEST,
+                                detail="Archivo XLSX excede el tamaño descomprimido permitido",
+                            )
     except HTTPException:
         raise
     except Exception:

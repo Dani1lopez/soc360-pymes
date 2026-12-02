@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, datetime
 
@@ -38,6 +39,91 @@ async def create_notification_idempotent(
         .returning(Notification.id)
     )
     return (await db.execute(stmt)).scalar_one_or_none()
+
+
+_CVE_TOKEN_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
+
+
+def _format_kev_copy(
+    *,
+    cves: list[str],
+    supplier_name: str | None,
+) -> tuple[str, str]:
+    count = len(cves)
+    cve_list = ", ".join(cves)
+    noun = "vulnerabilidad explotada activamente" if count == 1 else "vulnerabilidades explotadas activamente"
+    if supplier_name is None:
+        title = (
+            f"Vulnerabilidad explotada activamente ({cves[0]})"
+            if count == 1
+            else f"{count} vulnerabilidades explotadas activamente ({cve_list})"
+        )
+        verb = "Se ha detectado" if count == 1 else "Se han detectado"
+        body = f"{verb} {count} {noun} ({cve_list}) sin corregir en tus activos."
+        return title[:200], body
+    title = f"Aviso de exposición KEV en {supplier_name}"
+    body = f"{supplier_name}: {count} {noun} ({cve_list}) sin corregir."
+    return title[:200], body
+
+
+async def upsert_daily_kev_notification(
+    db: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    cve_id: str,
+    link: str | None,
+    dedup_key: str,
+    supplier_name: str | None = None,
+) -> uuid.UUID | None:
+    """Create or update the daily KEV notification to group all CVEs seen that day (#78).
+
+    Returns the notification UUID when a new row is created or a new CVE is
+    appended; returns None when ``cve_id`` is already present in today's row.
+    """
+    norm_cve = cve_id.strip().upper()
+    title, body = _format_kev_copy(cves=[norm_cve], supplier_name=supplier_name)
+    inserted_id = await create_notification_idempotent(
+        db,
+        tenant_id=tenant_id,
+        kind="kev_exposure",
+        title=title,
+        body=body,
+        link=link,
+        dedup_key=dedup_key,
+    )
+    if inserted_id is not None:
+        return inserted_id
+
+    existing = (
+        await db.execute(
+            select(Notification)
+            .where(
+                and_(
+                    Notification.tenant_id == tenant_id,
+                    Notification.dedup_key == dedup_key[:160],
+                )
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        return None
+
+    existing_cves = list(
+        dict.fromkeys(m.upper() for m in _CVE_TOKEN_RE.findall(existing.body))
+    )
+    if norm_cve in existing_cves:
+        return None
+
+    merged_cves = [*existing_cves, norm_cve]
+    new_title, new_body = _format_kev_copy(
+        cves=merged_cves, supplier_name=supplier_name
+    )
+    existing.title = new_title
+    existing.body = new_body
+    existing.read_at = None
+    await db.flush()
+    return existing.id
 
 
 async def get_unread_count(db: AsyncSession, *, tenant_id: uuid.UUID) -> int:

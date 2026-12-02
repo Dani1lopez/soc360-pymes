@@ -87,6 +87,7 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
             "collective_defense.scan_lookalikes": {"queue": MAINTENANCE_QUEUE},
             "evidence.collect": {"queue": MAINTENANCE_QUEUE},
             "evidence.kev_sweep": {"queue": MAINTENANCE_QUEUE},
+            "notifications.process_kev_cascade_batch": {"queue": MAINTENANCE_QUEUE},
         },
         "task_serializer": "json",
         "result_serializer": "json",
@@ -138,6 +139,7 @@ def create_celery_app(config: BrokerSettings) -> Celery:
             "app.modules.transparency.tasks",
             "app.modules.collective_defense.tasks",
             "app.modules.evidence.tasks",
+            "app.modules.notifications.consumer",
         ],
     )
     app.add_defaults(lambda: build_celery_config(config))

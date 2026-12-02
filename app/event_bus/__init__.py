@@ -27,9 +27,3 @@ EVIDENCE_SUBSCRIBED_EVENTS: tuple[str, ...] = (
     "email_posture.checked",
     "threat_intel.kev_exposure",
 )
-
-NOTIFICATIONS_CONSUMER_GROUP = "notifications-cascade"
-NOTIFICATIONS_SUBSCRIBED_EVENTS: tuple[str, ...] = (
-    "kev.entry_added",
-    "vulnerability.created",
-)

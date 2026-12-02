@@ -35,6 +35,11 @@ describe("LandingPage", () => {
     expect(demoLinks).toHaveLength(2);
     for (const link of demoLinks) expect(link).toHaveAttribute("href", "/app");
     expect(screen.getAllByRole("link", { name: "Entrar" })[0]).toHaveAttribute("href", "/login");
+    expect(
+      screen.getByText(/libro de revisiones sellado de la seguridad de tu empresa/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/SOC de cadena/i).length).toBeGreaterThanOrEqual(1);
+    expect(document.body.textContent).not.toMatch(/certificado|nota global/i);
   });
 
   test("lists the four stations, the six modules and plans without prices", async () => {
@@ -57,6 +62,9 @@ describe("LandingPage", () => {
       "Informes",
       "Panel",
       "Usuarios y permisos",
+      "Evidencias firmadas",
+      "SOC de cadena",
+      "Consola IT y cuestionarios",
     ]);
     const plans = screen.getByRole("region", { name: "Planes" });
     expect(plans).toHaveTextContent("Free10 equipos");

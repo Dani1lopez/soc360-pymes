@@ -86,13 +86,29 @@ export const MODULES: readonly { name: string; text: string }[] = [
     name: "Usuarios y permisos",
     text: "Quién entra y qué puede hacer: lector, analista o administrador.",
   },
+  {
+    name: "Evidencias firmadas",
+    text: "Pruebas fechadas y encadenadas con Ed25519, verificables en todo momento.",
+  },
+  {
+    name: "SOC de cadena",
+    text: "Compartición con consentimiento, acuerdos SLA, dominios clon e indicadores de fraude.",
+  },
+  {
+    name: "Consola IT y cuestionarios",
+    text: "Gestión multicliente delegada y copiloto de cuestionarios citado en evidencias.",
+  },
 ];
 
 export const TRUST_POINTS: readonly string[] = [
   "Los datos de tu empresa no se mezclan con los de nadie: lo impide la propia base de datos.",
   "Si algo falla, el sistema se cierra en vez de quedarse abierto.",
   "Cada persona ve solo lo que su puesto le permite.",
+  "SOC de cadena frente a fraude por suplantación y BEC (según balances de INCIBE 017, la suplantación corporativa concentra en torno al 20 % de las consultas de empresas).",
+  "Solo evidencias fechadas y verificables, nunca puntuaciones únicas.",
 ];
+
+export const INCIBE_SOURCE_URL = "https://www.incibe.es/linea-de-ayuda-en-ciberseguridad";
 
 export const PLANS: readonly { name: string; assets: number }[] = [
   { name: "Free", assets: 10 },

@@ -25,7 +25,8 @@ export function LandingHero() {
         </h1>
         <div className="lp-title-side">
           <p className="lp-lede">
-            Revisamos cada equipo de tu red y ordenamos lo que está mal de más a menos grave.
+            El libro de revisiones sellado de la seguridad de tu empresa: verifica tu postura,
+            compártela con consentimiento y activa tu SOC de cadena.
           </p>
           <div className="lp-actions">
             <DemoLink variant="stamp" />

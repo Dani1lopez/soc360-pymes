@@ -34,7 +34,12 @@ from app.modules.users.models import User                        # noqa: E402
 # inside a process that has already imported the auth module — which is exactly
 # how it worked when the server imported it and failed when it did not.
 from app.modules.auth.models import RefreshToken  # noqa: E402, F401
-from scripts.demo_dataset import build_demo_dataset, insert_demo_dataset  # noqa: E402
+from scripts.demo_dataset import (  # noqa: E402
+    build_demo_dataset,
+    build_network_demo_dataset,
+    insert_demo_dataset,
+    insert_network_demo_dataset,
+)
 
 logger = get_logger(__name__)
 
@@ -297,6 +302,9 @@ async def seed_demo_data(stats: SeedStats, dry_run: bool) -> None:
     try:
         async with get_session_with_tenant(SEED_TENANT_ID, is_superadmin=False) as db:
             created = await insert_demo_dataset(db, dataset)
+        async with get_session_with_tenant(None, is_superadmin=True) as db:
+            net_dataset = build_network_demo_dataset(client_tenant_id=SEED_TENANT_ID)
+            created += await insert_network_demo_dataset(db, net_dataset)
     except Exception as exc:
         logger.error("seed.demo_data_error", error=str(exc))
         stats.record_error(label, str(exc))

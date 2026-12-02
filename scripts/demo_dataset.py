@@ -19,17 +19,33 @@ Rules the data keeps, because the product enforces them on real use:
 
 from __future__ import annotations
 
+import base64
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+)
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.assets.models import Asset
 from app.modules.assets.ownership.models import AssetOwnershipDeclaration
+from app.modules.collective_defense.models import LookalikeFinding
+from app.modules.delegations.models import ProviderDelegation
+from app.modules.evidence.keys import SigningKeyProvider
+from app.modules.evidence.models import EvidenceRecord
+from app.modules.evidence.service import EvidenceService
+from app.modules.remediation.models import RemediationAgreement
 from app.modules.scans.models import Scan
+from app.modules.sharing.models import ShareGrant, TenantRelationship
+from app.modules.tenants.models import Tenant
 from app.modules.vulnerabilities.models import Vulnerability
 
 # Stable namespace: the same key always yields the same ID, so a second seed run
@@ -507,4 +523,187 @@ async def insert_demo_dataset(session: AsyncSession, dataset: DemoDataset) -> in
             )
             if result.scalar_one_or_none() is not None:
                 created += 1
+    return created
+
+
+DEMO_CLIENT_TENANT_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+DEMO_SUPPLIER_TENANT_ID = uuid.UUID("00000000-0000-0000-0000-000000000002")
+DEMO_IT_PROVIDER_TENANT_ID = uuid.UUID("00000000-0000-0000-0000-000000000003")
+
+
+@dataclass(frozen=True)
+class NetworkDemoDataset:
+    tenants: list[dict[str, Any]]
+    relationships: list[dict[str, Any]]
+    grants: list[dict[str, Any]]
+    delegations: list[dict[str, Any]]
+    lookalikes: list[dict[str, Any]]
+    agreements: list[dict[str, Any]]
+    client_tenant_id: uuid.UUID
+    observed_at: datetime
+
+
+def build_network_demo_dataset(
+    *,
+    client_tenant_id: uuid.UUID = DEMO_CLIENT_TENANT_ID,
+    now: datetime | None = None,
+) -> NetworkDemoDataset:
+    """Build deterministic multi-tenant network demo rows (client, supplier, IT provider)."""
+    ref = now or datetime.now(UTC)
+    rel_id = demo_id("relationship", "gestoria-supermercado")
+    return NetworkDemoDataset(
+        client_tenant_id=client_tenant_id,
+        observed_at=ref - timedelta(days=2),
+        tenants=[
+            {
+                "id": client_tenant_id,
+                "name": "Supermercado La Plaza",
+                "slug": "supermercado-la-plaza",
+                "plan": "starter",
+                "max_assets": 25,
+                "is_active": True,
+            },
+            {
+                "id": DEMO_SUPPLIER_TENANT_ID,
+                "name": "Gestoría Norte",
+                "slug": "gestoria-norte",
+                "plan": "starter",
+                "max_assets": 25,
+                "is_active": True,
+            },
+            {
+                "id": DEMO_IT_PROVIDER_TENANT_ID,
+                "name": "Soporte IT PyME",
+                "slug": "soporte-it-pyme",
+                "plan": "pro",
+                "max_assets": 100,
+                "is_active": True,
+            },
+        ],
+        relationships=[
+            {
+                "id": rel_id,
+                "supplier_tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "customer_tenant_id": client_tenant_id,
+                "status": "active",
+                "activated_at": ref - timedelta(days=15),
+            }
+        ],
+        grants=[
+            {
+                "id": demo_id("share-grant", "gestoria-supermercado"),
+                "relationship_id": rel_id,
+                "scopes": [
+                    "email_posture",
+                    "vulnerability_summary",
+                    "kev_exposure",
+                    "remediation_metrics",
+                ],
+                "expires_at": ref + timedelta(days=180),
+            }
+        ],
+        delegations=[
+            {
+                "id": demo_id("delegation", "soporte-it-supermercado"),
+                "provider_tenant_id": DEMO_IT_PROVIDER_TENANT_ID,
+                "client_tenant_id": client_tenant_id,
+                "permissions": ["read", "manage_assets"],
+                "status": "active",
+                "expires_at": ref + timedelta(days=90),
+            }
+        ],
+        lookalikes=[
+            {
+                "id": demo_id("lookalike", "gest0ria-norte"),
+                "tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "base_domain": "gestoria-norte.example",
+                "candidate": "gest0ria-norte.example",
+                "technique": "homoglyph",
+                "has_mx": True,
+                "has_a": True,
+                "source": "ct_log",
+                "status": "new",
+            }
+        ],
+        agreements=[
+            {
+                "id": demo_id("agreement", "gestoria-sla"),
+                "relationship_id": rel_id,
+                "supplier_tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "customer_tenant_id": client_tenant_id,
+                "proposed_by_tenant_id": client_tenant_id,
+                "accepted_by_tenant_id": DEMO_SUPPLIER_TENANT_ID,
+                "rules": [
+                    {"severity": "critical", "sla_hours": 168},
+                    {"severity": "high", "sla_hours": 720},
+                ],
+                "effective_from": ref - timedelta(days=10),
+                "status": "active",
+                "accepted_at": ref - timedelta(days=10),
+            }
+        ],
+    )
+
+
+async def insert_network_demo_dataset(
+    session: AsyncSession, dataset: NetworkDemoDataset
+) -> int:
+    """Insert multi-tenant network demo rows idempotently (requires superadmin RLS)."""
+    created = 0
+    for model, rows in (
+        (Tenant, dataset.tenants),
+        (TenantRelationship, dataset.relationships),
+        (ShareGrant, dataset.grants),
+        (ProviderDelegation, dataset.delegations),
+        (LookalikeFinding, dataset.lookalikes),
+        (RemediationAgreement, dataset.agreements),
+    ):
+        for row in rows:
+            res = await session.execute(
+                pg_insert(model)
+                .values(**row)
+                .on_conflict_do_nothing()
+                .returning(model.id)
+            )
+            if res.scalar_one_or_none() is not None:
+                created += 1
+
+    # Demo-only ephemeral signing key (never reused in production).
+    priv = Ed25519PrivateKey.generate()
+    priv_b64 = base64.b64encode(
+        priv.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
+    ).decode("ascii")
+    ev_svc = EvidenceService(
+        SigningKeyProvider.from_base64(key_id="demo-only-key", private_key_b64=priv_b64)
+    )
+    await ev_svc.ensure_key_registered(session)
+    for idx, (kind, subject) in enumerate(
+        (
+            ("ownership_verified", "acme.example"),
+            ("email_posture_checked", "acme.example"),
+        ),
+        start=1,
+    ):
+        idem_key = f"demo-network-ev-{idx}"
+        already = (
+            await session.execute(
+                select(EvidenceRecord.id).where(
+                    EvidenceRecord.tenant_id == dataset.client_tenant_id,
+                    EvidenceRecord.idempotency_key == idem_key,
+                )
+            )
+        ).scalar_one_or_none()
+        if already is not None:
+            continue
+        await ev_svc.record_evidence(
+            session,
+            tenant_id=dataset.client_tenant_id,
+            kind=kind,
+            subject=subject,
+            observed_at=dataset.observed_at + timedelta(hours=idx),
+            valid_until=dataset.observed_at + timedelta(days=90),
+            payload={"demo_only": True, "subject": subject},
+            idempotency_key=idem_key,
+        )
+        created += 1
     return created

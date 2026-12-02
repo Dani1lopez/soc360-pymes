@@ -1,6 +1,13 @@
 import { DemoLink } from "./demo-link";
 import { SectionHeading } from "./section-heading";
-import { MODULES, PLANS, SOURCE_URL, STATIONS, TRUST_POINTS } from "../lib/landing-content";
+import {
+  INCIBE_SOURCE_URL,
+  MODULES,
+  PLANS,
+  SOURCE_URL,
+  STATIONS,
+  TRUST_POINTS,
+} from "../lib/landing-content";
 export function HowItWorks() {
   return (
     <section id="como-funciona" className="lp-section" aria-labelledby="how-title">
@@ -64,9 +71,14 @@ export function WhyTrust() {
           </li>
         ))}
       </ul>
-      <a className="lp-text-link" href={SOURCE_URL} rel="noreferrer">
-        Ver el código
-      </a>
+      <div className="flex flex-wrap gap-4">
+        <a className="lp-text-link" href={SOURCE_URL} rel="noreferrer">
+          Ver el código
+        </a>
+        <a className="lp-text-link" href={INCIBE_SOURCE_URL} target="_blank" rel="noreferrer">
+          Fuente INCIBE 017
+        </a>
+      </div>
     </section>
   );
 }

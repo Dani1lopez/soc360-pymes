@@ -12,7 +12,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import AsyncSessionLocal, engine, set_tenant_context
 from app.core.exceptions import (
     RedisOutageError,
     ServiceUnavailableError,
@@ -43,6 +43,7 @@ from app.modules.assets.ownership.router import router as asset_ownership_router
 from app.modules.assets.router import router as assets_router
 from app.modules.audit.router import router as audit_router
 from app.modules.evidence.router import router as evidence_router
+from app.modules.evidence.service import EvidenceService
 from app.modules.transparency.router import router as transparency_router
 from app.modules.auth.router import router as auth_router
 from app.modules.dashboard.router import router as dashboard_router
@@ -144,6 +145,30 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(
             "MockLLMProvider is not allowed in production. "
             "Set LLM_PROVIDER to a real provider (groq, openai, anthropic, etc.)."
+        )
+
+    # Guard: evidence signing key must be valid and registered at startup (F04 / #69).
+    # In production this fails closed when unconfigured; in any environment a
+    # partially or invalidly configured key fails closed immediately.
+    has_evidence_key_config = bool(
+        settings.EVIDENCE_SIGNING_KEY_ID
+        or settings.EVIDENCE_SIGNING_PRIVATE_KEY
+        or settings.EVIDENCE_SIGNING_KEY_FILE
+    )
+    if settings.ENVIRONMENT == "production" or has_evidence_key_config:
+        evidence_service = EvidenceService.from_settings()
+        async with AsyncSessionLocal() as db_session:
+            await set_tenant_context(db_session, None, is_superadmin=True)
+            await evidence_service.ensure_key_registered(db_session)
+            await db_session.commit()
+        logger.info(
+            "soc360.evidence_signing_key_ready",
+            key_id=evidence_service.key_id,
+        )
+    else:
+        logger.warning(
+            "soc360.evidence_signing_key_unconfigured",
+            environment=settings.ENVIRONMENT,
         )
 
     # Log the active LLM provider at startup for operational visibility.

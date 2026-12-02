@@ -4,6 +4,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Link, Outlet } from "@tanstack/react-router";
 import { roleLabel, useCurrentUser, useSignOut } from "@/features/auth";
 import { NotificationsBell } from "@/features/notifications";
+import { ClientSelector } from "@/features/provider-console";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { navigationFor } from "../lib/navigation";
@@ -75,6 +76,7 @@ export function AppShell() {
           <BrandMark className="md:hidden" />
           <div className="order-last flex w-full items-center gap-4 md:order-none md:w-auto">
             <TenantSwitcher />
+            <ClientSelector />
             <DataFreshness />
           </div>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">

@@ -1,18 +1,25 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { setActingTenant } from "@/api/session";
 import { currentUserQueryKey } from "@/features/auth";
 import { makeUser } from "@/test/fixtures/auth";
 import { renderShell } from "@/test/render";
 import { AppShell } from "./app-shell";
 
-beforeEach(() => vi.spyOn(window, "scrollTo").mockImplementation(() => {}));
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  setActingTenant(null);
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+afterEach(() => {
+  setActingTenant(null);
+  vi.restoreAllMocks();
+});
 
 test.each([
-  ["viewer", "Lector", 11],
-  ["analyst", "Analista", 11],
-  ["admin", "Administrador", 12],
-  ["superadmin", "Superadministrador", 12],
+  ["viewer", "Lector", 12],
+  ["analyst", "Analista", 12],
+  ["admin", "Administrador", 13],
+  ["superadmin", "Superadministrador", 13],
 ] as const)("renders %s navigation and identity", async (role, label, count) => {
   renderShell(<AppShell />, currentUserQueryKey, makeUser({ role }));
   const nav = await screen.findByRole("navigation", { name: "Navegación principal" });
@@ -34,6 +41,12 @@ test.each([
   expect(within(nav).getByRole("link", { name: "Panel" })).toHaveAttribute("aria-current", "page");
 });
 // Logout is covered end to end by app/shell-flow.test.tsx ("shell logout ends at login").
+test("shows permanent acting-tenant indicator when acting as a client", async () => {
+  setActingTenant({ id: "22222222-2222-2222-2222-222222222222", name: "Beta PyME" });
+  renderShell(<AppShell />, currentUserQueryKey, makeUser({ role: "admin" }));
+  expect(await screen.findByText("Actuando en Beta PyME")).toBeInTheDocument();
+});
+
 test("toggles the mobile menu", async () => {
   renderShell(<AppShell />, currentUserQueryKey, makeUser());
   const menu = await screen.findByRole("button", { name: "Menú" });

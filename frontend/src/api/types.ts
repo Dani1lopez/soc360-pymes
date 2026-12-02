@@ -405,6 +405,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delegations/console/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Console Clients Endpoint */
+        get: operations["list_console_clients_endpoint_api_v1_delegations_console_clients_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/granted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Granted Endpoint */
+        get: operations["list_granted_endpoint_api_v1_delegations_granted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Invitation Endpoint */
+        post: operations["create_invitation_endpoint_api_v1_delegations_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Invitation Endpoint */
+        post: operations["accept_invitation_endpoint_api_v1_delegations_invitations_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Received Endpoint */
+        get: operations["list_received_endpoint_api_v1_delegations_received_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/{delegation_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Delegation Endpoint */
+        post: operations["revoke_delegation_endpoint_api_v1_delegations__delegation_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/email-posture/domains": {
         parameters: {
             query?: never;
@@ -1612,6 +1714,48 @@ export interface components {
             /** Trend 30D */
             trend_30d: components["schemas"]["TrendDay"][];
         };
+        /** DelegationInvitationAccept */
+        DelegationInvitationAccept: {
+            /** Token */
+            token: string;
+        };
+        /** DelegationInvitationCreate */
+        DelegationInvitationCreate: {
+            /**
+             * Delegation Days
+             * @default 90
+             */
+            delegation_days: number;
+            /**
+             * Invitation Days
+             * @default 7
+             */
+            invitation_days: number;
+            /** Permissions */
+            permissions: ("read" | "manage_assets" | "run_scans" | "triage")[];
+        };
+        /** DelegationInvitationCreatedOut */
+        DelegationInvitationCreatedOut: {
+            /**
+             * Delegation Expires At
+             * Format: date-time
+             */
+            delegation_expires_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Permissions */
+            permissions: string[];
+            /** Token */
+            token: string;
+        };
         /** DiscoveryConfig */
         DiscoveryConfig: {
             /** Host Discovery */
@@ -2533,6 +2677,96 @@ export interface components {
             updated_at: string;
             /** Verified At */
             verified_at: string | null;
+        };
+        /** ProviderClientListOut */
+        ProviderClientListOut: {
+            /** Items */
+            items: components["schemas"]["ProviderClientSummaryOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** ProviderClientSummaryOut */
+        ProviderClientSummaryOut: {
+            /** Asset Count */
+            asset_count: number;
+            /** Client Name */
+            client_name: string;
+            /**
+             * Client Tenant Id
+             * Format: uuid
+             */
+            client_tenant_id: string;
+            /**
+             * Delegation Id
+             * Format: uuid
+             */
+            delegation_id: string;
+            /** Email Posture Status */
+            email_posture_status?: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Last Evidence At */
+            last_evidence_at?: string | null;
+            /** Open Kev Count */
+            open_kev_count: number;
+            /** Permissions */
+            permissions: string[];
+        };
+        /** ProviderDelegationListOut */
+        ProviderDelegationListOut: {
+            /** Items */
+            items: components["schemas"]["ProviderDelegationOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** ProviderDelegationOut */
+        ProviderDelegationOut: {
+            /** Client Name */
+            client_name?: string | null;
+            /**
+             * Client Tenant Id
+             * Format: uuid
+             */
+            client_tenant_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Permissions */
+            permissions: string[];
+            /** Provider Name */
+            provider_name?: string | null;
+            /**
+             * Provider Tenant Id
+             * Format: uuid
+             */
+            provider_tenant_id: string;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /** Status */
+            status: string;
         };
         /** RelationshipListResponse */
         RelationshipListResponse: {
@@ -4562,6 +4796,199 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_console_clients_endpoint_api_v1_delegations_console_clients_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderClientListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_granted_endpoint_api_v1_delegations_granted_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDelegationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invitation_endpoint_api_v1_delegations_invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelegationInvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationInvitationCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_invitation_endpoint_api_v1_delegations_invitations_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelegationInvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDelegationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_received_endpoint_api_v1_delegations_received_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDelegationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_delegation_endpoint_api_v1_delegations__delegation_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delegation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDelegationOut"];
                 };
             };
             /** @description Validation Error */

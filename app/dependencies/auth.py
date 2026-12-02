@@ -25,6 +25,11 @@ from app.core.security import (
     has_minimum_role,
     is_token_revoked,
 )
+from app.dependencies.acting_tenant import (
+    ACTING_TENANT_HEADER,
+    clear_acting_context,
+    resolve_acting_tenant,
+)
 from app.modules.tenants.models import Tenant
 from app.modules.users.models import User
 
@@ -172,6 +177,20 @@ async def get_current_user(
         await set_tenant_context(db, user.tenant_id, False)
 
     user.current_jti = jti
+    clear_acting_context()
+    acting_header = (
+        request.headers.get(ACTING_TENANT_HEADER)
+        if isinstance(request, Request)
+        else None
+    )
+    if acting_header:
+        await resolve_acting_tenant(
+            raw_header=acting_header,
+            user=user,
+            db=db,
+            redis=redis,
+            request=request,
+        )
     if isinstance(request, Request) and request.method.upper() in _MUTATING_METHODS:
         await _enforce_user_rate_limit(
             user.id,

@@ -15,10 +15,14 @@ const KEY = ["access", "token"].join("_");
 
 /** Dispatched on `window` when the session is gone and the SPA must show login. */
 export const SESSION_CLEARED_EVENT = "soc360:session-cleared";
+export const ACTING_TENANT_CHANGED_EVENT = "soc360:acting-tenant-changed";
+
+export type ActingTenant = { id: string; name: string };
 
 type ChannelMessage = { type: "token"; token: string } | { type: "cleared" };
 
 let bearer: string | null = null;
+let actingTenant: ActingTenant | null = null;
 let revision = 0;
 let inFlight: Promise<string | null> | null = null;
 let channel: BroadcastChannel | null = null;
@@ -30,6 +34,7 @@ function adopt(value: string): void {
 
 function drop(): void {
   bearer = null;
+  actingTenant = null;
   revision += 1;
 }
 
@@ -56,6 +61,17 @@ function publish(message: ChannelMessage): void {
 
 export function getBearer(): string | null {
   return bearer;
+}
+
+export function getActingTenant(): ActingTenant | null {
+  return actingTenant;
+}
+
+export function setActingTenant(value: ActingTenant | null): void {
+  actingTenant = value;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(ACTING_TENANT_CHANGED_EVENT));
+  }
 }
 
 /** Store a freshly issued bearer and share it with the other tabs. */

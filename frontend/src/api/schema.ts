@@ -188,3 +188,13 @@ export type SharedExcludedItemResponse = ApiSchemas["SharedExcludedItemResponse"
 export type RemediationMetricsResponse = ApiSchemas["RemediationMetricsResponse"];
 export type RemediationDisputeCreateRequest = ApiSchemas["RemediationDisputeCreateRequest"];
 export type RemediationDisputeResponse = ApiSchemas["RemediationDisputeResponse"];
+
+// Provider delegations & multi-client console (F11).
+export type DelegationPermission = ApiSchemas["DelegationInvitationCreate"]["permissions"][number];
+export type DelegationInvitationCreate = ApiSchemas["DelegationInvitationCreate"];
+export type DelegationInvitationCreatedOut = ApiSchemas["DelegationInvitationCreatedOut"];
+export type DelegationInvitationAccept = ApiSchemas["DelegationInvitationAccept"];
+export type ProviderDelegationOut = ApiSchemas["ProviderDelegationOut"];
+export type ProviderDelegationListOut = ApiSchemas["ProviderDelegationListOut"];
+export type ProviderClientSummaryOut = ApiSchemas["ProviderClientSummaryOut"];
+export type ProviderClientListOut = ApiSchemas["ProviderClientListOut"];

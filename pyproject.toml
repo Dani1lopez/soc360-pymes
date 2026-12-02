@@ -37,6 +37,7 @@ dependencies = [
     # deprecated.
     "uvicorn-worker>=0.2,<1",
     "fpdf2>=2.9.0",
+    "cryptography>=49.0.0",
 ]
 
 [project.optional-dependencies]

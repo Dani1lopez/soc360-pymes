@@ -399,6 +399,11 @@ class Settings(BaseSettings):
                 )
         return self
 
+    # Evidence Signing (F04 — private key lives outside DB: env base64 or secret file)
+    EVIDENCE_SIGNING_KEY_ID: str = ""
+    EVIDENCE_SIGNING_PRIVATE_KEY: SecretStr | None = None
+    EVIDENCE_SIGNING_KEY_FILE: str | None = None
+
     @model_validator(mode="after")
     def lock_key_secret_required_in_production(self) -> Settings:
         secret = self.LOCK_KEY_SECRET.get_secret_value() if self.LOCK_KEY_SECRET else ""

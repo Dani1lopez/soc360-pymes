@@ -9,6 +9,8 @@ logged and reported as False; it never raises into the business action.
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+import threading
 import uuid
 from typing import Any
 
@@ -18,6 +20,13 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 PUBLISH_TIMEOUT_SECONDS = 3.0
+MAX_IN_FLIGHT_PUBLISHES = 4
+_PUBLISH_EXECUTOR = ThreadPoolExecutor(
+    max_workers=MAX_IN_FLIGHT_PUBLISHES,
+    thread_name_prefix="evidence-publish",
+)
+_PUBLISH_LOCK = threading.Lock()
+_IN_FLIGHT_PUBLISHES = 0
 _RETRY_POLICY: dict[str, Any] = {
     "max_retries": 2,
     "interval_start": 0,
@@ -27,6 +36,27 @@ _RETRY_POLICY: dict[str, Any] = {
 
 
 async def _publish(task_name: str, args: list[Any]) -> bool:
+    global _IN_FLIGHT_PUBLISHES
+    with _PUBLISH_LOCK:
+        if _IN_FLIGHT_PUBLISHES >= MAX_IN_FLIGHT_PUBLISHES:
+            logger.warning(
+                "evidence_enqueue_shed",
+                task=task_name,
+                in_flight=_IN_FLIGHT_PUBLISHES,
+            )
+            return False
+        _IN_FLIGHT_PUBLISHES += 1
+
+    released = False
+
+    def _release_once() -> None:
+        nonlocal released
+        global _IN_FLIGHT_PUBLISHES
+        with _PUBLISH_LOCK:
+            if not released:
+                released = True
+                _IN_FLIGHT_PUBLISHES = max(0, _IN_FLIGHT_PUBLISHES - 1)
+
     try:
         # Lazy imports keep worker modules out of the API import path and
         # register the evidence tasks with the Celery app before lookup.
@@ -34,18 +64,39 @@ async def _publish(task_name: str, args: list[Any]) -> bool:
         from app.worker.celery_app import MAINTENANCE_QUEUE, celery_app
 
         task = celery_app.tasks[task_name]
-        await asyncio.wait_for(
-            asyncio.to_thread(
-                task.apply_async,
-                args=args,
-                queue=MAINTENANCE_QUEUE,
-                retry=True,
-                retry_policy=dict(_RETRY_POLICY),
-            ),
-            timeout=PUBLISH_TIMEOUT_SECONDS,
-        )
+
+        started_in_thread = False
+
+        def _sync_apply() -> None:
+            nonlocal started_in_thread
+            started_in_thread = True
+            try:
+                task.apply_async(
+                    args=args,
+                    queue=MAINTENANCE_QUEUE,
+                    retry=True,
+                    retry_policy=dict(_RETRY_POLICY),
+                )
+            finally:
+                _release_once()
+
+        async def _run_in_bounded_pool() -> None:
+            loop = asyncio.get_running_loop()
+            await loop.run_in_executor(_PUBLISH_EXECUTOR, _sync_apply)
+
+        try:
+            await asyncio.wait_for(
+                _run_in_bounded_pool(),
+                timeout=PUBLISH_TIMEOUT_SECONDS,
+            )
+        except TimeoutError:
+            if not started_in_thread:
+                _release_once()
+            logger.warning("evidence_enqueue_failed", task=task_name, exc_info=True)
+            return False
         return True
     except Exception:
+        _release_once()
         logger.warning("evidence_enqueue_failed", task=task_name, exc_info=True)
         return False
 

@@ -7,6 +7,7 @@ import hashlib
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import select
 
+from app.core.client_ip import get_request_client_ip
 from app.dependencies import DBDep, RedisDep
 from app.modules.evidence.models import SigningKey
 from app.modules.transparency.schemas import (
@@ -24,7 +25,7 @@ _HEX64_PATTERN = r"^[0-9a-f]{64}$"
 
 
 async def _enforce_ip_rate_limit(request: Request, redis: RedisDep) -> None:
-    ip = request.client.host if request.client else "unknown"
+    ip = get_request_client_ip(request)
     ip_hash = hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
     key = f"ratelimit:transparency:{ip_hash}"
     count = await redis.incr(key)

@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from app.core.client_ip import get_request_client_ip
 from app.core.config import settings
 from app.core.rate_limit import UserRateLimiter
 from app.dependencies import AdminDep, CurrentUserDep, DBWithTenantDep, RedisDep
@@ -64,7 +65,7 @@ async def _enforce_accept_rate_limit(
     if not settings.RATE_LIMIT_ENABLED:
         return
     limiter = UserRateLimiter(redis)
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_request_client_ip(request)
     for key, bucket in (
         (str(user_id), "sharing_accept_user"),
         (f"ip:{client_ip}", "sharing_accept_ip"),
@@ -121,7 +122,7 @@ async def create_sharing_invitation(
         target_type="relationship_invitation",
         target_id=invitation.id,
         metadata={"direction": body.direction},
-        ip=request.client.host if request.client else None,
+        ip=get_request_client_ip(request),
     )
     await db.commit()
     return InvitationCreateResponse(
@@ -176,7 +177,7 @@ async def accept_sharing_invitation(
         action="sharing.invitation_accepted",
         target_type="tenant_relationship",
         target_id=rel.id,
-        ip=request.client.host if request.client else None,
+        ip=get_request_client_ip(request),
     )
     await db.commit()
     return RelationshipResponse.model_validate(rel)
@@ -246,7 +247,7 @@ async def revoke_sharing_relationship(
         action="sharing.relationship_revoked",
         target_type="tenant_relationship",
         target_id=rel.id,
-        ip=request.client.host if request.client else None,
+        ip=get_request_client_ip(request),
     )
     await db.commit()
     return RelationshipResponse.model_validate(rel)
@@ -297,7 +298,7 @@ async def create_sharing_grant(
         target_type="share_grant",
         target_id=grant.id,
         metadata={"scopes": list(grant.scopes)},
-        ip=request.client.host if request.client else None,
+        ip=get_request_client_ip(request),
     )
     await db.commit()
     return ShareGrantResponse.model_validate(grant)
@@ -342,7 +343,7 @@ async def revoke_sharing_grant(
         action="sharing.grant_revoked",
         target_type="share_grant",
         target_id=grant.id,
-        ip=request.client.host if request.client else None,
+        ip=get_request_client_ip(request),
     )
     await db.commit()
     return ShareGrantResponse.model_validate(grant)
@@ -379,7 +380,7 @@ async def get_supplier_profile(
         supplier_tenant_id=supplier_tenant_id,
         customer_tenant_id=tenant_id,
         relationship_id=relationship_id,
-        ip=request.client.host if request.client else None,
+        ip=get_request_client_ip(request),
     )
     await db.commit()
 

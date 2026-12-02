@@ -26,6 +26,7 @@ def make_settings(**overrides):
         POSTGRES_PASSWORD="test",
         POSTGRES_DB="test",
         SECRET_KEY="".join(chr(ord("a") + (i % 26)) for i in range(128)),
+        IBAN_HMAC_SECRET="test-iban-hmac-secret-at-least-32-bytes-long!",
         LLM_PROVIDER="ollama",
         ENVIRONMENT="development",
     )

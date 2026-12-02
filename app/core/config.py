@@ -407,6 +407,7 @@ class Settings(BaseSettings):
 
     # Collective Defense (F09 — IBAN HMAC & crt.sh CT log parameters)
     IBAN_HMAC_SECRET: SecretStr = SecretStr("dev-iban-hmac-secret-change-in-production")
+    IBAN_HMAC_PREVIOUS_SECRET: SecretStr = SecretStr("")
     IBAN_HMAC_KEY_VERSION: int = 1
     CRTSH_BASE_URL: str = "https://crt.sh"
     CRTSH_TIMEOUT_SECONDS: float = 15.0

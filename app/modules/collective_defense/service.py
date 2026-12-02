@@ -235,39 +235,43 @@ async def _notify_impersonation_finding(
     )
 
     # Fan-out to active customers with `impersonation_alerts` scope
-    customer_ids = (
-        await db.execute(
-            select(TenantRelationship.customer_tenant_id)
-            .join(
-                ShareGrant,
-                ShareGrant.relationship_id == TenantRelationship.id,
-            )
-            .where(
-                and_(
-                    TenantRelationship.supplier_tenant_id == supplier_tenant_id,
-                    TenantRelationship.status == "active",
-                    ShareGrant.revoked_at.is_(None),
-                    ShareGrant.scopes.any("impersonation_alerts"),
+    await set_tenant_context(db, None, is_superadmin=True)
+    try:
+        customer_ids = (
+            await db.execute(
+                select(TenantRelationship.customer_tenant_id)
+                .join(
+                    ShareGrant,
+                    ShareGrant.relationship_id == TenantRelationship.id,
+                )
+                .where(
+                    and_(
+                        TenantRelationship.supplier_tenant_id == supplier_tenant_id,
+                        TenantRelationship.status == "active",
+                        ShareGrant.revoked_at.is_(None),
+                        ShareGrant.scopes.contains(["impersonation_alerts"]),
+                    )
                 )
             )
-        )
-    ).scalars().all()
+        ).scalars().all()
 
-    for cust_id in set(customer_ids):
-        await create_notification_idempotent(
-            db,
-            tenant_id=cust_id,
-            kind="collective_defense.supplier_lookalike_detected",
-            title=f"Aviso de suplantación potencial de {supplier_name}: {candidate}",
-            body=(
-                f"El dominio sospechoso {candidate} se parece al dominio oficial "
-                f"{base_domain} de tu proveedor {supplier_name}. "
-                "Desconfía de correos o cambios de IBAN procedentes de ese dominio y "
-                "verifica cualquier factura antes de pagar."
-            ),
-            link="/collective-defense",
-            dedup_key=dedup,
-        )
+        for cust_id in set(customer_ids):
+            await create_notification_idempotent(
+                db,
+                tenant_id=cust_id,
+                kind="collective_defense.supplier_lookalike_detected",
+                title=f"Aviso de suplantación potencial de {supplier_name}: {candidate}",
+                body=(
+                    f"El dominio sospechoso {candidate} se parece al dominio oficial "
+                    f"{base_domain} de tu proveedor {supplier_name}. "
+                    "Desconfía de correos o cambios de IBAN procedentes de ese dominio y "
+                    "verifica cualquier factura antes de pagar."
+                ),
+                link="/collective-defense",
+                dedup_key=dedup,
+            )
+    finally:
+        await set_tenant_context(db, supplier_tenant_id, is_superadmin=False)
 
 
 async def scan_lookalikes_for_domain(
@@ -647,9 +651,12 @@ async def check_invoice(
 
         if raw_iban is not None:
             normalized = validate_iban(raw_iban)
-            candidate_hmac = hmac_iban(
-                normalized, settings.IBAN_HMAC_SECRET.get_secret_value()
-            )
+            candidate_hmacs = [
+                hmac_iban(normalized, settings.IBAN_HMAC_SECRET.get_secret_value())
+            ]
+            prev_secret = settings.IBAN_HMAC_PREVIOUS_SECRET.get_secret_value()
+            if prev_secret:
+                candidate_hmacs.append(hmac_iban(normalized, prev_secret))
 
             if not active_ibans:
                 iban_status = "no_reference"
@@ -664,8 +671,9 @@ async def check_invoice(
                 )
             else:
                 matched = any(
-                    hmac.compare_digest(row.iban_hmac, candidate_hmac)
+                    hmac.compare_digest(row.iban_hmac, cand)
                     for row in active_ibans
+                    for cand in candidate_hmacs
                 )
                 if matched:
                     iban_status = "matched"

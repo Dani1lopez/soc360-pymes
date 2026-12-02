@@ -26,6 +26,7 @@ from app.modules.collective_defense.models import (  # noqa: F401
     LookalikeFinding,
     VerifiedIBAN,
 )
+from app.modules.controls.models import Control, ControlDeclaration  # noqa: F401
 from app.modules.delegations.models import (  # noqa: F401
     DelegationInvitation,
     ProviderDelegation,
@@ -38,6 +39,10 @@ from app.modules.evidence.models import (  # noqa: F401
 )
 from app.modules.incidents.models import Incident  # noqa: F401
 from app.modules.notifications.models import Notification  # noqa: F401
+from app.modules.questionnaires.models import (  # noqa: F401
+    Questionnaire,
+    QuestionnaireItem,
+)
 from app.modules.remediation.models import (  # noqa: F401
     RemediationAgreement,
     RemediationDispute,

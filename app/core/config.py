@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     LLM_TEMPERATURE: float = 0.1
 
     ENRICHMENT_ENABLED: bool = False
+    COPILOT_DAILY_LLM_LIMIT: int = 100
     ENRICHMENT_LANGUAGE: str = "en"
     ENRICHMENT_MAX_CONCURRENCY: int = Field(default=3, ge=1)
     ENRICHMENT_BUDGET_SECONDS: int = Field(default=120, gt=0)

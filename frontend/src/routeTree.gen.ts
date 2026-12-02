@@ -18,6 +18,7 @@ import { Route as AppAuthenticatedAdminRouteImport } from './routes/app/_authent
 import { Route as AppAuthenticatedReaderRouteImport } from './routes/app/_authenticated/_reader'
 import { Route as AppAuthenticatedCollectiveDefenseRouteImport } from './routes/app/_authenticated/collective-defense'
 import { Route as AppAuthenticatedConsolaProveedorRouteImport } from './routes/app/_authenticated/consola-proveedor'
+import { Route as AppAuthenticatedCuestionariosRouteImport } from './routes/app/_authenticated/cuestionarios'
 import { Route as AppAuthenticatedForbiddenRouteImport } from './routes/app/_authenticated/forbidden'
 import { Route as AppAuthenticatedAdminUsersRouteImport } from './routes/app/_authenticated/_admin/users'
 import { Route as AppAuthenticatedReaderIndexRouteImport } from './routes/app/_authenticated/_reader/index'
@@ -80,6 +81,12 @@ const AppAuthenticatedConsolaProveedorRoute =
   AppAuthenticatedConsolaProveedorRouteImport.update({
     id: '/consola-proveedor',
     path: '/consola-proveedor',
+    getParentRoute: () => AppAuthenticatedRoute,
+  } as any)
+const AppAuthenticatedCuestionariosRoute =
+  AppAuthenticatedCuestionariosRouteImport.update({
+    id: '/cuestionarios',
+    path: '/cuestionarios',
     getParentRoute: () => AppAuthenticatedRoute,
   } as any)
 const AppAuthenticatedForbiddenRoute =
@@ -199,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppAuthenticatedReaderRouteWithChildren
   '/app/collective-defense': typeof AppAuthenticatedCollectiveDefenseRoute
   '/app/consola-proveedor': typeof AppAuthenticatedConsolaProveedorRoute
+  '/app/cuestionarios': typeof AppAuthenticatedCuestionariosRoute
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
@@ -226,6 +234,7 @@ export interface FileRoutesByTo {
   '/app': typeof AppAuthenticatedReaderIndexRoute
   '/app/collective-defense': typeof AppAuthenticatedCollectiveDefenseRoute
   '/app/consola-proveedor': typeof AppAuthenticatedConsolaProveedorRoute
+  '/app/cuestionarios': typeof AppAuthenticatedCuestionariosRoute
   '/app/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/assets': typeof AppAuthenticatedReaderAssetsRoute
@@ -253,6 +262,7 @@ export interface FileRoutesById {
   '/app/_authenticated/_reader': typeof AppAuthenticatedReaderRouteWithChildren
   '/app/_authenticated/collective-defense': typeof AppAuthenticatedCollectiveDefenseRoute
   '/app/_authenticated/consola-proveedor': typeof AppAuthenticatedConsolaProveedorRoute
+  '/app/_authenticated/cuestionarios': typeof AppAuthenticatedCuestionariosRoute
   '/app/_authenticated/forbidden': typeof AppAuthenticatedForbiddenRoute
   '/app/_authenticated/_admin/users': typeof AppAuthenticatedAdminUsersRoute
   '/app/_authenticated/_reader/assets': typeof AppAuthenticatedReaderAssetsRoute
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/app/collective-defense'
     | '/app/consola-proveedor'
+    | '/app/cuestionarios'
     | '/app/forbidden'
     | '/app/users'
     | '/app/assets'
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/app/collective-defense'
     | '/app/consola-proveedor'
+    | '/app/cuestionarios'
     | '/app/forbidden'
     | '/app/users'
     | '/app/assets'
@@ -335,6 +347,7 @@ export interface FileRouteTypes {
     | '/app/_authenticated/_reader'
     | '/app/_authenticated/collective-defense'
     | '/app/_authenticated/consola-proveedor'
+    | '/app/_authenticated/cuestionarios'
     | '/app/_authenticated/forbidden'
     | '/app/_authenticated/_admin/users'
     | '/app/_authenticated/_reader/assets'
@@ -426,6 +439,13 @@ declare module '@tanstack/react-router' {
       path: '/consola-proveedor'
       fullPath: '/app/consola-proveedor'
       preLoaderRoute: typeof AppAuthenticatedConsolaProveedorRouteImport
+      parentRoute: typeof AppAuthenticatedRoute
+    }
+    '/app/_authenticated/cuestionarios': {
+      id: '/app/_authenticated/cuestionarios'
+      path: '/cuestionarios'
+      fullPath: '/app/cuestionarios'
+      preLoaderRoute: typeof AppAuthenticatedCuestionariosRouteImport
       parentRoute: typeof AppAuthenticatedRoute
     }
     '/app/_authenticated/forbidden': {
@@ -652,6 +672,7 @@ interface AppAuthenticatedRouteChildren {
   AppAuthenticatedReaderRoute: typeof AppAuthenticatedReaderRouteWithChildren
   AppAuthenticatedCollectiveDefenseRoute: typeof AppAuthenticatedCollectiveDefenseRoute
   AppAuthenticatedConsolaProveedorRoute: typeof AppAuthenticatedConsolaProveedorRoute
+  AppAuthenticatedCuestionariosRoute: typeof AppAuthenticatedCuestionariosRoute
   AppAuthenticatedForbiddenRoute: typeof AppAuthenticatedForbiddenRoute
 }
 
@@ -661,6 +682,7 @@ const AppAuthenticatedRouteChildren: AppAuthenticatedRouteChildren = {
   AppAuthenticatedCollectiveDefenseRoute:
     AppAuthenticatedCollectiveDefenseRoute,
   AppAuthenticatedConsolaProveedorRoute: AppAuthenticatedConsolaProveedorRoute,
+  AppAuthenticatedCuestionariosRoute: AppAuthenticatedCuestionariosRoute,
   AppAuthenticatedForbiddenRoute: AppAuthenticatedForbiddenRoute,
 }
 

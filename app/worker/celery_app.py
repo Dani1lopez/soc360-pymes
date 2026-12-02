@@ -127,6 +127,10 @@ def build_celery_config(config: BrokerSettings) -> dict[str, Any]:
                 "task": "remediation.refresh_projections",
                 "schedule": crontab(minute=45, hour=2),
             },
+            "questionnaires.purge_expired": {
+                "task": "questionnaires.purge_expired",
+                "schedule": crontab(minute=15, hour=5),
+            },
         },
         "timezone": "UTC",
         "enable_utc": True,
@@ -146,6 +150,7 @@ def create_celery_app(config: BrokerSettings) -> Celery:
             "app.modules.evidence.tasks",
             "app.modules.notifications.consumer",
             "app.modules.remediation.tasks",
+            "app.modules.questionnaires.tasks",
         ],
     )
     app.add_defaults(lambda: build_celery_config(config))

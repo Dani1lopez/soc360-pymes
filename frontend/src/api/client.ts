@@ -20,8 +20,12 @@ function buildInit(path: string, options: ApiRequestOptions): RequestInit {
   const merged = new Headers(headers);
   const init: RequestInit = { ...rest, credentials: "include", headers: merged };
   if (body !== undefined) {
-    if (!merged.has("Content-Type")) merged.set("Content-Type", "application/json");
-    init.body = JSON.stringify(body);
+    if (body instanceof FormData) {
+      init.body = body;
+    } else {
+      if (!merged.has("Content-Type")) merged.set("Content-Type", "application/json");
+      init.body = JSON.stringify(body);
+    }
   }
   if (auth) {
     const current = getBearer();

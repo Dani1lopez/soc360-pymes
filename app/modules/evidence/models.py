@@ -30,6 +30,7 @@ EVIDENCE_KINDS = (
     "vulnerability_status_changed",
     "email_posture_checked",
     "kev_exposure",
+    "self_declaration",
 )
 
 

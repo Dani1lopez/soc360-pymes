@@ -16,10 +16,10 @@ afterEach(() => {
 });
 
 test.each([
-  ["viewer", "Lector", 12],
-  ["analyst", "Analista", 12],
-  ["admin", "Administrador", 13],
-  ["superadmin", "Superadministrador", 13],
+  ["viewer", "Lector", 13],
+  ["analyst", "Analista", 13],
+  ["admin", "Administrador", 14],
+  ["superadmin", "Superadministrador", 14],
 ] as const)("renders %s navigation and identity", async (role, label, count) => {
   renderShell(<AppShell />, currentUserQueryKey, makeUser({ role }));
   const nav = await screen.findByRole("navigation", { name: "Navegación principal" });

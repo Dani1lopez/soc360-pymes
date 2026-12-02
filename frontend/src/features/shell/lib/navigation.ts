@@ -25,6 +25,7 @@ type NavigationItem = {
     | "/app/perfil"
     | "/app/proveedores"
     | "/app/consola-proveedor"
+    | "/app/cuestionarios"
     | "/app/notificaciones"
     | "/app/incidentes"
     | "/app/scans"
@@ -79,6 +80,13 @@ export const NAV_ITEMS: readonly NavigationItem[] = [
     allowed: READ_ROLES,
     icon: ShieldAlert,
     keywords: ["msp", "proveedor", "delegacion", "clientes", "consola"],
+  },
+  {
+    label: "Cuestionarios",
+    to: "/app/cuestionarios",
+    allowed: READ_ROLES,
+    icon: FileText,
+    keywords: ["cuestionarios", "controles", "nis2", "ens", "iso27001"],
   },
   {
     label: "Notificaciones",

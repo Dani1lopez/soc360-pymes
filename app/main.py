@@ -55,6 +55,8 @@ from app.modules.sharing.router import router as sharing_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.incidents.router import router as incidents_router
 from app.modules.collective_defense.router import router as collective_defense_router
+from app.modules.controls.router import router as controls_router
+from app.modules.questionnaires.router import router as questionnaires_router
 from app.modules.remediation.router import router as remediation_router
 from app.modules.tenants.router import router as tenants_router
 from app.modules.users.router import router as users_router
@@ -297,6 +299,8 @@ def create_app() -> FastAPI:
     app.include_router(collective_defense_router, prefix="/api/v1")
     app.include_router(remediation_router, prefix="/api/v1")
     app.include_router(delegations_router, prefix="/api/v1")
+    app.include_router(controls_router, prefix="/api/v1")
+    app.include_router(questionnaires_router, prefix="/api/v1")
 
     # PR4 #260 — inline ``/metrics`` route (matches /health pattern).
     # Auth runs BEFORE any Prometheus rendering so unauthenticated scrapers cannot

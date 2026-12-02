@@ -27,6 +27,20 @@ def upgrade() -> None:
         sa.CheckConstraint("id = 1", name="chk_transparency_log_state_singleton"),
     )
     op.execute("INSERT INTO transparency_log_state (id, next_index) VALUES (1, 0)")
+    op.execute("ALTER TABLE transparency_log_state ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE transparency_log_state FORCE ROW LEVEL SECURITY")
+    op.execute("""
+        CREATE POLICY rls_transparency_log_state_select ON transparency_log_state
+        FOR SELECT USING (true)
+    """)
+    op.execute("""
+        CREATE POLICY rls_transparency_log_state_write ON transparency_log_state
+        FOR ALL
+        USING (current_setting('app.is_superadmin', TRUE) = 'true')
+        WITH CHECK (current_setting('app.is_superadmin', TRUE) = 'true')
+    """)
+    op.execute("REVOKE DELETE ON transparency_log_state FROM PUBLIC")
+    op.execute("REVOKE DELETE ON transparency_log_state FROM soc360_app")
     op.execute("GRANT SELECT, INSERT, UPDATE ON transparency_log_state TO soc360_app")
 
     op.create_table(

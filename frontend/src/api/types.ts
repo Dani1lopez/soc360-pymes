@@ -142,6 +142,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audit Events
+         * @description List append-only audit events scoped by tenant RLS with cursor pagination.
+         */
+        get: operations["get_audit_events_api_v1_audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -743,6 +763,50 @@ export interface components {
             type?: ("ip" | "domain" | "hostname" | "web_app" | "subnet" | "cloud_resource") | null;
             /** Value */
             value?: string | null;
+        };
+        /** AuditEventPageResponse */
+        AuditEventPageResponse: {
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
+            /** Items */
+            items: components["schemas"]["AuditEventResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** AuditEventResponse */
+        AuditEventResponse: {
+            /** Action */
+            action: string;
+            /**
+             * Actor Type
+             * @enum {string}
+             */
+            actor_type: "user" | "system" | "share_grantee";
+            /** Actor User Id */
+            actor_user_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ip Hash */
+            ip_hash: string | null;
+            /** Metadata */
+            metadata: Record<string, never>;
+            /** Target Id */
+            target_id: string | null;
+            /** Target Type */
+            target_type: string;
+            /** Tenant Id */
+            tenant_id: string | null;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -2032,6 +2096,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnershipDeclarationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_events_api_v1_audit_events_get: {
+        parameters: {
+            query?: {
+                action?: string | null;
+                target_type?: string | null;
+                from_dt?: string | null;
+                to_dt?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPageResponse"];
                 };
             };
             /** @description Validation Error */

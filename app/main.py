@@ -41,6 +41,7 @@ from app.core.redis import close_pool, get_redis_client, ping_redis_with_retry
 from app.event_bus import EventBus, EventConsumer, drain_dlq_tasks
 from app.modules.assets.ownership.router import router as asset_ownership_router
 from app.modules.assets.router import router as assets_router
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.enrichment.router import router as enrichment_router
@@ -277,6 +278,7 @@ def create_app() -> FastAPI:
     app.include_router(reports_router, prefix="/api/v1")
     app.include_router(dashboard_router, prefix="/api/v1")
     app.include_router(enrichment_router, prefix="/api/v1")
+    app.include_router(audit_router, prefix="/api/v1")
 
     # PR4 #260 — inline ``/metrics`` route (matches /health pattern).
     # Auth runs BEFORE any Prometheus rendering so unauthenticated scrapers cannot

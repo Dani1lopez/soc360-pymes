@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.assets import service as assets_service
+from app.modules.audit.service import AuditActor, record_audit_event
 from app.modules.assets.ownership.models import AssetOwnershipDeclaration
 from app.modules.assets.ownership.verifiers import (
     HttpFetch,
@@ -167,6 +168,15 @@ async def verify_ownership(
         asset.asset_type, asset.value, resolver=resolver
     )
     await db.flush()
+    await record_audit_event(
+        db,
+        action="asset.ownership_verified",
+        target_type="asset",
+        target_id=asset.id,
+        actor=AuditActor(actor_type="system", tenant_id=declaration.tenant_id),
+        metadata={"method": declaration.method, "declaration_id": str(declaration.id)},
+        tenant_id=declaration.tenant_id,
+    )
     return declaration
 
 
@@ -204,6 +214,19 @@ async def approve_ownership(
     declaration.verified_at = datetime.now(timezone.utc)
     declaration.approved_by_user_id = approved_by_user_id
     await db.flush()
+    await record_audit_event(
+        db,
+        action="asset.ownership_verified",
+        target_type="asset",
+        target_id=declaration.asset_id,
+        actor=AuditActor(
+            actor_type="user",
+            user_id=approved_by_user_id,
+            tenant_id=declaration.tenant_id,
+        ),
+        metadata={"method": "declaration", "declaration_id": str(declaration.id)},
+        tenant_id=declaration.tenant_id,
+    )
     return declaration
 
 
@@ -232,4 +255,13 @@ async def revoke_ownership(
             changed = True
     if changed:
         await db.flush()
+        await record_audit_event(
+            db,
+            action="asset.ownership_revoked",
+            target_type="asset",
+            target_id=asset_id,
+            actor=AuditActor(actor_type="system", tenant_id=declarations[0].tenant_id),
+            metadata={"declaration_id": str(declarations[0].id)},
+            tenant_id=declarations[0].tenant_id,
+        )
     return declarations[0]

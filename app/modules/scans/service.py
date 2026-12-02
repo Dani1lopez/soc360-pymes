@@ -30,6 +30,7 @@ from app.event_schemas import (
     ScanUpdatedEvent,
 )
 from app.modules.assets.ownership.gate import ensure_scan_authorized
+from app.modules.audit.service import AuditActor, record_audit_event
 from app.modules.scans.models import Scan
 from app.modules.scans.schemas import ScanCreateRequest, ScanUpdate
 from app.modules.scans.state import transition_scan
@@ -349,6 +350,16 @@ async def create_scan(
             raise ScanAssetNotFoundError("scan asset not found") from exc
         raise
 
+    await record_audit_event(
+        db,
+        action="scan.created",
+        target_type="scan",
+        target_id=scan.id,
+        actor=AuditActor(actor_type="system", tenant_id=tenant_id),
+        metadata={"asset_id": str(scan.asset_id), "scan_type": scan.scan_type},
+        tenant_id=tenant_id,
+        flush=False,
+    )
     await db.commit()
 
     # Capture-after-flush / publish-after-commit: the snapshot is read from

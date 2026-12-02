@@ -18,6 +18,7 @@ from app.core.security import (
     revoke_all_user_access_tokens,
     validate_password_length,
 )
+from app.modules.audit.service import AuditActor, record_audit_event
 from app.modules.auth.service import _revoke_all_user_tokens
 from app.modules.tenants.models import Tenant
 from app.modules.users.models import User
@@ -91,6 +92,16 @@ async def create_user(data: UserCreate | UserInternalCreate, db: AsyncSession) -
             raise UserError("El email ya está registrado", status_code=409) from exc
         raise
     await db.refresh(user)
+    await record_audit_event(
+        db,
+        action="user.created",
+        target_type="user",
+        target_id=user.id,
+        actor=AuditActor(actor_type="system", tenant_id=user.tenant_id),
+        metadata={"role": user.role},
+        tenant_id=user.tenant_id,
+        flush=False,
+    )
     return user
 
 
@@ -168,6 +179,7 @@ async def update_user(
     if "full_name" in update_data:
         user.full_name = update_data["full_name"].strip()
 
+    previous_role = getattr(user, "role", None)
     if "role" in update_data:
         user.role = update_data["role"].value
 
@@ -175,6 +187,21 @@ async def update_user(
         user.is_active = update_data["is_active"]
 
     await db.flush()
+    if "role" in update_data and user.role != previous_role:
+        await record_audit_event(
+            db,
+            action="user.role_changed",
+            target_type="user",
+            target_id=user.id,
+            actor=AuditActor(
+                actor_type="user",
+                user_id=current_user.id,
+                tenant_id=user.tenant_id,
+            ),
+            metadata={"from_role": previous_role, "to_role": user.role},
+            tenant_id=user.tenant_id,
+            flush=False,
+        )
 
     # Revocar tokens solo si hubo transición True → False
     if is_deactivating:

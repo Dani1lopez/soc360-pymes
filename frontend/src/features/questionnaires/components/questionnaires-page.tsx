@@ -37,6 +37,8 @@ export function QuestionnairesPage() {
 
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
+  const [questionColumn, setQuestionColumn] = useState("");
+  const [exportError, setExportError] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [declareControlId, setDeclareControlId] = useState("ctrl-mfa-access");
@@ -53,23 +55,32 @@ export function QuestionnairesPage() {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("name", name.trim() || file.name);
+    if (questionColumn.trim()) {
+      fd.append("question_column", questionColumn.trim());
+    }
     uploadMutation.mutate(fd, {
       onSuccess: (created) => {
         setSelectedId(created.id);
         setFile(null);
         setName("");
+        setQuestionColumn("");
       },
     });
   };
 
   const handleExport = async (id: string, qName: string) => {
-    const blob = await exportQuestionnaire(id);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${qName.replace(/[^a-zA-Z0-9_-]/g, "_")}_respondido.xlsx`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setExportError(null);
+    try {
+      const blob = await exportQuestionnaire(id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${qName.replace(/[^a-zA-Z0-9_-]/g, "_")}_respondido.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "No se pudo exportar el cuestionario.");
+    }
   };
 
   const handleDeclare = (e: React.FormEvent) => {
@@ -125,6 +136,19 @@ export function QuestionnairesPage() {
               />
             </div>
             <div>
+              <label htmlFor="q-col" className="block text-xs font-medium">
+                Columna de preguntas (opcional)
+              </label>
+              <input
+                id="q-col"
+                type="text"
+                value={questionColumn}
+                onChange={(e) => setQuestionColumn(e.target.value)}
+                placeholder="Auto-detectar"
+                className="mt-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
               <label htmlFor="q-file" className="block text-xs font-medium">
                 Archivo (.xlsx / .csv)
               </label>
@@ -140,7 +164,33 @@ export function QuestionnairesPage() {
               {uploadMutation.isPending ? "Subiendo..." : "Subir"}
             </Button>
           </form>
+          {uploadMutation.isError && (
+            <p
+              role="alert"
+              className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              {uploadMutation.error?.message ?? "No se pudo subir el cuestionario."}
+            </p>
+          )}
         </SectionCard>
+      )}
+
+      {(processMutation.isError ||
+        deleteMutation.isError ||
+        itemMutation.isError ||
+        declareMutation.isError ||
+        exportError) && (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        >
+          {exportError ??
+            processMutation.error?.message ??
+            deleteMutation.error?.message ??
+            itemMutation.error?.message ??
+            declareMutation.error?.message ??
+            "No se pudo completar la operación."}
+        </p>
       )}
 
       <SectionCard

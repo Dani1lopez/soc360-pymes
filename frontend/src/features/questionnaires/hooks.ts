@@ -54,6 +54,10 @@ export function useQuestionnaires() {
   return useQuery({
     queryKey: QUESTIONNAIRES_KEY,
     queryFn: () => listQuestionnaires(),
+    refetchInterval: (query) => {
+      const items = query.state.data?.items ?? [];
+      return items.some((q) => q.status === "processing") ? 3000 : false;
+    },
   });
 }
 
@@ -62,6 +66,8 @@ export function useQuestionnaireDetail(id: string | null) {
     queryKey: ["questionnaires", "detail", id],
     queryFn: () => getQuestionnaireDetail(id!),
     enabled: Boolean(id),
+    refetchInterval: (query) =>
+      query.state.data?.questionnaire.status === "processing" ? 3000 : false,
   });
 }
 

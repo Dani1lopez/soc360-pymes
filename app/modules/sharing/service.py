@@ -7,6 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import set_tenant_context
@@ -90,7 +91,11 @@ async def accept_invitation(
         activated_at=now,
     )
     db.add(relationship)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            await db.flush()
+    except IntegrityError as exc:
+        raise SharingConflictError("Active relationship already exists") from exc
     return relationship
 
 

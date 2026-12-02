@@ -169,6 +169,7 @@ async def create_vulnerability(
             raise VulnerabilityScanNotFoundError("vulnerability scan not found") from exc
         raise
 
+    await _hydrate_threat_intel(db, vulnerability)
     await db.commit()
     if vulnerability.cve_id:
         await enqueue_kev_sweep([vulnerability.cve_id])
@@ -207,6 +208,37 @@ def _attach_threat_intel(
     setattr(vuln, "_in_kev", bool(in_kev))
     setattr(vuln, "_kev_due_date", kev_due_date)
     return vuln
+
+
+async def _hydrate_threat_intel(
+    db: AsyncSession, vulnerability: Vulnerability
+) -> Vulnerability:
+    """Populate KEV/EPSS attributes on a newly created or updated Vulnerability."""
+    raw_cve = (vulnerability.cve_id or "").strip().upper()
+    if not raw_cve:
+        return _attach_threat_intel(vulnerability, None, None, False, None)
+    kev_row = (
+        await db.execute(
+            select(KevEntry.cve_id, KevEntry.due_date).where(
+                KevEntry.cve_id == raw_cve,
+                KevEntry.is_active.is_(True),
+            )
+        )
+    ).first()
+    epss_row = (
+        await db.execute(
+            select(EpssScore.score, EpssScore.percentile).where(
+                EpssScore.cve_id == raw_cve
+            )
+        )
+    ).first()
+    return _attach_threat_intel(
+        vulnerability,
+        epss_row[0] if epss_row else None,
+        epss_row[1] if epss_row else None,
+        kev_row is not None,
+        kev_row[1] if kev_row else None,
+    )
 
 
 def _threat_intel_select():
@@ -411,6 +443,7 @@ async def update_vulnerability(
             tenant_id=vulnerability.tenant_id,
             flush=False,
         )
+    await _hydrate_threat_intel(db, vulnerability)
     await db.commit()
     if "status" in changed_fields:
         await enqueue_evidence_event(

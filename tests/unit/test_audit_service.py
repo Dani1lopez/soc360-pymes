@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from typing import get_args
 from unittest.mock import AsyncMock, MagicMock
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
+from app.modules.audit.models import AUDIT_ACTOR_TYPES, AuditActorType
+from app.modules.audit.schemas import AuditEventResponse
 from app.modules.audit.service import (
     MAX_METADATA_BYTES,
     AuditActor,
@@ -120,3 +124,25 @@ async def test_record_audit_event_stores_only_hashed_ip() -> None:
     assert event.ip_hash is not None
     assert "198.51.100.7" not in event.ip_hash
     session.flush.assert_awaited_once()
+
+
+def test_audit_actor_type_literal_matches_model_tuple() -> None:
+    assert get_args(AuditActorType) == AUDIT_ACTOR_TYPES
+
+
+@pytest.mark.parametrize("actor_type", AUDIT_ACTOR_TYPES)
+def test_audit_event_response_validates_every_actor_type(actor_type: str) -> None:
+    payload = {
+        "id": uuid4(),
+        "tenant_id": uuid4(),
+        "actor_user_id": uuid4() if actor_type in ("user", "provider") else None,
+        "actor_type": actor_type,
+        "action": "scan.created",
+        "target_type": "scan",
+        "target_id": "scan-1",
+        "event_metadata": {},
+        "ip_hash": None,
+        "created_at": datetime.now(timezone.utc),
+    }
+    parsed = AuditEventResponse.model_validate(payload)
+    assert parsed.actor_type == actor_type

@@ -277,9 +277,13 @@ The seed also gives the Acme tenant a short history (seven assets, eight scans
 over the last six weeks and sixteen findings, some already closed), so the
 read-only `viewer@acme.com` login opens a product with data in it. None of
 those scans ran today, so the daily scan below is still available. To show the
-"Entrar a la demo" button on the login page, set `VITE_PUBLIC_DEMO_EMAIL=viewer@acme.com`
-and `VITE_PUBLIC_DEMO_PASSWORD` to the viewer password before building; without them
-the button stays hidden. Both values end up in the public bundle.
+"Entrar a la demo" button on the login page, set `PUBLIC_DEMO_ENABLED=true`
+(and optionally `PUBLIC_DEMO_EMAIL=viewer@acme.com`) in the API environment at
+runtime; without it the button stays hidden and no credentials are ever baked
+into the frontend bundle. Demo sign-ins are throttled per IP
+(`PUBLIC_DEMO_LOGIN_REQUESTS` per `PUBLIC_DEMO_LOGIN_WINDOW_SECONDS`) and the
+shared viewer may hold up to `PUBLIC_DEMO_MAX_SESSIONS` sessions, so visitors
+do not sign each other out.
 
 With the demo profile the guided flow is: create a `hostname` asset with value
 `demo-target`, declare ownership of it, have a superadmin approve that

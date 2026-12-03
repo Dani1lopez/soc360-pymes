@@ -130,6 +130,11 @@ services:
       SCAN_EXECUTION_ENABLED: ${SCAN_EXECUTION_ENABLED:-false}
       SCAN_DEMO_MODE: ${SCAN_DEMO_MODE:-false}
       ENRICHMENT_ENABLED: ${ENRICHMENT_ENABLED:-false}
+      PUBLIC_DEMO_ENABLED: ${PUBLIC_DEMO_ENABLED:-false}
+      PUBLIC_DEMO_EMAIL: ${PUBLIC_DEMO_EMAIL:-viewer@acme.com}
+      PUBLIC_DEMO_MAX_SESSIONS: ${PUBLIC_DEMO_MAX_SESSIONS:-50}
+      PUBLIC_DEMO_LOGIN_REQUESTS: ${PUBLIC_DEMO_LOGIN_REQUESTS:-10}
+      PUBLIC_DEMO_LOGIN_WINDOW_SECONDS: ${PUBLIC_DEMO_LOGIN_WINDOW_SECONDS:-60}
       # Only the bundled nginx may set X-Forwarded-For. Same variable as the
       # `edge` network below, so the trusted range and the network it describes
       # cannot drift apart.
@@ -188,6 +193,11 @@ services:
       SCAN_EXECUTION_ENABLED: ${SCAN_EXECUTION_ENABLED:-false}
       SCAN_DEMO_MODE: ${SCAN_DEMO_MODE:-false}
       ENRICHMENT_ENABLED: ${ENRICHMENT_ENABLED:-false}
+      PUBLIC_DEMO_ENABLED: ${PUBLIC_DEMO_ENABLED:-false}
+      PUBLIC_DEMO_EMAIL: ${PUBLIC_DEMO_EMAIL:-viewer@acme.com}
+      PUBLIC_DEMO_MAX_SESSIONS: ${PUBLIC_DEMO_MAX_SESSIONS:-50}
+      PUBLIC_DEMO_LOGIN_REQUESTS: ${PUBLIC_DEMO_LOGIN_REQUESTS:-10}
+      PUBLIC_DEMO_LOGIN_WINDOW_SECONDS: ${PUBLIC_DEMO_LOGIN_WINDOW_SECONDS:-60}
     cap_drop: [ALL]
     cap_add: [NET_RAW]
     # Do not enable no-new-privileges: it disables Nmap's file capabilities.
@@ -345,10 +355,6 @@ services:
   frontend:
     build:
       context: ./frontend
-      # Optional login for the "Entrar a la demo" button; empty hides it.
-      args:
-        VITE_PUBLIC_DEMO_EMAIL: ${VITE_PUBLIC_DEMO_EMAIL:-}
-        VITE_PUBLIC_DEMO_PASSWORD: ${VITE_PUBLIC_DEMO_PASSWORD:-}
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]

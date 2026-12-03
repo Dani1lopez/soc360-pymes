@@ -236,6 +236,7 @@ async def _create_refresh_token(
     created_from_ip: str | None = None,
     *,
     rotated_from: RefreshToken | None = None,
+    max_sessions: int = MAX_ACTIVE_SESSIONS,
 ) -> str:
     """Genera un refresh token seguro, lo hashea y guarda en BD.
 
@@ -252,7 +253,7 @@ async def _create_refresh_token(
         .where(RefreshToken.expires_at > datetime.now(timezone.utc))
     ) or 0
     
-    if active_count >= MAX_ACTIVE_SESSIONS:
+    if active_count >= max_sessions:
         oldest = await db.scalar(
             select(RefreshToken)
             .where(RefreshToken.user_id == user_id)
@@ -398,6 +399,95 @@ async def _revoke_all_user_tokens_for_tenant(
     )
 
 
+def _session_cap_for(user: User) -> int:
+    """Active refresh tokens a user may hold before the oldest is revoked.
+
+    The public demo viewer is shared by every visitor, so it gets its own cap:
+    with the default one the sixth visitor would revoke the first one's session.
+    Refresh rotation uses the same cap; otherwise each rotation would evict
+    another visitor once the account holds more than the default.
+    """
+    if (
+        settings.PUBLIC_DEMO_ENABLED
+        and not user.is_superadmin
+        and user.role == "viewer"
+        and user.email.strip().lower() == settings.PUBLIC_DEMO_EMAIL
+    ):
+        return settings.PUBLIC_DEMO_MAX_SESSIONS
+    return MAX_ACTIVE_SESSIONS
+
+
+async def _issue_session_for_user(
+    *,
+    user: User,
+    db: AsyncSession,
+    redis: Redis,
+    request_ip: str | None = None,
+    user_agent: str | None = None,
+) -> tuple[TokenResponse, str]:
+    """Issue access + refresh tokens, enforce session cap, and publish login event."""
+    await _acquire_session_cap_lock(user.id, db)
+    await db.refresh(user)
+    user.last_login_at = datetime.now(timezone.utc)
+
+    access_token, jti = create_access_token(
+        user_id=str(user.id),
+        tenant_id=str(user.tenant_id) if user.tenant_id else None,
+        role=user.role,
+        is_superadmin=user.is_superadmin,
+        credential_version=user.credential_version,
+    )
+    await track_jti(str(user.id), jti, redis)
+    refresh_token = await _create_refresh_token(
+        user.id,
+        db,
+        created_from_ip=request_ip,
+        max_sessions=_session_cap_for(user),
+    )
+
+    # Sanitize User-Agent before publishing (REQ-140-R08)
+    safe_user_agent = sanitize_user_agent(user_agent)
+
+    # Publish login event (non-blocking on failure)
+    try:
+        event_bus = await get_event_bus()
+        event: AuthSuperadminLoginEvent | AuthLoginEvent
+        if user.is_superadmin:
+            event = AuthSuperadminLoginEvent(
+                event_id=uuid4(),
+                user_id=str(user.id),
+                email_hash=hash_email(user.email),
+                ip_prefix=mask_ip(request_ip),
+                user_agent=safe_user_agent,
+            )
+        else:
+            event = AuthLoginEvent(
+                event_id=uuid4(),
+                tenant_id=user.tenant_id,
+                user_id=str(user.id),
+                email_hash=hash_email(user.email),
+                ip_prefix=mask_ip(request_ip),
+                user_agent=safe_user_agent,
+            )
+        try:
+            await event_bus.publish(event, flow=_FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH)
+        except RedisOutageError:
+            METRIC_RETRY.labels(flow=_FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH).inc()
+            await event_bus.publish(event, flow=_FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH)
+    except RedisOutageError:
+        logger.warning("event_publish_failed", event_type="auth.login", reason="redis_error")
+    except RedisError:
+        logger.warning("event_publish_failed", event_type="auth.login", reason="redis_error")
+    except Exception:
+        logger.critical("event_publish_programming_error", event_type="auth.login")
+
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    ), refresh_token
+
+
 async def login(
     email: str,
     password: str,
@@ -441,61 +531,58 @@ async def login(
 
     await _check_tenant_active(user, tenant)
 
-    await _acquire_session_cap_lock(user.id, db)
-    await db.refresh(user)
-    user.last_login_at = datetime.now(timezone.utc)
-
-    access_token, jti = create_access_token(
-        user_id=str(user.id),
-        tenant_id=str(user.tenant_id) if user.tenant_id else None,
-        role=user.role,
-        is_superadmin=user.is_superadmin,
-        credential_version=user.credential_version,
+    return await _issue_session_for_user(
+        user=user,
+        db=db,
+        redis=redis,
+        request_ip=request_ip,
+        user_agent=user_agent,
     )
-    await track_jti(str(user.id), jti, redis)
-    refresh_token = await _create_refresh_token(user.id, db, created_from_ip=request_ip)
 
-    # Sanitize User-Agent before publishing (REQ-140-R08)
-    safe_user_agent = sanitize_user_agent(user_agent)
 
-    # Publish login event (non-blocking on failure)
+async def demo_login(
+    *,
+    email: str,
+    db: AsyncSession,
+    redis: Redis,
+    request_ip: str | None = None,
+    user_agent: str | None = None,
+) -> tuple[TokenResponse, str]:
+    """Sign in to the configured read-only viewer demo account."""
+    if not await check_redis_healthy(redis):
+        raise ServiceUnavailableError()
+
+    await set_tenant_context(db, tenant_id=None, is_superadmin=True)
+
     try:
-        event_bus = await get_event_bus()
-        event: AuthSuperadminLoginEvent | AuthLoginEvent
-        if user.is_superadmin:
-            event = AuthSuperadminLoginEvent(
-                event_id=uuid4(),
-                user_id=str(user.id),
-                email_hash=hash_email(user.email),
-                ip_prefix=mask_ip(request_ip),
-                user_agent=safe_user_agent,
-            )
-        else:
-            event = AuthLoginEvent(
-                event_id=uuid4(),
-                tenant_id=user.tenant_id,
-                user_id=str(user.id),
-                email_hash=hash_email(user.email),
-                ip_prefix=mask_ip(request_ip),
-                user_agent=safe_user_agent,
-            )
-        try:
-            await event_bus.publish(event, flow=_FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH)
-        except RedisOutageError:
-            METRIC_RETRY.labels(flow=_FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH).inc()
-            await event_bus.publish(event, flow=_FLOW_ID_AUTH_LOGIN_EVENT_PUBLISH)
-    except RedisOutageError:
-        logger.warning("event_publish_failed", event_type="auth.login", reason="redis_error")
-    except RedisError:
-        logger.warning("event_publish_failed", event_type="auth.login", reason="redis_error")
-    except Exception:
-        logger.critical("event_publish_programming_error", event_type="auth.login")
+        user, tenant = await _get_active_user(email.strip().lower(), db)
+    except AuthError as exc:
+        raise AuthError(
+            status_code=404,
+            detail="Cuenta de demo no disponible",
+        ) from exc
 
-    return TokenResponse(
-        access_token=access_token,
-        token_type="bearer",
-        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-    ), refresh_token
+    if user.is_superadmin or user.role != "viewer" or user.tenant_id is None:
+        logger.warning(
+            "demo_login_rejected_non_viewer",
+            user_id=str(user.id),
+            role=user.role,
+            is_superadmin=user.is_superadmin,
+        )
+        raise AuthError(
+            status_code=403,
+            detail="La cuenta de demo debe ser un usuario viewer activo",
+        )
+
+    await _check_tenant_active(user, tenant)
+
+    return await _issue_session_for_user(
+        user=user,
+        db=db,
+        redis=redis,
+        request_ip=request_ip,
+        user_agent=user_agent,
+    )
 
 
 async def refresh_tokens(
@@ -551,7 +638,11 @@ async def refresh_tokens(
 
         record.revoked_at = datetime.now(timezone.utc)
         new_refresh_token = await _create_refresh_token(
-            user.id, db, created_from_ip=request_ip, rotated_from=record
+            user.id,
+            db,
+            created_from_ip=request_ip,
+            rotated_from=record,
+            max_sessions=_session_cap_for(user),
         )
         return user, new_refresh_token
 

@@ -26,6 +26,10 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
+class DemoStatusResponse(BaseModel):
+    enabled: bool
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str

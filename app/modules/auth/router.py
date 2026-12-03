@@ -22,7 +22,7 @@ from app.core.outage import (
     _FLOW_ID_AUTH_REFRESH_RATE_PRECHECK,
     _FLOW_ID_AUTH_REFRESH_RATE_RECORD,
 )
-from app.core.rate_limit import RateLimiter
+from app.core.rate_limit import RateLimiter, UserRateLimiter
 from app.core.security import decode_access_token
 from app.dependencies import DBDep, RedisDep, CurrentUserDep
 from app.modules.audit.service import (
@@ -32,6 +32,7 @@ from app.modules.audit.service import (
 )
 from app.modules.auth.schemas import (
     ChangePasswordRequest,
+    DemoStatusResponse,
     LoginRequest,
     TokenResponse,
 )
@@ -232,6 +233,88 @@ async def login(
         target_id=login_uid,
         actor=AuditActor(actor_type="user", user_id=login_uid, tenant_id=login_tid),
         metadata={"method": "password"},
+        tenant_id=login_tid,
+        ip=ip,
+    )
+    _set_refresh_cookie(response, refresh_token)
+    return token_response
+
+
+@router.get("/demo-status", response_model=DemoStatusResponse)
+async def demo_status() -> DemoStatusResponse:
+    """Return whether the public read-only demo login button is enabled."""
+    return DemoStatusResponse(enabled=settings.PUBLIC_DEMO_ENABLED)
+
+
+@router.post(
+    "/demo-login",
+    response_model=TokenResponse,
+    # The response sets the refresh cookie: a sibling subdomain must not be able
+    # to swap a signed-in user's session for the demo one (same check as refresh).
+    dependencies=[Depends(require_trusted_cookie_origin)],
+    responses={
+        403: {"description": "Origen no permitido o la cuenta demo no es un viewer"},
+        404: {"description": "Demo deshabilitada o cuenta demo inexistente"},
+        429: {"description": "Demasiados accesos demo desde esta IP"},
+    },
+)
+async def demo_login(
+    request: Request,
+    response: Response,
+    db: DBDep,
+    redis: RedisDep,
+) -> TokenResponse:
+    """Sign in as the configured read-only demo viewer without exposing credentials."""
+    if not settings.PUBLIC_DEMO_ENABLED:
+        raise HTTPException(status_code=404, detail="Acceso demo deshabilitado")
+
+    ip = _get_client_ip(request)
+    # A success-only endpoint has no failures to count, so the login lockout
+    # (RateLimiter.check) would never trip here. Count every call instead, per
+    # IP: each one creates a refresh token, a tracked jti and an audit row.
+    # Fail-open on Redis errors like refresh; service.demo_login still refuses
+    # to issue a session while Redis is unhealthy.
+    if settings.RATE_LIMIT_ENABLED:
+        try:
+            rl = await UserRateLimiter(redis).check_and_increment(
+                f"ip:{ip}",
+                "demo_login",
+                settings.PUBLIC_DEMO_LOGIN_REQUESTS,
+                settings.PUBLIC_DEMO_LOGIN_WINDOW_SECONDS,
+            )
+        except RedisError:
+            logger.warning("rate_limit_check_failed", reason="redis_error", ip=ip)
+        else:
+            if not rl.allowed:
+                logger.warning("demo_login_rate_limited", ip=ip)
+                raise _too_many_attempts(rl.retry_after)
+
+    try:
+        token_response, refresh_token = await service.demo_login(
+            email=settings.PUBLIC_DEMO_EMAIL,
+            db=db,
+            redis=redis,
+            request_ip=ip,
+            user_agent=request.headers.get("user-agent"),
+        )
+    except AppError as exc:
+        if exc.status_code >= 500:
+            raise
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+    try:
+        payload = decode_access_token(token_response.access_token)
+    except InvalidTokenError:
+        payload = {}
+    login_uid = UUID(payload["sub"]) if payload.get("sub") else None
+    login_tid = UUID(payload["tenant_id"]) if payload.get("tenant_id") else None
+    await record_audit_event_on_auth_session(
+        db,
+        action="auth.login_succeeded",
+        target_type="user",
+        target_id=login_uid,
+        actor=AuditActor(actor_type="user", user_id=login_uid, tenant_id=login_tid),
+        metadata={"method": "demo"},
         tenant_id=login_tid,
         ip=ip,
     )

@@ -1,8 +1,7 @@
 # Frontend image: build the SPA, then serve the static build behind nginx.
 #
 # The SPA always calls the API through a relative path (/api/v1/...), so the
-# build needs no API URL. The only build arguments are the optional login of the
-# public read-only demo account: empty values hide the demo button.
+# build needs no API URL or build-time demo credentials.
 
 # ---- stage 1: build --------------------------------------------------------
 FROM node:22-alpine AS build
@@ -19,11 +18,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-# The demo login is public by design (a documented viewer that cannot change
-# anything), so baking it into the bundle and the image history is acceptable.
-ARG VITE_PUBLIC_DEMO_EMAIL=""
-ARG VITE_PUBLIC_DEMO_PASSWORD=""
-RUN VITE_PUBLIC_DEMO_EMAIL="$VITE_PUBLIC_DEMO_EMAIL" VITE_PUBLIC_DEMO_PASSWORD="$VITE_PUBLIC_DEMO_PASSWORD" pnpm build
+RUN pnpm build
 
 # ---- stage 2: serve --------------------------------------------------------
 FROM nginx:1.27-alpine AS runtime

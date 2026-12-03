@@ -11,6 +11,8 @@ export const handlers = [
   http.get("*/api/v1/assets/:assetId/ownership", () => HttpResponse.json({ items: [], total: 0 })),
   // Campana de notificaciones (F08) presente en el AppShell.
   http.get("*/api/v1/notifications/unread-count", () => HttpResponse.json({ unread_count: 0 })),
+  // Estado de la demo pública en /login.
+  http.get("*/api/v1/auth/demo-status", () => HttpResponse.json({ enabled: false })),
 ];
 
 export const server = setupServer(...handlers);

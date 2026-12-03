@@ -794,6 +794,19 @@
         "title": "DelegationInvitationCreatedOut",
         "type": "object"
       },
+      "DemoStatusResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "DemoStatusResponse",
+        "type": "object"
+      },
       "DiscoveryConfig": {
         "additionalProperties": false,
         "properties": {
@@ -6976,6 +6989,59 @@
           }
         ],
         "summary": "Change Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/demo-login": {
+      "post": {
+        "description": "Sign in as the configured read-only demo viewer without exposing credentials.",
+        "operationId": "demo_login_api_v1_auth_demo_login_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Origen no permitido o la cuenta demo no es un viewer"
+          },
+          "404": {
+            "description": "Demo deshabilitada o cuenta demo inexistente"
+          },
+          "429": {
+            "description": "Demasiados accesos demo desde esta IP"
+          }
+        },
+        "summary": "Demo Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/demo-status": {
+      "get": {
+        "description": "Return whether the public read-only demo login button is enabled.",
+        "operationId": "demo_status_api_v1_auth_demo_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Demo Status",
         "tags": [
           "auth"
         ]

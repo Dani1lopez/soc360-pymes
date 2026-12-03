@@ -39,7 +39,7 @@ async def _seal_tree_async() -> int:
                         TransparencyLeaf,
                         TransparencyLeaf.record_hash == EvidenceRecord.record_hash,
                     )
-                    .where(TransparencyLeaf.leaf_index.is_(None))
+                    .where(TransparencyLeaf.record_hash.is_(None))
                     .order_by(EvidenceRecord.created_at.asc())
                     .limit(_RECONCILE_BATCH_LIMIT)
                 )

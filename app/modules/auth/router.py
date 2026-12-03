@@ -8,6 +8,7 @@ from redis.exceptions import RedisError
 
 from app.core.client_ip import resolve_client_ip
 from app.core.config import settings
+from app.core.cookie_origin import require_trusted_cookie_origin
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.core.metrics import METRIC_OUTAGES, METRIC_PARTIAL_RATE_LIMIT
@@ -238,7 +239,11 @@ async def login(
     return token_response
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    dependencies=[Depends(require_trusted_cookie_origin)],
+)
 async def refresh(
     request: Request,
     response: Response,
@@ -311,7 +316,11 @@ async def refresh(
     return token_response
 
 
-@router.post("/logout", status_code=200)
+@router.post(
+    "/logout",
+    status_code=200,
+    dependencies=[Depends(require_trusted_cookie_origin)],
+)
 async def logout(
     request: Request,
     response: Response,

@@ -7008,6 +7008,15 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Origen no permitido o la cuenta demo no es un viewer"
+          },
+          "404": {
+            "description": "Demo deshabilitada o cuenta demo inexistente"
+          },
+          "429": {
+            "description": "Demasiados accesos demo desde esta IP"
           }
         },
         "summary": "Demo Login",

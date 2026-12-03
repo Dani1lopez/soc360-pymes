@@ -127,6 +127,13 @@ class Settings(BaseSettings):
     # Runtime toggle for the public read-only demo login button on /login.
     PUBLIC_DEMO_ENABLED: bool = False
     PUBLIC_DEMO_EMAIL: str = "viewer@acme.com"
+    # Every visitor of the public demo shares one viewer account, so the normal
+    # per-user session cap (5) would make the sixth visitor sign out the first.
+    PUBLIC_DEMO_MAX_SESSIONS: int = Field(default=50, ge=5, le=1000)
+    # Anonymous demo sign-ins allowed per client IP and window: each one creates
+    # a refresh token, a tracked jti and an audit row.
+    PUBLIC_DEMO_LOGIN_REQUESTS: int = Field(default=10, ge=1)
+    PUBLIC_DEMO_LOGIN_WINDOW_SECONDS: int = Field(default=60, ge=1)
     # Secure by default: every Nmap run is wrapped in
     # `setpriv --pdeathsig TERM timeout`, so an orphaned child cannot outlive
     # the worker. Only an explicit opt-out disables it, and a host without

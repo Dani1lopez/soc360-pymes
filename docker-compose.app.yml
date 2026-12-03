@@ -132,6 +132,9 @@ services:
       ENRICHMENT_ENABLED: ${ENRICHMENT_ENABLED:-false}
       PUBLIC_DEMO_ENABLED: ${PUBLIC_DEMO_ENABLED:-false}
       PUBLIC_DEMO_EMAIL: ${PUBLIC_DEMO_EMAIL:-viewer@acme.com}
+      PUBLIC_DEMO_MAX_SESSIONS: ${PUBLIC_DEMO_MAX_SESSIONS:-50}
+      PUBLIC_DEMO_LOGIN_REQUESTS: ${PUBLIC_DEMO_LOGIN_REQUESTS:-10}
+      PUBLIC_DEMO_LOGIN_WINDOW_SECONDS: ${PUBLIC_DEMO_LOGIN_WINDOW_SECONDS:-60}
       # Only the bundled nginx may set X-Forwarded-For. Same variable as the
       # `edge` network below, so the trusted range and the network it describes
       # cannot drift apart.
@@ -192,6 +195,9 @@ services:
       ENRICHMENT_ENABLED: ${ENRICHMENT_ENABLED:-false}
       PUBLIC_DEMO_ENABLED: ${PUBLIC_DEMO_ENABLED:-false}
       PUBLIC_DEMO_EMAIL: ${PUBLIC_DEMO_EMAIL:-viewer@acme.com}
+      PUBLIC_DEMO_MAX_SESSIONS: ${PUBLIC_DEMO_MAX_SESSIONS:-50}
+      PUBLIC_DEMO_LOGIN_REQUESTS: ${PUBLIC_DEMO_LOGIN_REQUESTS:-10}
+      PUBLIC_DEMO_LOGIN_WINDOW_SECONDS: ${PUBLIC_DEMO_LOGIN_WINDOW_SECONDS:-60}
     cap_drop: [ALL]
     cap_add: [NET_RAW]
     # Do not enable no-new-privileges: it disables Nmap's file capabilities.

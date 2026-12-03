@@ -236,6 +236,7 @@ async def _create_refresh_token(
     created_from_ip: str | None = None,
     *,
     rotated_from: RefreshToken | None = None,
+    max_sessions: int = MAX_ACTIVE_SESSIONS,
 ) -> str:
     """Genera un refresh token seguro, lo hashea y guarda en BD.
 
@@ -252,7 +253,7 @@ async def _create_refresh_token(
         .where(RefreshToken.expires_at > datetime.now(timezone.utc))
     ) or 0
     
-    if active_count >= MAX_ACTIVE_SESSIONS:
+    if active_count >= max_sessions:
         oldest = await db.scalar(
             select(RefreshToken)
             .where(RefreshToken.user_id == user_id)
@@ -398,6 +399,24 @@ async def _revoke_all_user_tokens_for_tenant(
     )
 
 
+def _session_cap_for(user: User) -> int:
+    """Active refresh tokens a user may hold before the oldest is revoked.
+
+    The public demo viewer is shared by every visitor, so it gets its own cap:
+    with the default one the sixth visitor would revoke the first one's session.
+    Refresh rotation uses the same cap; otherwise each rotation would evict
+    another visitor once the account holds more than the default.
+    """
+    if (
+        settings.PUBLIC_DEMO_ENABLED
+        and not user.is_superadmin
+        and user.role == "viewer"
+        and user.email.strip().lower() == settings.PUBLIC_DEMO_EMAIL
+    ):
+        return settings.PUBLIC_DEMO_MAX_SESSIONS
+    return MAX_ACTIVE_SESSIONS
+
+
 async def _issue_session_for_user(
     *,
     user: User,
@@ -419,7 +438,12 @@ async def _issue_session_for_user(
         credential_version=user.credential_version,
     )
     await track_jti(str(user.id), jti, redis)
-    refresh_token = await _create_refresh_token(user.id, db, created_from_ip=request_ip)
+    refresh_token = await _create_refresh_token(
+        user.id,
+        db,
+        created_from_ip=request_ip,
+        max_sessions=_session_cap_for(user),
+    )
 
     # Sanitize User-Agent before publishing (REQ-140-R08)
     safe_user_agent = sanitize_user_agent(user_agent)
@@ -614,7 +638,11 @@ async def refresh_tokens(
 
         record.revoked_at = datetime.now(timezone.utc)
         new_refresh_token = await _create_refresh_token(
-            user.id, db, created_from_ip=request_ip, rotated_from=record
+            user.id,
+            db,
+            created_from_ip=request_ip,
+            rotated_from=record,
+            max_sessions=_session_cap_for(user),
         )
         return user, new_refresh_token
 

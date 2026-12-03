@@ -14,7 +14,7 @@ export type InspectionFrame = {
   sweep: number;
   /** Finding ids already crossed by the scan plane. */
   revealed: number[];
-  /** Whether the "Revisado" stamp shows on the sheet. */
+  /** Whether the "Sellado" stamp shows on the sheet. */
   stamped: boolean;
   /** Whether the run has ended and the scene rests on the inspected sheet. */
   finished: boolean;

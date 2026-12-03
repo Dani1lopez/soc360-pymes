@@ -26,19 +26,19 @@ export function InspectionSheet({ frame }: { frame: InspectionFrame }) {
         {shown.map((finding) => (
           <li key={finding.id} className="lp-finding">
             <span className="lp-ticket">
-              <span className="sr-only">Defecto </span>
+              <span className="sr-only">Hallazgo </span>
               {String(finding.id).padStart(2, "0")}
             </span>
             <div className="lp-finding-body">
               <SeverityChip level={finding.severity} />
               <p className="lp-finding-title">{finding.title}</p>
               <p className="lp-origin">
-                {finding.device} · {finding.port} · {finding.foundAt}
+                {finding.source} · {finding.detail} · {finding.foundAt}
               </p>
             </div>
           </li>
         ))}
-        {shown.length === 0 && <li className="lp-finding-empty">Revisando equipos…</li>}
+        {shown.length === 0 && <li className="lp-finding-empty">Revisando…</li>}
       </ol>
       <footer className="lp-sheet-foot">
         <span
@@ -46,7 +46,7 @@ export function InspectionSheet({ frame }: { frame: InspectionFrame }) {
           data-stamped={frame.stamped}
           aria-hidden={frame.stamped ? undefined : true}
         >
-          Revisado
+          Sellado
         </span>
       </footer>
       <p className="lp-sheet-note">Datos de ejemplo.</p>

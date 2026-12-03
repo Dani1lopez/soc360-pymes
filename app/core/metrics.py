@@ -18,6 +18,7 @@ Multiprocess safety:
 from __future__ import annotations
 
 import prometheus_client
+from prometheus_client.registry import Collector
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3.2 — Seven-metric registry (exhaustive — design rev 9)
@@ -70,7 +71,7 @@ METRIC_OPERATION_LATENCY = prometheus_client.Histogram(
 # Canonical ordered list — consumers iterate this for per-flow telemetry.
 # ─────────────────────────────────────────────────────────────────────────────
 
-SEVEN_METRICS: list[prometheus_client.Collector] = [
+SEVEN_METRICS: list[Collector] = [
     METRIC_OUTAGES,
     METRIC_RETRY,
     METRIC_PARTIAL_REVOCATION,

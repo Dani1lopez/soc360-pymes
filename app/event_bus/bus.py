@@ -10,6 +10,7 @@ import asyncio
 from datetime import datetime, timezone
 
 from redis.asyncio import Redis
+from redis.typing import EncodableT, FieldT
 
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -82,7 +83,7 @@ class EventBus:
         # Serialize event to dict, converting UUID and datetime to strings
         # so Redis can handle them as string values.
         raw = event.model_dump()
-        payload = {
+        payload: dict[FieldT, EncodableT] = {
             k: str(v) if hasattr(v, "__str__") else v
             for k, v in raw.items()
             if v is not None
@@ -179,11 +180,14 @@ class EventBus:
         # message_id and a redis_client, read the persisted counter so it
         # survives consumer restarts. Otherwise fall back to the in-memory
         # data dict (backward compat for tests that don't provide message_id).
-        use_persistent = bool(redis_client and message_id)
-        if use_persistent:
+        # Both are needed for the persistent counter; bind them once so the
+        # type checker sees them as non-None in the persistent path.
+        persist_client = redis_client if message_id else None
+        retry_key = _retry_key(event_type, message_id) if message_id else ""
+        if persist_client is not None:
             try:
-                persisted =                     await redis_client.hget(
-                    _retry_key(event_type, message_id), _RETRY_HASH_FIELD
+                persisted = await persist_client.hget(  # type: ignore[misc]  # redis-py async stubs
+                    retry_key, _RETRY_HASH_FIELD
                 )
                 retry_count = int(persisted) if persisted is not None else 0
             except Exception:
@@ -198,10 +202,10 @@ class EventBus:
 
         async def _cleanup_retry_key() -> None:
             """Best-effort DEL of the persistent retry counter."""
-            if not use_persistent:
+            if persist_client is None:
                 return
             try:
-                await redis_client.delete(_retry_key(event_type, message_id))
+                await persist_client.delete(retry_key)
             except Exception:
                 logger.warning(
                     "retry_count_cleanup_failed",
@@ -222,15 +226,14 @@ class EventBus:
             if retry_count < settings.EVENT_MAX_RETRIES:
                 # Retry: persist the incremented counter so it survives a
                 # consumer restart. Fall back to in-memory if Redis is down.
-                if use_persistent:
+                if persist_client is not None:
                     try:
-                        key = _retry_key(event_type, message_id)
                         # HINCRBY is atomic; refresh TTL on each increment.
-                        new_count = await redis_client.hincrby(
-                            key, _RETRY_HASH_FIELD, 1
+                        new_count = await persist_client.hincrby(  # type: ignore[misc]  # redis-py async stubs
+                            retry_key, _RETRY_HASH_FIELD, 1
                         )
-                        await redis_client.expire(
-                            key, settings.EVENT_RETRY_TTL_SECONDS
+                        await persist_client.expire(
+                            retry_key, settings.EVENT_RETRY_TTL_SECONDS
                         )
                         retry_count = new_count
                     except Exception:

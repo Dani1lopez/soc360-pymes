@@ -90,7 +90,7 @@ async def count_ready_scans(session: AsyncSession, *, limit: int) -> int:
     ready = select(Scan.id).where(*_READY).limit(limit).subquery()
     count = await session.scalar(select(func.count()).select_from(ready))
     await session.commit()
-    return count
+    return count or 0
 
 
 async def claim_next_scan(

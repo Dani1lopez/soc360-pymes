@@ -57,12 +57,8 @@ class BaseEvent(BaseModel):
     ]
     tenant_id: Annotated[uuid.UUID, Field(description="Tenant that owns this event")]
     timestamp: Annotated[
-        datetime,
-        Field(
-            default_factory=lambda: datetime.now(UTC),
-            description="UTC timestamp of event emission",
-        ),
-    ]
+        datetime, Field(description="UTC timestamp of event emission")
+    ] = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class AuthLoginEvent(BaseEvent):
@@ -77,20 +73,20 @@ class AuthLoginEvent(BaseEvent):
         str_strip_whitespace=True,
     )
 
-    event_type: Annotated[
-        str, Field(default="auth.login", description="Event type discriminator")
-    ]
+    event_type: Annotated[str, Field(description="Event type discriminator")] = (
+        "auth.login"
+    )
     user_id: Annotated[str, Field(min_length=1, description="Authenticated user ID")]
     email_hash: Annotated[
         str, Field(min_length=1, description="SHA256[:32] of user email")
     ]
     ip_prefix: Annotated[
         str | None,
-        Field(default=None, description="Masked IP /24 prefix, e.g. 192.168.1.0/24"),
-    ]
+        Field(description="Masked IP /24 prefix, e.g. 192.168.1.0/24"),
+    ] = None
     user_agent: Annotated[
-        str | None, Field(default=None, description="Client User-Agent if available")
-    ]
+        str | None, Field(description="Client User-Agent if available")
+    ] = None
 
 
 class TenantlessEvent(BaseEvent):
@@ -106,13 +102,12 @@ class TenantlessEvent(BaseEvent):
         str_strip_whitespace=True,
     )
 
+    # Narrowing in reverse (UUID -> UUID | None) is intentional: system events
+    # have no tenant. Pydantic allows the override; mypy flags it as unsafe.
     tenant_id: Annotated[
         uuid.UUID | None,
-        Field(
-            default=None,
-            description="Tenant that owns this event (None for system events)",
-        ),
-    ]
+        Field(description="Tenant that owns this event (None for system events)"),
+    ] = None  # type: ignore[assignment]
 
 
 class AuthSuperadminLoginEvent(TenantlessEvent):
@@ -128,24 +123,23 @@ class AuthSuperadminLoginEvent(TenantlessEvent):
         str_strip_whitespace=True,
     )
 
-    event_type: Annotated[
-        str, Field(default="system.auth.login", description="Event type discriminator")
-    ]
+    event_type: Annotated[str, Field(description="Event type discriminator")] = (
+        "system.auth.login"
+    )
     user_id: Annotated[str, Field(min_length=1, description="Authenticated user ID")]
     email_hash: Annotated[
         str, Field(min_length=1, description="SHA256[:32] of user email")
     ]
     ip_prefix: Annotated[
         str | None,
-        Field(default=None, description="Masked IP /24 prefix, e.g. 192.168.1.0/24"),
-    ]
+        Field(description="Masked IP /24 prefix, e.g. 192.168.1.0/24"),
+    ] = None
     user_agent: Annotated[
-        str | None, Field(default=None, description="Client User-Agent if available")
-    ]
+        str | None, Field(description="Client User-Agent if available")
+    ] = None
     is_superadmin: Annotated[
-        bool,
-        Field(default=True, description="Flag indicating superadmin authentication"),
-    ]
+        bool, Field(description="Flag indicating superadmin authentication")
+    ] = True
 
 
 # ---------------------------------------------------------------------------

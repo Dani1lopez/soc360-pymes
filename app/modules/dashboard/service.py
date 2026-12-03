@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,7 +58,7 @@ async def get_dashboard_summary(
         )
     ).one()
 
-    severity_counts = dict(
+    severity_counts: dict[str, int] = dict(
         (
             await db.execute(
                 select(Vulnerability.severity, func.count())
@@ -68,11 +68,11 @@ async def get_dashboard_summary(
                 )
                 .group_by(Vulnerability.severity)
             )
-        ).all()
+        ).tuples().all()
     )
 
     opened_day = func.date(func.timezone("UTC", Vulnerability.created_at))
-    opened_counts = dict(
+    opened_counts: dict[date, int] = dict(
         (
             await db.execute(
                 select(opened_day, func.count())
@@ -82,10 +82,10 @@ async def get_dashboard_summary(
                 )
                 .group_by(opened_day)
             )
-        ).all()
+        ).tuples().all()
     )
     closed_day = func.date(func.timezone("UTC", Vulnerability.closed_at))
-    closed_counts = dict(
+    closed_counts: dict[date, int] = dict(
         (
             await db.execute(
                 select(closed_day, func.count())
@@ -95,7 +95,7 @@ async def get_dashboard_summary(
                 )
                 .group_by(closed_day)
             )
-        ).all()
+        ).tuples().all()
     )
     trend: list[TrendDay] = []
     for offset in range(30):
@@ -108,7 +108,7 @@ async def get_dashboard_summary(
             )
         )
 
-    scan_counts = dict(
+    scan_counts: dict[str, int] = dict(
         (
             await db.execute(
                 select(Scan.status, func.count())
@@ -119,7 +119,7 @@ async def get_dashboard_summary(
                 )
                 .group_by(Scan.status)
             )
-        ).all()
+        ).tuples().all()
     )
     completed = scan_counts.get("completed", 0)
     failed = scan_counts.get("failed", 0)

@@ -166,8 +166,9 @@ async def execute_scan(
                 "asset": {"asset_type": asset[1], "value": asset[2]},
             },
         )
-        if state.get("error"):
-            return await _shielded(fail(state["error"]))
+        error = state.get("error")
+        if error:
+            return await _shielded(fail(error))
         ok = await transition_scan(
             session,
             scan_id,

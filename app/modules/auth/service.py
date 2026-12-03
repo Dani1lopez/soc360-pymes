@@ -398,49 +398,15 @@ async def _revoke_all_user_tokens_for_tenant(
     )
 
 
-async def login(
-    email: str,
-    password: str,
+async def _issue_session_for_user(
+    *,
+    user: User,
     db: AsyncSession,
     redis: Redis,
     request_ip: str | None = None,
     user_agent: str | None = None,
 ) -> tuple[TokenResponse, str]:
-    """Autentica al usuario y delvuelve el access token + refresh token"""
-    if not await check_redis_healthy(redis):
-        raise ServiceUnavailableError()
-    # Bootstrap RLS context: at login time we don't know the tenant yet, so we
-    # temporarily elevate to superadmin to allow the email-based user lookup.
-    # Mirrors the same pattern in app.dependencies.get_current_user.
-    # The SET LOCAL is transaction-scoped and is reset on commit/rollback,
-    # so it cannot leak across requests.
-    await set_tenant_context(db, tenant_id=None, is_superadmin=True)
-
-    try:
-        user, tenant = await _get_active_user(email, db)
-        password_hash = user.hashed_password
-    except AuthError:
-        user = None
-        tenant = None
-        password_hash = _DUMMY_PASSWORD_HASH
-
-    password_ok = await verify_password_async(password, password_hash)
-
-    if user is None:
-        raise AuthError(
-            status_code=401,
-            detail="Credenciales incorrectas",
-            record_email=False,
-        )
-
-    if not password_ok:
-        raise AuthError(
-            status_code=401,
-            detail="Credenciales incorrectas",
-        )
-
-    await _check_tenant_active(user, tenant)
-
+    """Issue access + refresh tokens, enforce session cap, and publish login event."""
     await _acquire_session_cap_lock(user.id, db)
     await db.refresh(user)
     user.last_login_at = datetime.now(timezone.utc)
@@ -496,6 +462,103 @@ async def login(
         token_type="bearer",
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     ), refresh_token
+
+
+async def login(
+    email: str,
+    password: str,
+    db: AsyncSession,
+    redis: Redis,
+    request_ip: str | None = None,
+    user_agent: str | None = None,
+) -> tuple[TokenResponse, str]:
+    """Autentica al usuario y delvuelve el access token + refresh token"""
+    if not await check_redis_healthy(redis):
+        raise ServiceUnavailableError()
+    # Bootstrap RLS context: at login time we don't know the tenant yet, so we
+    # temporarily elevate to superadmin to allow the email-based user lookup.
+    # Mirrors the same pattern in app.dependencies.get_current_user.
+    # The SET LOCAL is transaction-scoped and is reset on commit/rollback,
+    # so it cannot leak across requests.
+    await set_tenant_context(db, tenant_id=None, is_superadmin=True)
+
+    try:
+        user, tenant = await _get_active_user(email, db)
+        password_hash = user.hashed_password
+    except AuthError:
+        user = None
+        tenant = None
+        password_hash = _DUMMY_PASSWORD_HASH
+
+    password_ok = await verify_password_async(password, password_hash)
+
+    if user is None:
+        raise AuthError(
+            status_code=401,
+            detail="Credenciales incorrectas",
+            record_email=False,
+        )
+
+    if not password_ok:
+        raise AuthError(
+            status_code=401,
+            detail="Credenciales incorrectas",
+        )
+
+    await _check_tenant_active(user, tenant)
+
+    return await _issue_session_for_user(
+        user=user,
+        db=db,
+        redis=redis,
+        request_ip=request_ip,
+        user_agent=user_agent,
+    )
+
+
+async def demo_login(
+    *,
+    email: str,
+    db: AsyncSession,
+    redis: Redis,
+    request_ip: str | None = None,
+    user_agent: str | None = None,
+) -> tuple[TokenResponse, str]:
+    """Sign in to the configured read-only viewer demo account."""
+    if not await check_redis_healthy(redis):
+        raise ServiceUnavailableError()
+
+    await set_tenant_context(db, tenant_id=None, is_superadmin=True)
+
+    try:
+        user, tenant = await _get_active_user(email.strip().lower(), db)
+    except AuthError as exc:
+        raise AuthError(
+            status_code=404,
+            detail="Cuenta de demo no disponible",
+        ) from exc
+
+    if user.is_superadmin or user.role != "viewer" or user.tenant_id is None:
+        logger.warning(
+            "demo_login_rejected_non_viewer",
+            user_id=str(user.id),
+            role=user.role,
+            is_superadmin=user.is_superadmin,
+        )
+        raise AuthError(
+            status_code=403,
+            detail="La cuenta de demo debe ser un usuario viewer activo",
+        )
+
+    await _check_tenant_active(user, tenant)
+
+    return await _issue_session_for_user(
+        user=user,
+        db=db,
+        redis=redis,
+        request_ip=request_ip,
+        user_agent=user_agent,
+    )
 
 
 async def refresh_tokens(

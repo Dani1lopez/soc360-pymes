@@ -6,19 +6,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCountdown } from "@/lib/use-countdown";
 import { sanitizeRedirect } from "../lib/guards";
+import { useDemoLogin } from "../hooks/use-demo-login";
+import { useDemoStatus } from "../hooks/use-demo-status";
 import { useLogin } from "../hooks/use-login";
-import { getDemoCredentials } from "../lib/demo-credentials";
 import type { LoginRequest } from "@/api/schema";
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const mutation = useLogin();
+  const demoMutation = useDemoLogin();
+  const demoStatus = useDemoStatus();
   const countdown = useCountdown();
   const search = useSearch({ from: "/login" });
   const navigate = useNavigate();
-  const demo = getDemoCredentials();
-  const error = mutation.error;
+  const isDemoEnabled = demoStatus.data?.enabled === true;
+  const isPending = mutation.isPending || demoMutation.isPending;
+  const error = mutation.error ?? demoMutation.error;
   const fields = isApiError(error) && error.kind === "validation" ? error.fieldErrors : [];
   const emailError = fields
     .filter((field) => field.field === "email")
@@ -41,23 +45,30 @@ export function LoginPage() {
     event.preventDefault();
     signIn({ email, password });
   }
+  function handleSignInError(cause: unknown) {
+    // El 429 trae cuántos segundos hay que esperar: el botón se bloquea
+    // hasta que pasen, en lugar de fallar otra vez contra el rate limit.
+    if (isApiError(cause) && cause.kind === "rate_limited" && cause.retryAfterSeconds !== null) {
+      countdown.start(cause.retryAfterSeconds);
+    }
+  }
+  function handleSignInSuccess() {
+    void navigate({ href: sanitizeRedirect(search.redirect) });
+  }
   function signIn(credentials: LoginRequest) {
-    if (mutation.isPending) return;
+    if (isPending) return;
+    demoMutation.reset();
     mutation.mutate(credentials, {
-      onError: (cause) => {
-        // El 429 trae cuántos segundos hay que esperar: el botón se bloquea
-        // hasta que pasen, en lugar de fallar otra vez contra el rate limit.
-        if (
-          isApiError(cause) &&
-          cause.kind === "rate_limited" &&
-          cause.retryAfterSeconds !== null
-        ) {
-          countdown.start(cause.retryAfterSeconds);
-        }
-      },
-      onSuccess: () => {
-        void navigate({ href: sanitizeRedirect(search.redirect) });
-      },
+      onError: handleSignInError,
+      onSuccess: handleSignInSuccess,
+    });
+  }
+  function signInDemo() {
+    if (isPending) return;
+    mutation.reset();
+    demoMutation.mutate(undefined, {
+      onError: handleSignInError,
+      onSuccess: handleSignInSuccess,
     });
   }
   return (
@@ -153,17 +164,17 @@ export function LoginPage() {
             <Button
               type="submit"
               size="lg"
-              disabled={mutation.isPending || countdown.remaining > 0}
+              disabled={isPending || countdown.remaining > 0}
               className="w-full"
             >
-              {mutation.isPending
+              {isPending
                 ? "Entrando…"
                 : countdown.remaining > 0
                   ? `Espera ${countdown.remaining} s`
                   : "Entrar"}
             </Button>
           </form>
-          {demo && (
+          {isDemoEnabled && (
             <div className="mt-8 border-t border-border pt-6">
               <p className="text-sm font-medium">¿Solo quieres echar un vistazo?</p>
               <p className="mt-1 mb-4 text-sm text-muted-foreground">
@@ -174,8 +185,8 @@ export function LoginPage() {
                 type="button"
                 variant="outline"
                 size="lg"
-                disabled={mutation.isPending || countdown.remaining > 0}
-                onClick={() => signIn(demo)}
+                disabled={isPending || countdown.remaining > 0}
+                onClick={signInDemo}
                 className="w-full"
               >
                 Entrar a la demo

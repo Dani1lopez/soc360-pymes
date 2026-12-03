@@ -32,6 +32,7 @@ from app.modules.audit.service import (
 )
 from app.modules.auth.schemas import (
     ChangePasswordRequest,
+    DemoStatusResponse,
     LoginRequest,
     TokenResponse,
 )
@@ -232,6 +233,71 @@ async def login(
         target_id=login_uid,
         actor=AuditActor(actor_type="user", user_id=login_uid, tenant_id=login_tid),
         metadata={"method": "password"},
+        tenant_id=login_tid,
+        ip=ip,
+    )
+    _set_refresh_cookie(response, refresh_token)
+    return token_response
+
+
+@router.get("/demo-status", response_model=DemoStatusResponse)
+async def demo_status() -> DemoStatusResponse:
+    """Return whether the public read-only demo login button is enabled."""
+    return DemoStatusResponse(enabled=settings.PUBLIC_DEMO_ENABLED)
+
+
+@router.post("/demo-login", response_model=TokenResponse)
+async def demo_login(
+    request: Request,
+    response: Response,
+    db: DBDep,
+    redis: RedisDep,
+    rate_limiter: RateLimiter = Depends(_get_rate_limiter),
+) -> TokenResponse:
+    """Sign in as the configured read-only demo viewer without exposing credentials."""
+    if not settings.PUBLIC_DEMO_ENABLED:
+        raise HTTPException(status_code=404, detail="Acceso demo deshabilitado")
+
+    ip = _get_client_ip(request)
+    if settings.RATE_LIMIT_ENABLED:
+        try:
+            status = await rate_limiter.check(ip, f"demo:{ip}")
+            if status.is_locked:
+                logger.warning("demo_login_rate_limited", ip=ip)
+                raise _too_many_attempts(status.retry_after)
+        except HTTPException:
+            raise
+        except RedisError:
+            logger.warning("rate_limit_check_failed", reason="redis_error", ip=ip)
+        except Exception:
+            logger.warning("rate_limit_check_failed", reason="redis_error", ip=ip)
+
+    try:
+        token_response, refresh_token = await service.demo_login(
+            email=settings.PUBLIC_DEMO_EMAIL,
+            db=db,
+            redis=redis,
+            request_ip=ip,
+            user_agent=request.headers.get("user-agent"),
+        )
+    except AppError as exc:
+        if exc.status_code >= 500:
+            raise
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+    try:
+        payload = decode_access_token(token_response.access_token)
+    except InvalidTokenError:
+        payload = {}
+    login_uid = UUID(payload["sub"]) if payload.get("sub") else None
+    login_tid = UUID(payload["tenant_id"]) if payload.get("tenant_id") else None
+    await record_audit_event_on_auth_session(
+        db,
+        action="auth.login_succeeded",
+        target_type="user",
+        target_id=login_uid,
+        actor=AuditActor(actor_type="user", user_id=login_uid, tenant_id=login_tid),
+        metadata={"method": "demo"},
         tenant_id=login_tid,
         ip=ip,
     )

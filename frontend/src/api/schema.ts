@@ -7,6 +7,7 @@ export type ApiPaths = paths;
 export type ApiSchemas = components["schemas"];
 
 export type TokenResponse = ApiSchemas["TokenResponse"];
+export type DemoStatusResponse = ApiSchemas["DemoStatusResponse"];
 export type UserResponse = ApiSchemas["UserResponse"];
 export type Role = ApiSchemas["RoleEnum"];
 export type LoginRequest = ApiSchemas["LoginRequest"];

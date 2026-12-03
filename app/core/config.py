@@ -124,6 +124,9 @@ class Settings(BaseSettings):
     SCAN_EXECUTION_ENABLED: bool = False
     # ONLY for local development demos: allow private scan targets and a fast profile.
     SCAN_DEMO_MODE: bool = False
+    # Runtime toggle for the public read-only demo login button on /login.
+    PUBLIC_DEMO_ENABLED: bool = False
+    PUBLIC_DEMO_EMAIL: str = "viewer@acme.com"
     # Secure by default: every Nmap run is wrapped in
     # `setpriv --pdeathsig TERM timeout`, so an orphaned child cannot outlive
     # the worker. Only an explicit opt-out disables it, and a host without
@@ -290,6 +293,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 "SCAN_DEMO_MODE is only allowed for local development demos"
             )
+        return self
+
+    @model_validator(mode="after")
+    def public_demo_email_required_when_enabled(self) -> Settings:
+        if self.PUBLIC_DEMO_ENABLED:
+            normalized = self.PUBLIC_DEMO_EMAIL.strip().lower()
+            if not normalized:
+                raise ValueError(
+                    "PUBLIC_DEMO_EMAIL must be non-empty when PUBLIC_DEMO_ENABLED is true"
+                )
+            self.PUBLIC_DEMO_EMAIL = normalized
         return self
 
     @model_validator(mode="after")

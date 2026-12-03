@@ -9,7 +9,10 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from app.modules.threat_intel.parser import (
+    EpssDecompressionLimitError,
     normalize_cve_id,
     parse_epss_gzip_stream,
     parse_kev_json,
@@ -101,3 +104,31 @@ def test_parse_epss_gzip_skips_bad_rows_and_comment_header() -> None:
     assert len(result.entries) == 1
     assert result.entries[0].cve_id == "CVE-2025-99999"
     assert result.skipped == 4
+
+
+def test_parse_epss_gzip_rejects_decompression_bomb() -> None:
+    lines = ["#score_date:2026-11-30\n", "cve,epss,percentile\n"]
+    lines.extend(
+        f"CVE-2026-{i:05d},0.12345,0.54321\n" for i in range(1, 500)
+    )
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb") as gz:
+        gz.write("".join(lines).encode("utf-8"))
+    buf.seek(0)
+
+    with pytest.raises(EpssDecompressionLimitError, match="decompressed size"):
+        parse_epss_gzip_stream(buf, max_decompressed_bytes=2048)
+
+
+def test_parse_epss_gzip_rejects_excessive_row_count() -> None:
+    lines = ["#score_date:2026-11-30\n", "cve,epss,percentile\n"]
+    lines.extend(
+        f"CVE-2026-{i:05d},0.10000,0.20000\n" for i in range(1, 7)
+    )
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb") as gz:
+        gz.write("".join(lines).encode("utf-8"))
+    buf.seek(0)
+
+    with pytest.raises(EpssDecompressionLimitError, match="row limit"):
+        parse_epss_gzip_stream(buf, max_rows=5)

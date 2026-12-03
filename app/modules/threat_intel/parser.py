@@ -8,12 +8,54 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import BinaryIO, Iterator
+from typing import BinaryIO, Iterator, cast
 
 _CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$")
 _SCORE_DATE_RE = re.compile(r"score_date:(\d{4}-\d{2}-\d{2})")
 _ZERO = Decimal("0")
 _ONE = Decimal("1")
+MAX_EPSS_DECOMPRESSED_BYTES = 250 * 1024 * 1024  # 250 MB decompressed cap
+MAX_EPSS_ROWS = 1_000_000  # hard cap on data rows
+
+
+class EpssDecompressionLimitError(ValueError):
+    """Raised when a gzipped EPSS stream exceeds decompressed byte or row limits."""
+
+
+class _BoundedGzipStream(io.BufferedIOBase):
+    """Wrap a GzipFile to enforce a hard cap on decompressed bytes read."""
+
+    def __init__(self, gz: gzip.GzipFile, max_bytes: int) -> None:
+        self._gz = gz
+        self._max_bytes = max_bytes
+        self._bytes_read = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def _read_bounded(self, size: int | None, *, one_shot: bool) -> bytes:
+        remaining = self._max_bytes - self._bytes_read
+        cap = remaining + 1
+        to_read = cap if size is None or size < 0 else min(size, cap)
+        chunk = self._gz.read1(to_read) if one_shot else self._gz.read(to_read)
+        self._bytes_read += len(chunk)
+        if self._bytes_read > self._max_bytes:
+            raise EpssDecompressionLimitError(
+                f"EPSS stream exceeded max decompressed size of {self._max_bytes} bytes"
+            )
+        return chunk
+
+    def read(self, size: int | None = -1) -> bytes:
+        return self._read_bounded(size, one_shot=False)
+
+    def read1(self, size: int = -1) -> bytes:
+        return self._read_bounded(size, one_shot=True)
+
+    def close(self) -> None:
+        try:
+            self._gz.close()
+        finally:
+            super().close()
 
 
 def normalize_cve_id(raw: str | None) -> str | None:
@@ -118,34 +160,54 @@ def _parse_unit_decimal(raw: str) -> Decimal | None:
 
 def iter_epss_gzip_stream(
     stream: BinaryIO,
+    *,
+    max_decompressed_bytes: int = MAX_EPSS_DECOMPRESSED_BYTES,
+    max_rows: int = MAX_EPSS_ROWS,
 ) -> tuple[date | None, Iterator[tuple[EpssRecord | None, bool]]]:
-    """Stream-parse FIRST EPSS gzipped CSV.
+    """Stream-parse FIRST EPSS gzipped CSV with decompressed-byte and row caps.
 
     Returns ``(score_date, iterator)`` where each item is ``(record, is_skipped)``.
     """
+    if max_decompressed_bytes <= 0:
+        raise ValueError("max_decompressed_bytes must be positive")
+    if max_rows <= 0:
+        raise ValueError("max_rows must be positive")
+
     gz = gzip.GzipFile(fileobj=stream, mode="rb")
-    text_stream = io.TextIOWrapper(gz, encoding="utf-8", errors="replace", newline="")
+    bounded = _BoundedGzipStream(gz, max_decompressed_bytes)
+    text_stream = io.TextIOWrapper(
+        cast(BinaryIO, bounded), encoding="utf-8", errors="replace", newline=""
+    )
 
-    first_line = text_stream.readline()
-    score_date: date | None = None
-    header_line = first_line
-    if first_line.startswith("#"):
-        match = _SCORE_DATE_RE.search(first_line)
-        if match:
-            score_date = _parse_iso_date(match.group(1))
-        header_line = text_stream.readline()
+    try:
+        first_line = text_stream.readline()
+        score_date: date | None = None
+        header_line = first_line
+        if first_line.startswith("#"):
+            match = _SCORE_DATE_RE.search(first_line)
+            if match:
+                score_date = _parse_iso_date(match.group(1))
+            header_line = text_stream.readline()
 
-    header_cols = [c.strip().lower() for c in next(csv.reader([header_line]), [])]
-    if header_cols[:3] != ["cve", "epss", "percentile"]:
+        header_cols = [c.strip().lower() for c in next(csv.reader([header_line]), [])]
+        if header_cols[:3] != ["cve", "epss", "percentile"]:
+            raise ValueError(f"Unexpected EPSS CSV header: {header_cols!r}")
+    except Exception:
         text_stream.close()
-        raise ValueError(f"Unexpected EPSS CSV header: {header_cols!r}")
+        raise
 
     def _gen() -> Iterator[tuple[EpssRecord | None, bool]]:
+        rows_seen = 0
         try:
             reader = csv.reader(text_stream)
             for row in reader:
                 if not row:
                     continue
+                rows_seen += 1
+                if rows_seen > max_rows:
+                    raise EpssDecompressionLimitError(
+                        f"EPSS stream exceeded max row limit of {max_rows}"
+                    )
                 if len(row) < 3:
                     yield None, True
                     continue
@@ -162,9 +224,18 @@ def iter_epss_gzip_stream(
     return score_date, _gen()
 
 
-def parse_epss_gzip_stream(stream: BinaryIO) -> EpssParseResult:
+def parse_epss_gzip_stream(
+    stream: BinaryIO,
+    *,
+    max_decompressed_bytes: int = MAX_EPSS_DECOMPRESSED_BYTES,
+    max_rows: int = MAX_EPSS_ROWS,
+) -> EpssParseResult:
     """Parse a gzipped EPSS CSV stream into a list of records and skipped count."""
-    score_date, iterator = iter_epss_gzip_stream(stream)
+    score_date, iterator = iter_epss_gzip_stream(
+        stream,
+        max_decompressed_bytes=max_decompressed_bytes,
+        max_rows=max_rows,
+    )
     entries: list[EpssRecord] = []
     skipped = 0
     for record, is_skipped in iterator:

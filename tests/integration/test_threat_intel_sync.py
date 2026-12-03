@@ -205,3 +205,44 @@ async def test_sync_kev_handles_more_than_3640_entries_without_asyncpg_param_lim
     )
     assert outcome.status == "updated", outcome.detail
     assert outcome.row_count == count
+
+
+async def test_sync_epss_rolls_back_when_decompression_limit_exceeded(
+    db_session: AsyncSession,
+) -> None:
+    import io
+
+    from app.modules.threat_intel import parser as ti_parser
+
+    lines = ["#score_date:2026-11-30\n", "cve,epss,percentile\n"]
+    lines.extend(f"CVE-2026-{i:05d},0.10000,0.20000\n" for i in range(1, 10))
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb") as gz:
+        gz.write("".join(lines).encode("utf-8"))
+    raw = buf.getvalue()
+
+    orig_iter = ti_parser.iter_epss_gzip_stream
+
+    def _capped_iter(stream):
+        return orig_iter(stream, max_rows=5)
+
+    with patch("app.modules.threat_intel.service.iter_epss_gzip_stream", side_effect=_capped_iter):
+        outcome = await sync_epss(
+            db_session,
+            url=EPSS_URL,
+            transport=httpx.MockTransport(lambda _r: httpx.Response(200, content=raw)),
+            backoff_base_seconds=0.0,
+            batch_size=2,
+        )
+
+    assert outcome.status == "error"
+    assert outcome.detail is not None
+    assert "row limit" in outcome.detail
+    count_rows = (
+        await db_session.execute(select(func.count()).select_from(EpssScore))
+    ).scalar_one()
+    assert count_rows == 0
+    sync_row = await db_session.get(ThreatIntelSync, "epss")
+    assert sync_row is not None
+    assert sync_row.last_error is not None
+    assert "row limit" in sync_row.last_error

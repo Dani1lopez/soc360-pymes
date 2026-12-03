@@ -271,7 +271,7 @@ async def track_jti(
 ) -> None:
     """Añade el JTI al conjunto de JTIs activos del usuario. Idempotente (SADD)."""
     try:
-        await redis.sadd(f"{_ACTIVE_JTIS_PREFIX}{user_id}", jti)
+        await redis.sadd(f"{_ACTIVE_JTIS_PREFIX}{user_id}", jti)  # type: ignore[misc]  # redis-py async stubs
     except asyncio.CancelledError:
         _record_cancellation(flow_id)
         raise
@@ -293,7 +293,7 @@ async def untrack_jti(
 ) -> None:
     """Remueve el JTI del conjunto de JTIs activos. Seguro si no existe (SREM)."""
     try:
-        await redis.srem(f"{_ACTIVE_JTIS_PREFIX}{user_id}", jti)
+        await redis.srem(f"{_ACTIVE_JTIS_PREFIX}{user_id}", jti)  # type: ignore[misc]  # redis-py async stubs
     except asyncio.CancelledError:
         _record_cancellation(flow_id)
         raise
@@ -309,7 +309,7 @@ async def untrack_jti(
 async def get_active_jtis(user_id: str, redis: Redis) -> list[str]:
     """Devuelve la lista de JTIs activos para el usuario. Lista vacía si no hay ninguno."""
     try:
-        members = await redis.smembers(f"{_ACTIVE_JTIS_PREFIX}{user_id}")
+        members = await redis.smembers(f"{_ACTIVE_JTIS_PREFIX}{user_id}")  # type: ignore[misc]  # redis-py async stubs
     except Exception as exc:
         raise classify_redis_error(exc) from exc
     return [m.decode() if isinstance(m, bytes) else m for m in members]
@@ -336,7 +336,7 @@ async def revoke_all_user_access_tokens(
     """
     key = f"{_ACTIVE_JTIS_PREFIX}{user_id}"
     try:
-        jtis = await redis.smembers(key)
+        jtis = await redis.smembers(key)  # type: ignore[misc]  # redis-py async stubs
     except asyncio.CancelledError:
         _record_cancellation(flow_id)
         raise
@@ -348,6 +348,7 @@ async def revoke_all_user_access_tokens(
         )
         raise classify_redis_error(exc) from exc
 
+    extra: dict[str, object]
     if not jtis:
         extra = {"user_id": user_id}
         if flow_id is not None:
@@ -443,7 +444,7 @@ async def revoke_captured_user_access_tokens(
             _record_outage(flow_id)
             raise classify_redis_error(exc) from exc
         try:
-            await redis.srem(f"{_ACTIVE_JTIS_PREFIX}{user_id}", jti)
+            await redis.srem(f"{_ACTIVE_JTIS_PREFIX}{user_id}", jti)  # type: ignore[misc]  # redis-py async stubs
         except asyncio.CancelledError:
             _record_cancellation(flow_id)
             raise
@@ -496,7 +497,7 @@ async def revoke_all_user_access_tokens_batch(
     # This is still O(u) reads + O(1) writes, which is much better than O(u) full pipelines.
     all_jtis: list[tuple[str, str]] = []  # (user_id, jti) pairs
     for uid in user_ids:
-        jtis = await redis.smembers(f"{_ACTIVE_JTIS_PREFIX}{uid}")
+        jtis = await redis.smembers(f"{_ACTIVE_JTIS_PREFIX}{uid}")  # type: ignore[misc]  # redis-py async stubs
         if jtis:
             for jti in jtis:
                 jti_str = jti.decode() if isinstance(jti, bytes) else jti

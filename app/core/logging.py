@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+from collections.abc import Mapping, MutableMapping
 from typing import Any
 
 import structlog
@@ -69,7 +70,7 @@ def _sanitize_value(value: Any, *, depth: int) -> Any:
     return value
 
 
-def _sanitize_mapping(mapping: dict[Any, Any], *, depth: int = 0) -> dict[Any, Any]:
+def _sanitize_mapping(mapping: Mapping[Any, Any], *, depth: int = 0) -> dict[Any, Any]:
     """Return a sanitized copy of mapping with secrets redacted and PII masked."""
     sanitized: dict[Any, Any] = {}
     for key, val in mapping.items():
@@ -89,7 +90,7 @@ def _sanitize_mapping(mapping: dict[Any, Any], *, depth: int = 0) -> dict[Any, A
 
 
 def _filter_sensitive_data(
-    logger: Any, method: str, event_dict: dict[str, Any]
+    logger: Any, method: str, event_dict: MutableMapping[str, Any]
 ) -> dict[str, Any]:
     """Redacta campos sensibles para que nunca aparezcan en logs"""
     return _sanitize_mapping(event_dict)

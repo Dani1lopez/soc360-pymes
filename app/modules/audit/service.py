@@ -217,7 +217,7 @@ async def record_audit_event_on_auth_session(
     resolved_tenant_id = tenant_id if tenant_id is not None else actor.tenant_id
     info = getattr(db, "info", None)
     had_ctx = isinstance(info, dict) and _TENANT_CONTEXT_KEY in info
-    prev_ctx = info.get(_TENANT_CONTEXT_KEY) if had_ctx else None
+    prev_ctx = info.get(_TENANT_CONTEXT_KEY) if isinstance(info, dict) else None
     try:
         await set_tenant_context(
             db, resolved_tenant_id, is_superadmin=(resolved_tenant_id is None)

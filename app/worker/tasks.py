@@ -9,8 +9,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
-from typing import Protocol
+from collections.abc import Awaitable, Callable, Coroutine
+from typing import Any, Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import (
@@ -67,7 +67,7 @@ class ScanExecutor(Protocol):
         *,
         tenant_id: uuid.UUID,
         claimed: bool,
-    ) -> Awaitable[ScanOutcome]: ...
+    ) -> Coroutine[Any, Any, ScanOutcome]: ...
 
 
 def build_task_engine() -> AsyncEngine:

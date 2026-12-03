@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import cast
 
 from langgraph.errors import NodeCancelledError
 from langgraph.graph.state import CompiledStateGraph
@@ -30,7 +31,7 @@ async def run_agent_safely(
     cancel the scan and terminate the live Nmap process.
     """
     try:
-        return await graph.ainvoke(initial_state)
+        return cast(ScanState, await graph.ainvoke(initial_state))
     except NodeCancelledError as exc:
         # LangGraph converts a node's CancelledError into its own error class.
         # A node that dies of cancellation is a cancellation, not a graph bug:

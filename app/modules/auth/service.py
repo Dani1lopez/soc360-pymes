@@ -162,7 +162,7 @@ def _is_lock_timeout_error(exc: DBAPIError) -> bool:
     ``asyncpg.LockNotAvailableError`` through the generic DBAPI ``Error``
     which SQLAlchemy wraps as a plain ``DBAPIError`` — **not**
     ``OperationalError``.  We therefore accept the full ``DBAPIError``
-    hierarchy and inspect ``orig`` / ``sql_error()`` for the SQLSTATE.
+    hierarchy and inspect ``orig`` for the SQLSTATE.
 
     Detection layers (dialect-agnostic):
 
@@ -170,7 +170,7 @@ def _is_lock_timeout_error(exc: DBAPIError) -> bool:
       ``.sqlstate == '55P03'``.
     * **psycopg (3) / psycopg2** — ``orig`` carries ``.pgcode == '55P03'``.
     * Other dialects may expose ``.code`` or only the SQLSTATE in the
-      string representation or ``sql_error()`` output.
+      string representation of ``orig``.
     """
     orig = exc.orig
     if orig is not None:
@@ -191,15 +191,6 @@ def _is_lock_timeout_error(exc: DBAPIError) -> bool:
         # 3. String fallback on orig — some drivers embed the SQLSTATE.
         if _LOCK_TIMEOUT_SQLSTATE in str(orig):
             return True
-
-    # 4. sql_error() — DBAPIError may expose the SQLSTATE in its structured
-    #    error dict even when orig is heavily wrapped.
-    try:
-        sql_err = exc.sql_error()
-        if sql_err and _LOCK_TIMEOUT_SQLSTATE in str(sql_err):
-            return True
-    except Exception:  # pragma: no cover - defensive
-        pass
 
     return False
 
@@ -470,6 +461,7 @@ async def login(
     # Publish login event (non-blocking on failure)
     try:
         event_bus = await get_event_bus()
+        event: AuthSuperadminLoginEvent | AuthLoginEvent
         if user.is_superadmin:
             event = AuthSuperadminLoginEvent(
                 event_id=uuid4(),

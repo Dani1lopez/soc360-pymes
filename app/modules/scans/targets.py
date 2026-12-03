@@ -70,6 +70,22 @@ def _allowed_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> 
     return any(address in network for network in _SCAN_PRIVATE_NETWORKS)
 
 
+def _subnet_inside(
+    network: ipaddress.IPv4Network | ipaddress.IPv6Network,
+    private: ipaddress.IPv4Network | ipaddress.IPv6Network,
+) -> bool:
+    """Whether ``network`` sits entirely inside ``private`` (same IP version)."""
+    if isinstance(network, ipaddress.IPv4Network) and isinstance(
+        private, ipaddress.IPv4Network
+    ):
+        return network.subnet_of(private)
+    if isinstance(network, ipaddress.IPv6Network) and isinstance(
+        private, ipaddress.IPv6Network
+    ):
+        return network.subnet_of(private)
+    return False
+
+
 def _allowed_ip(value: str) -> str:
     try:
         address = ipaddress.ip_address(value)
@@ -112,10 +128,7 @@ async def resolve_scan_target(
             raise TargetRejectedError("target_too_large")
         # A subnet must sit entirely inside one private range: checking both
         # boundaries would let a range that spans two blocks through.
-        if not any(
-            network.version == private.version and network.subnet_of(private)
-            for private in _SCAN_PRIVATE_NETWORKS
-        ):
+        if not any(_subnet_inside(network, private) for private in _SCAN_PRIVATE_NETWORKS):
             raise TargetRejectedError("target_not_allowed")
         addresses = (str(network),)
     else:

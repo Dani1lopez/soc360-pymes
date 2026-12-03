@@ -81,11 +81,12 @@ async def get_summary(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You can only view your own tenant's dashboard",
             )
-        effective_tenant_id = current_user.tenant_id
-        if effective_tenant_id is None:
+        own_tenant_id = current_user.tenant_id
+        if own_tenant_id is None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="A tenant is required to view the dashboard",
             )
+        effective_tenant_id = own_tenant_id
 
     return await _cached_summary(db, redis, effective_tenant_id)

@@ -37,6 +37,8 @@ async def _run_lookalike_scan_all_verified() -> dict[str, int]:
                     and_(
                         Asset.asset_type == "domain",
                         AssetOwnershipDeclaration.status == "verified",
+                        # Decision D4: editing the asset invalidates the old declaration.
+                        AssetOwnershipDeclaration.declared_value == Asset.value,
                     )
                 )
             )

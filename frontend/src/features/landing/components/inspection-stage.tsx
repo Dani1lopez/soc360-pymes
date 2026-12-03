@@ -64,27 +64,36 @@ export function InspectionStage({ animate, frame, onFrame, onStaticFallback, onC
     };
   }, [animate, onFrame, onStaticFallback, onControls]);
 
+  const pins = EXAMPLE_FINDINGS.map((finding) => (
+    <span
+      key={finding.id}
+      ref={(node) => {
+        if (node) pinRefs.current.set(finding.id, node);
+        else pinRefs.current.delete(finding.id);
+      }}
+      className="lp-pin"
+      data-level={finding.severity}
+      data-revealed={frame.revealed.includes(finding.id)}
+      style={live ? undefined : STATIC_PIN_POSITIONS[finding.id]}
+      aria-hidden="true"
+    >
+      {String(finding.id).padStart(2, "0")}
+    </span>
+  ));
+
+  // Static pins are percentages of the drawing, so they share its box: the
+  // drawing keeps its aspect ratio and would letterbox inside a wider stage.
   return (
     <div className="lp-stage" data-live={live}>
       <div ref={containerRef} className="lp-stage-canvas">
-        {!live && <OfficeDrawing />}
+        {!live && (
+          <div className="lp-drawing-box">
+            <OfficeDrawing />
+            {pins}
+          </div>
+        )}
       </div>
-      {EXAMPLE_FINDINGS.map((finding) => (
-        <span
-          key={finding.id}
-          ref={(node) => {
-            if (node) pinRefs.current.set(finding.id, node);
-            else pinRefs.current.delete(finding.id);
-          }}
-          className="lp-pin"
-          data-level={finding.severity}
-          data-revealed={frame.revealed.includes(finding.id)}
-          style={live ? undefined : STATIC_PIN_POSITIONS[finding.id]}
-          aria-hidden="true"
-        >
-          {String(finding.id).padStart(2, "0")}
-        </span>
-      ))}
+      {live && pins}
     </div>
   );
 }

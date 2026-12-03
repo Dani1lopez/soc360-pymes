@@ -192,7 +192,7 @@ Square corners everywhere (radius 0). Borders are 1px Inspection Ink, 1.5–2px 
 - There are no cards. Content sits in ruled grids and tables on paper. The inspection sheet is the one raised surface: Sheet Paper, 1px ink rule on the binding side, perforated edge.
 
 ### Navigation
-- Top bar on Form Paper with a 1px ink rule below. Logo (sticker mark plus wordmark) on the left, mono section links, outline "Entrar" on the right. Section links hide below 40rem.
+- Top bar on Form Paper with a 1px ink rule below. Logo (sticker mark plus wordmark) on the left, mono section links, outline "Entrar" on the right. Below 40rem the section links fold into an outline "Menú" button beside "Entrar" (same style, 2.75rem tall); it opens a full-width panel under the bar with one ruled row per link (2.75rem tall), closes on Escape (focus back to the button) or when a link is chosen, and announces its state with `aria-expanded`.
 
 ### Inspection Sheet (signature)
 - Header: title, then "Empresa" and "Equipos" as a definition list in mono.

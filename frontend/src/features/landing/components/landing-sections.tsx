@@ -1,11 +1,12 @@
 import { DemoLink } from "./demo-link";
 import { SectionHeading } from "./section-heading";
 import {
+  INCIBE_FACT,
   INCIBE_SOURCE_URL,
   MODULES,
   PLANS,
   SOURCE_URL,
-  STATIONS,
+  STEPS,
   TRUST_POINTS,
 } from "../lib/landing-content";
 export function HowItWorks() {
@@ -15,12 +16,12 @@ export function HowItWorks() {
         Cómo funciona
       </SectionHeading>
       <ol className="lp-stations">
-        {STATIONS.map((station, index) => (
-          <li key={station.id} className="lp-station">
+        {STEPS.map((step, index) => (
+          <li key={step.title} className="lp-station">
             <div className="lp-station-text">
               <span className="lp-rail-number">{String(index + 1).padStart(2, "0")}</span>
-              <h3 className="lp-station-title">{station.title}</h3>
-              <p>{station.text}</p>
+              <h3 className="lp-station-title">{step.title}</h3>
+              <p>{step.text}</p>
             </div>
           </li>
         ))}
@@ -71,12 +72,13 @@ export function WhyTrust() {
           </li>
         ))}
       </ul>
+      <p>{INCIBE_FACT}</p>
       <div className="flex flex-wrap gap-4">
         <a className="lp-text-link" href={SOURCE_URL} rel="noreferrer">
           Ver el código
         </a>
         <a className="lp-text-link" href={INCIBE_SOURCE_URL} target="_blank" rel="noreferrer">
-          Fuente INCIBE 017
+          Fuente: INCIBE 017 (nota oficial, agosto de 2026)
         </a>
       </div>
     </section>
@@ -107,7 +109,7 @@ export function Closing() {
   return (
     <section className="lp-closing" aria-labelledby="closing-title">
       <h2 id="closing-title" className="lp-closing-title">
-        Pasa la revisión con una empresa de ejemplo.
+        Abre el libro de revisiones de una empresa de ejemplo.
       </h2>
       <DemoLink variant="stamp" />
     </section>

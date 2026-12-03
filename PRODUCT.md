@@ -20,7 +20,7 @@ Success for the landing: a visitor understands what the product does within seco
 
 ## Positioning
 
-Verifiable security operations and supply-chain trust for SMBs and their IT providers: verified asset ownership before scanning, automated network scans and AI-assisted explanation of findings, strict per-company isolation enforced in the database (PostgreSQL Row-Level Security), and resilience built in (fails closed when a dependency is down). Planned layers extend this foundation with EPSS/KEV prioritization, email posture checks, cryptographically signed evidence, consented supplier sharing, and collective anti-fraud defense—without claiming to be a 24/7 analyst SOC or a certification body.
+Verifiable security operations and supply-chain trust for SMBs and their IT providers, organised in four layers: **verify** (asset ownership before scanning, network scans prioritised by real exploitation with EPSS/KEV, email posture), **prove** (dated, signed, hash-chained evidence with a public verifier and an evidence-cited questionnaire copilot), **share** (consented trust profiles, supplier panel, cascade alerts, remediation agreements) and **defend as a network** (lookalike domains, IBAN checks, shared fraud indicators: the "SOC de cadena"). All of it rests on strict per-company isolation in the database (PostgreSQL Row-Level Security) and fails closed when a dependency is down. It never claims to be a 24/7 analyst SOC or a certification body.
 
 ## Operating Context
 
@@ -51,7 +51,7 @@ Optional / future capabilities:
 Constraints:
 - No public sign-up endpoint exists. Do not promise self-service registration.
 - SOC360 never issues certificates, grades, or global numeric scores; never publishes company data without consent; is not a 24/7 analyst SOC; and does not replace an auditor or legal counsel.
-- Real-time monitoring, log ingestion, anomaly detection, and all planned capabilities listed above are **planned, not built**. The landing must not present them as available.
+- Only the optional / future capabilities listed above (F13 Trust Center, real-time monitoring, log ingestion, anomaly detection) are **not built**. The landing must not present them as available.
 - Prices: the four plans are shown with their asset limits only, **without prices**, until prices are decided.
 - UI language: Spanish (`<html lang="es">`).
 - Stack: React 18, TypeScript, Vite, Tailwind 4, TanStack Router (frontend/).

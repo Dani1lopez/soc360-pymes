@@ -163,7 +163,8 @@
             "enum": [
               "user",
               "system",
-              "share_grantee"
+              "share_grantee",
+              "provider"
             ],
             "title": "Actor Type",
             "type": "string"

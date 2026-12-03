@@ -190,3 +190,37 @@ async def test_audit_events_indexes_exist_for_explain(
     ).scalars().all()
     assert "ix_audit_events_tenant_created_at" in rows
     assert "ix_audit_events_tenant_action_created_at" in rows
+
+
+async def test_audit_endpoint_returns_provider_actor_type(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    admin_a_token: str,
+    seed_data,
+) -> None:
+    await set_tenant_context(db_session, UUID(TENANT_A_ID), is_superadmin=False)
+    ev = await record_audit_event(
+        db_session,
+        action="delegation.acted",
+        target_type="scan",
+        target_id="provider-scan-1",
+        actor=AuditActor(
+            actor_type="provider",
+            user_id=UUID(ADMIN_A_ID),
+            tenant_id=UUID(TENANT_A_ID),
+        ),
+        metadata={"delegated": True},
+        tenant_id=UUID(TENANT_A_ID),
+    )
+    await db_session.commit()
+
+    resp = await client.get(
+        "/api/v1/audit-events",
+        params={"action": "delegation.acted"},
+        headers={"Authorization": f"Bearer {admin_a_token}"},
+    )
+    assert resp.status_code == 200
+    items = resp.json()["items"]
+    matched = [item for item in items if item["id"] == str(ev.id)]
+    assert len(matched) == 1
+    assert matched[0]["actor_type"] == "provider"

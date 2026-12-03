@@ -7,7 +7,7 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import and_, or_, select
@@ -19,7 +19,7 @@ from app.core.database import (
     get_session_with_tenant,
     set_tenant_context,
 )
-from app.modules.audit.models import AUDIT_ACTOR_TYPES, AuditEvent
+from app.modules.audit.models import AUDIT_ACTOR_TYPES, AuditActorType, AuditEvent
 
 MAX_METADATA_BYTES = 4096
 _ACTION_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
@@ -40,7 +40,7 @@ _FORBIDDEN_METADATA_KEYS = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class AuditActor:
-    actor_type: Literal["user", "system", "share_grantee", "provider"]
+    actor_type: AuditActorType
     user_id: UUID | None = None
     tenant_id: UUID | None = None
 

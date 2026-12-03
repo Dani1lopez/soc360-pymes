@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, desc, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 
 AUDIT_ACTOR_TYPES = ("user", "system", "share_grantee", "provider")
+AuditActorType = Literal["user", "system", "share_grantee", "provider"]
 
 
 class AuditEvent(Base):

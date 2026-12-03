@@ -1800,7 +1800,7 @@ export interface components {
              * Actor Type
              * @enum {string}
              */
-            actor_type: "user" | "system" | "share_grantee";
+            actor_type: "user" | "system" | "share_grantee" | "provider";
             /** Actor User Id */
             actor_user_id: string | null;
             /**

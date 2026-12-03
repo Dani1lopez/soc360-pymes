@@ -6,6 +6,7 @@ import asyncio
 import base64
 import hashlib
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -14,13 +15,17 @@ from cryptography.hazmat.primitives.serialization import (
     NoEncryption,
     PrivateFormat,
 )
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.database import set_tenant_context
 from app.modules.evidence.keys import KeyRecord, SigningKeyProvider
 from app.modules.evidence.service import EvidenceService
+from app.modules.transparency import tasks as transparency_tasks
 from app.modules.transparency.merkle import verify_consistency, verify_inclusion_from_hash
+from app.modules.transparency.models import TransparencyLeaf
 from app.modules.transparency.service import TransparencyService, verify_sth_signature
+from tests.conftest import TENANT_A_ID
 
 pytestmark = pytest.mark.integration
 
@@ -122,3 +127,48 @@ async def test_transparency_concurrent_appends_no_gaps(pooled_engine) -> None:
     indices = await asyncio.gather(*(_append_one(i) for i in range(10)))
     assert len(set(indices)) == 10
     assert max(indices) - min(indices) == 9
+
+
+async def test_seal_task_reconciles_orphan_evidence_and_seals(
+    db_session: AsyncSession, seed_data, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scheduled seal task appends evidence missing from the log, then seals it."""
+    provider = _test_provider("seal-task-key")
+    ev_service = EvidenceService(provider)
+
+    def _session_on_test_connection() -> AsyncSession:
+        return AsyncSession(
+            bind=db_session.bind,
+            expire_on_commit=False,
+            join_transaction_mode="create_savepoint",
+        )
+
+    monkeypatch.setattr(transparency_tasks, "AsyncSessionLocal", _session_on_test_connection)
+    monkeypatch.setattr(
+        transparency_tasks.EvidenceService, "from_settings", classmethod(lambda cls: ev_service)
+    )
+
+    await set_tenant_context(db_session, None, is_superadmin=True)
+    await ev_service.ensure_key_registered(db_session)
+    # Recorded without the immediate transparency append, as when that append fails.
+    record = await ev_service.record_evidence(
+        db_session,
+        tenant_id=uuid.UUID(TENANT_A_ID),
+        kind="ownership_verified",
+        subject="seal-task.example",
+        observed_at=datetime.now(UTC),
+        valid_until=None,
+        payload={"probe": "seal-task"},
+        idempotency_key=f"seal-task-{uuid.uuid4()}",
+    )
+    await db_session.flush()
+
+    tree_size = await transparency_tasks._seal_tree_async()
+
+    leaf = (
+        await db_session.execute(
+            select(TransparencyLeaf).where(TransparencyLeaf.record_hash == record.record_hash)
+        )
+    ).scalar_one()
+    assert leaf.evidence_id == record.id
+    assert tree_size >= leaf.index + 1

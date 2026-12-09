@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Collection
 from dataclasses import dataclass
+from ipaddress import IPv6Address, ip_address
 from urllib.parse import urlparse
 
 import httpx
@@ -27,16 +29,33 @@ class FetchResult:
     last_modified: str | None
 
 
-def validate_feed_url(url: str) -> str:
+def validate_feed_url(url: str, *, allowed_hosts: Collection[str]) -> str:
     parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise ValueError(f"Threat-intel feed URL must use HTTPS with a valid host: {url!r}")
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if parsed.scheme != "https" or not host:
+        raise ValueError("Threat-intel feed URL must use HTTPS with a valid host")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("Userinfo is forbidden in threat-intel feed URLs")
+
+    try:
+        address = ip_address(host)
+    except ValueError:
+        pass  # DNS names are checked against the allowlist without resolving them.
+    else:
+        if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+            address = address.ipv4_mapped
+        if not address.is_global:
+            raise ValueError("Threat-intel feed URL must use a global IP address")
+
+    if host not in {entry.lower().rstrip(".") for entry in allowed_hosts}:
+        raise ValueError("Threat-intel feed host is not in the allowlist")
     return url
 
 
 async def fetch_feed(
     url: str,
     *,
+    allowed_hosts: Collection[str],
     etag: str | None = None,
     last_modified: str | None = None,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
@@ -46,7 +65,7 @@ async def fetch_feed(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> FetchResult:
     """Download a feed over HTTPS without cross-host redirects, with retries and size cap."""
-    validate_feed_url(url)
+    validate_feed_url(url, allowed_hosts=allowed_hosts)
     headers: dict[str, str] = {"User-Agent": "SOC360-ThreatIntel/1.0"}
     if etag:
         headers["If-None-Match"] = etag

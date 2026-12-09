@@ -26,6 +26,24 @@ class TestSettingsEnvOverride:
         local_settings = Settings()
         assert local_settings.EVENT_STREAM_PREFIX == "custom_events"
 
+    def test_threat_intel_allowed_hosts_env_override(self, monkeypatch: pytest.MonkeyPatch):
+        from app.core.config import Settings
+
+        monkeypatch.setenv(
+            "THREAT_INTEL_ALLOWED_HOSTS", '[" FEEDS.EXAMPLE. ", "backup.example"]'
+        )
+        assert Settings().THREAT_INTEL_ALLOWED_HOSTS == ["feeds.example", "backup.example"]
+
+    @pytest.mark.parametrize("value", ['[""]', '["  "]', '["."]'])
+    def test_threat_intel_allowed_hosts_rejects_empty_entries(
+        self, monkeypatch: pytest.MonkeyPatch, value: str
+    ):
+        from app.core.config import Settings
+
+        monkeypatch.setenv("THREAT_INTEL_ALLOWED_HOSTS", value)
+        with pytest.raises(ValidationError, match="THREAT_INTEL_ALLOWED_HOSTS"):
+            Settings()
+
     def test_db_statement_timeout_ms_default(self):
         """DB_STATEMENT_TIMEOUT_MS MUST default to 30000 (30s) for safety."""
         from app.core.config import Settings

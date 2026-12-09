@@ -10,6 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.modules.threat_intel.client import (
     DEFAULT_TIMEOUT_SECONDS,
     ThreatIntelFetchError,
@@ -123,6 +124,7 @@ async def sync_kev(
     try:
         fetched = await fetch_feed(
             url,
+            allowed_hosts=settings.THREAT_INTEL_ALLOWED_HOSTS,
             etag=sync_row.etag,
             last_modified=sync_row.last_modified,
             timeout_seconds=timeout_seconds,
@@ -223,6 +225,7 @@ async def sync_epss(
     try:
         fetched = await fetch_feed(
             url,
+            allowed_hosts=settings.THREAT_INTEL_ALLOWED_HOSTS,
             etag=sync_row.etag,
             last_modified=sync_row.last_modified,
             timeout_seconds=timeout_seconds,

@@ -175,6 +175,8 @@ class Settings(BaseSettings):
     THREAT_INTEL_EPSS_URL: str = (
         "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
     )
+    # Override with a JSON array, e.g. THREAT_INTEL_ALLOWED_HOSTS='["feeds.example"]'.
+    THREAT_INTEL_ALLOWED_HOSTS: list[str] = ["www.cisa.gov", "epss.empiricalsecurity.com"]
     THREAT_INTEL_HTTP_TIMEOUT_SECONDS: float = 30.0
     THREAT_INTEL_KEV_INTERVAL_HOURS: int = 6
 
@@ -279,6 +281,14 @@ class Settings(BaseSettings):
                     f"TRUSTED_PROXIES entry {entry!r} is not a valid IP or CIDR"
                 ) from exc
         return v
+
+    @field_validator("THREAT_INTEL_ALLOWED_HOSTS")
+    @classmethod
+    def normalize_threat_intel_allowed_hosts(cls, v: list[str]) -> list[str]:
+        hosts = [entry.strip().lower().rstrip(".") for entry in v]
+        if any(not host for host in hosts):
+            raise ValueError("THREAT_INTEL_ALLOWED_HOSTS cannot contain empty entries")
+        return hosts
 
     @model_validator(mode="before")
     @classmethod
